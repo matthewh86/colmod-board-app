@@ -3058,8 +3058,8 @@ function renderEpics(all){
       title: folded ? "Show the filters, projects and epics" : "Fold the filters to the side", "aria-label": folded ? "Show the filters, projects and epics" : "Fold the filters to the side",
       onclick:()=>{ filt.ecol = !folded; ls("kb.filters", filt); render(); }}, FILTER_ICON()), el("span",{},"Filters"), FF_COUNT, FF_SETTINGS));   // HUB409: the pullout is a filter icon; the settings button sits at the right
   if(!folded) box.append(FF_BOX);
+  fillProjects();   // HUB148/HUB516: the switcher sits beside the title (placeProjSel); built whether the panel is folded or open
   if(folded){ $("#bar").append(FF_BOX, FF_COUNT, FF_SETTINGS); box.scrollTop = 0; return; }   // folded: the controls wait in the hidden holder
-  fillProjects();   // HUB148: the switcher sits beside the title (placeProjSel), not in this panel
   // HUB188: hovering an epic or a theme shows an edit icon that opens its editor (none when read-only)
   const editBtn = (kind, k, v) => readOnly ? null : el("button",{type:"button", class:"eedit", title:"Edit this " + kind,
       "aria-label":"Edit the " + kind + " " + (v.name || k), onclick:ev=>{ ev.stopPropagation(); openMetaEdit(kind, k); }}, "✎");
