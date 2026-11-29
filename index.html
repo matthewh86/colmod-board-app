@@ -680,7 +680,12 @@ button.pdot:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
 /* HUB171/HUB173: the settable limits, each with what it caps and the suggested value */
 .limits{display:grid; gap:8px}
 /* HUB388: the limits beside the pace (two columns where there is room; stacked on a narrow screen) */
-.pacelim{display:grid; grid-template-columns:minmax(0,560px); gap:6px; align-items:start}   /* HUB395: one column: the pace, its limits and the default model under it */
+.pacelim{display:grid; grid-template-columns:minmax(0,560px); gap:6px; align-items:start}
+.pacelim .pacecol{grid-area:sel} .pacelim .limcol{grid-area:lim} .pacelim .modelcol{grid-area:mdl}
+.pacelim{grid-template-areas:"sel" "lim" "mdl"}
+@media (min-width:1100px){   /* HUB601: wide screen: the limits right of the pace, the default model under the pace */
+  .pacelim{grid-template-columns:minmax(0,560px) minmax(0,560px); grid-template-areas:"sel lim" "mdl lim"; gap:6px 16px}
+}   /* HUB395: one column: the pace, its limits and the default model under it */
 .pacelim .limbox h3{margin-top:0}
 .limhead{display:flex; align-items:center; gap:8px; margin-bottom:8px} .limhead h3{margin:0}   /* HUB484: Limits and its info button */
 .liminfopop{margin:0; width:min(520px, 80vw); max-width:min(520px, 80vw); font-size:.85rem; line-height:1.4; color:var(--ink)}
@@ -5532,7 +5537,7 @@ function usageSection(host){
   const {u, pace, wins} = usageNow();
   const rw = usageRunway(u), cr = usageCredits(u), ex = usageExtra(u);
   addKids(host, el("h2",{}, "Pace"),
-    el("div",{class:"pacelim"}, paceSelector(pace, "pace"), paceAutoHint(u, pace), limitsSection(), ...defaultModelSec()),   // HUB395: the limits and the default model under the pace
+    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
     el("h2",{}, "Usage"),
     el("h3",{}, "Budget"),
     budgetPanel(u, wins, cr, ex, pace),   // HUB437: one curve of the whole budget, then the Sync popup's breakdown
