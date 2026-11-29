@@ -614,8 +614,10 @@ ul.rcards{margin:6px 0 2px; padding-left:18px; display:grid; gap:2px; overflow-w
 /* HUB175: the Hub tab's pace selector, three equal segments; the help below follows the hovered or focused one */
 .pacebox{display:grid; gap:6px}
 /* HUB479, HUB488, HUB492: the Pause projects table in a frame of its own (HUB571: on the Pace tab) */
-.spause{display:grid; gap:8px; box-sizing:border-box; margin:12px 0; padding:10px 12px; border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--surface); border-radius:0 8px 8px 0}
-.spause.paused{border-left-color:var(--q)}
+.spause{display:grid; gap:8px; box-sizing:border-box; margin:12px 0; padding:0}   /* HUB604: no frame */
+.tipinfo{display:inline-block}
+.tipinfo > summary.pdot{display:inline-block; min-width:0; min-height:0; width:12px; height:12px; padding:0}
+.tipinfo .gkeypop{white-space:normal}
 .spause p{margin:0}
 .sptable{width:100%; border-collapse:collapse; font-size:.88rem}
 .sptable th, .sptable td{padding:6px 8px; text-align:left; border-top:1px solid var(--line); vertical-align:middle}
@@ -732,7 +734,7 @@ svg.burn{display:block; width:100%; height:auto} .ubreak{display:grid; gap:3px; 
 .bzoom button.on{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--surface)); font-weight:600} .bzoom button:disabled{opacity:.5; cursor:default}
 .bzoom button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .bsmall{color:var(--muted); font-size:12px} .btgl{display:inline-flex; align-items:center; gap:4px; margin-left:6px}
-.bcap{margin:2px 0 0; font-size:12px; color:var(--muted)} .bnums{font-size:12px; color:var(--muted); margin-top:4px} .bnums summary{cursor:pointer}
+.bcap{margin:2px 0 0; font-size:12px; color:var(--muted)}
 .bug svg.burn{touch-action:pan-y; cursor:grab} svg.burn .bcell.used{filter:brightness(.85)}
 .gbar.gs{color:var(--on-bar,#fff); font-size:.7rem; line-height:1; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px}
 .gbar.gs.planned{color:var(--ink)}
@@ -5008,7 +5010,16 @@ function projectStates(){
 // the state dot: a button that opens the Streams tab when `go` is given (the Sync popup), else a plain marker; the reason is its hover text
 function projectDot(r, go){
   const a = {class: "pdot " + r.st.k, title: r.hover, "aria-label": r.hover};
-  return go ? el("button", Object.assign({type: "button", onclick: go}, a)) : el("span", Object.assign({role: "img"}, a));
+  // HUB604: a plain dot shows its reason in a box that opens on click (no hover tooltip)
+  return go ? el("button", Object.assign({type: "button", onclick: go}, a)) :
+    el("details",{class:"gkey tipinfo"}, el("summary",{class:"pdot " + r.st.k, "aria-label":r.hover, "aria-expanded":"false", role:"button"}), el("p",{class:"gkeypop", role:"note"}, r.hover));
+}
+// HUB604: click-to-show info boxes (details.tipinfo): a click opens or closes, Escape or a click elsewhere closes
+document.addEventListener("click", ev => { for(const d of document.querySelectorAll(".tipinfo[open]")) if(!d.contains(ev.target)) d.open = false; });
+document.addEventListener("keydown", ev => { if(ev.key !== "Escape") return; for(const d of document.querySelectorAll(".tipinfo[open]")){ d.open = false; const m = d.querySelector("summary"); if(m) m.focus(); } });
+document.addEventListener("toggle", ev => { const d = ev.target; if(d.classList && d.classList.contains("tipinfo")){ const m = d.querySelector("summary"); if(m) m.setAttribute("aria-expanded", String(d.open)); } }, true);
+function infoBox(label, ...body){
+  return el("details",{class:"gkey tipinfo"}, el("summary",{title:label, "aria-label":label, role:"button", "aria-expanded":"false"}, "ⓘ"), el("div",{class:"gkeypop", role:"note"}, ...body));
 }
 function projectKey(){
   return el("p",{class:"pkey", "aria-label":"What the dots mean"}, ...Object.keys(PSTATES).map(k => el("span",{title:PSTATE_DEF[k]}, el("span",{class:"pdot " + k}), PSTATES[k])));
@@ -5073,12 +5084,11 @@ function streamsPauseBox(){
       el("td",{class:"spsw"}, el("button",{type:"button", role:"switch", id:"streams-pause-" + k, class:"spswitch", disabled:readOnly ? true : null,
         "aria-checked":String(p), "aria-label":"Pause " + pname2(k) + " streams", title:(going ? (p ? "Pausing " : "Resuming ") : p ? "Resume " : "Pause ") + pname2(k) + " streams",
         onclick:() => streamsPausedSet(!p, k)}, el("span",{class:"knob"})))); });
-  return el("section",{class:"spause" + (some ? " paused" : ""), "aria-labelledby":"spause-h"},
+  return el("section",{class:"spause" + (some ? " paused" : ""), "aria-labelledby":"spause-h"},   // HUB604: no key (projectKey) here
     el("p",{class:"note"}, "A paused project starts no new stream or card build and its Lead starts none, whatever the Pace allows; streams already running finish their work. The Pace and its limits stay as set."),
     el("table",{class:"sptable"},
       el("thead",{}, el("tr",{}, el("th",{scope:"col", class:"spdot"}, "State"), el("th",{scope:"col"}, "Project"), el("th",{scope:"col", class:"spn"}, "Streams"), el("th",{scope:"col", class:"spsw"}, "Paused"))),
       el("tbody",{}, ...rows)),
-    projectKey(),
     el("div",{class:"spfoot"},
       el("button",{type:"button", id:"streams-pause", class:"pbtn" + (pend.all ? " pending" : ""), disabled:readOnly ? true : null, "aria-pressed":String(every),
         onclick:() => streamsPausedSet(!every)}, every ? "Resume all projects" : "Pause all projects")));
@@ -5479,7 +5489,7 @@ function budgetGraph(S, m, o){
   if(now >= t0 && now <= t1) kids.push(sv("line", {class: "bnow", x1: x(now), x2: x(now), y1: T, y2: SY + SH, stroke: "var(--ink)", "stroke-width": 1.6}),
     sv("text", {x: x(now) + 3, y: T + PH - 4, fill: "var(--ink)", "font-size": 9, "font-weight": 700}, "now"));
   const nr = m.rowAt(now), facts = budgetFacts(S, m);
-  const leg = [["Plan", "var(--ok)", Math.round(nr.P) + " %"], ["API credits", "var(--warn-o)", "$" + Math.round(nr.A)], ["Usage credits", "var(--warn-r)", "$" + Math.round(nr.U)]];
+  const leg = [["Plan", "var(--ok)", Math.round(nr.P) + " %"], ["API credits", "var(--warn-o)", "$" + Math.round(nr.A) + " of $" + Math.round(S.apiCap)], ["Usage credits", "var(--warn-r)", "$" + Math.round(nr.U) + " of $" + Math.round(S.exCap)]];
   if(S.five) leg.push(["5-hour window", "var(--cyan)", S.p5 >= 99.5 ? "used up, back " + fmtTime(S.W0) : Math.round(S.p5) + " % used"]);
   return [el("div", {class: "bhead"}, leg.map(l => el("span", {class: "bkey"}, el("i", {style: "background:" + l[1]}), l[0] + " ", el("b", {}, l[2])))),
     el("div", {class: "bzoom", role: "group", "aria-label": "Time scale"}, Object.entries(BG_ZOOMS).map(([k, z]) => el("button", {type: "button", class: k === zoom ? "on" : "", "data-zoom": k}, z[2])),
@@ -5489,7 +5499,7 @@ function budgetGraph(S, m, o){
       el("button", {type: "button", class: logY ? "" : "on", "data-ylog": "0"}, "Linear share"), el("button", {type: "button", class: logY ? "on" : "", "data-ylog": "1"}, "Log share")),
     sv("svg", {class: "burn", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Usage budget, " + facts.join(". "), preserveAspectRatio: "xMidYMid meet", "data-span": t1 - t0, "data-pw": pw}, ...kids),
     el("p", {class: "bcap"}, budgetCaption(S)),
-    el("details", {class: "bnums"}, el("summary", {}, "Numbers"), el("ul", {}, facts.map(f => el("li", {}, f))))];
+    el("p", {class: "bcap bfore"}, facts[facts.length - 1])];
 }
 // <<< usage-graphs
 // the pace buttons, the graph's state (kept across redraws; the checkbox is one setting across scales and paces until it is touched) and the drag and wheel scrolling
@@ -5622,16 +5632,13 @@ function paceSelector(pace, where){   // HUB332: where = "pace" (the Pace tab, H
     const b = el("button",{type:"button", "data-k":k, "aria-pressed":String(k === pace), "aria-describedby":helpId,
       onclick:(e)=>{ if(k === "turbo") paceSparks(e.clientX, e.clientY); if(k !== pace) change({id: "hub", upd: null}, "pace", k); renderPaceTab(); renderSyncPop();
         const again = document.querySelector('#' + where + ' .pacesel button[data-k="' + k + '"]'); if(again) again.focus({preventScroll:true}); }}, name);
-    b.addEventListener("pointerenter", () => say(k));
-    b.addEventListener("focus", () => say(k));
-    b.addEventListener("blur", back);
-    return b;
+    return b;   // HUB604: no hover preview; the info button shows every pace's text on click
   }));
-  group.addEventListener("pointerleave", () => { const f = document.activeElement; say(group.contains(f) && f.dataset.k || pace); });
   back();
   const flame = el("canvas",{class:"paceflame", "aria-hidden":"true"});
   paceFlame(flame, group.querySelector('button[data-k="turbo"]'));
-  return el("div",{class:"pacebox"}, group, flame, help);
+  const all = infoBox("What each pace does", ...PACES.map(([key, name, text]) => el("p",{style:"margin:0"}, el("b",{}, name + ": "), text + ".")));
+  return el("div",{class:"pacebox"}, group, all, flame, help);
 }
 // HUB171/HUB173: the limits, settable here, each with what it caps and the suggested value
 var limInfoOpen = false;   // HUB484: the Limits info stays open across the tab's redraws
