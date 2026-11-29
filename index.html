@@ -725,7 +725,7 @@ body.gdragbody, body.gdragbody *{cursor:grabbing !important}
 .glab.gstream.pred{font-style:italic}
 .gdot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; flex:none; border:2px solid var(--c-park); box-sizing:border-box}   /* HUB433 */
 .gdot.alive{background:var(--c-done); border-color:var(--c-done)} .gdot.quiet{background:var(--c-decide); border-color:var(--c-decide)} .gdot.cold{background:var(--c-next); border-color:var(--c-next)} .gdot.unknown{border-style:dashed}
-.bgraph{margin:4px 0 8px} .bhead{display:flex; gap:4px 12px; font-size:12px; flex-wrap:wrap} .bhead span{color:var(--muted); font-variant-numeric:tabular-nums}
+.bgraph{margin:4px 0 8px; max-width:448px}   /* HUB602: 80 % of the 560 px it was */ .bhead{display:flex; gap:4px 12px; font-size:12px; flex-wrap:wrap} .bhead span{color:var(--muted); font-variant-numeric:tabular-nums}
 svg.burn{display:block; width:100%; height:auto} .ubreak{display:grid; gap:3px; margin-top:6px}   /* HUB427 */
 /* HUB437: the budget graph: its pace, time scale and vertical scale buttons, caption and the numbers list */
 .bkey i{display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px} .bkey b{color:var(--ink); font-weight:600}
@@ -5549,9 +5549,9 @@ function usageSection(host){
   addKids(host, el("h2",{}, "Pace"),
     el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
     el("h2",{}, "Usage"),
+    ex ? el("div",{class:"row small"}, extraBudgetInput(u)) : null,   // HUB602: the Budget value selector right under the Usage heading
     el("h3",{}, "Budget"),
     budgetPanel(u, wins, cr, ex, pace),   // HUB437: one curve of the whole budget, then the Sync popup's breakdown
-    ex ? el("div",{class:"row small"}, extraBudgetInput(u)) : null,
     el("div",{class:"ubreak"}, ...usageBreakdownRows(usageFigures())),
     el("h2",{id:"spause-h"}, "Pause projects"), streamsPauseBox());   // HUB571: from the Streams tab; the frame is labelled by this heading
 }
