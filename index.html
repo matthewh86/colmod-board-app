@@ -1074,6 +1074,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
 .psec h3{margin:0; font-size:.8rem; font-weight:600}
 .kv{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 8px; font-variant-numeric:tabular-nums; min-width:0}
 .kv > span{min-width:0; overflow-wrap:anywhere}
+.kv.kvu{justify-content:flex-start; column-gap:8px}   /* HUB603: a usage row: the value sits next to its label */
 .toggle, .row button.toggle{width:36px; height:20px; border-radius:999px; background:var(--ok); position:relative; flex:none; border:0; padding:0; cursor:pointer}
 .toggle::after{content:""; position:absolute; top:2px; left:18px; width:16px; height:16px; border-radius:50%; background:var(--surface)}
 .toggle.off, .row button.toggle.off{background:var(--line)} .toggle.off::after{left:2px}
@@ -5540,7 +5541,7 @@ function budgetPanel(u, wins, cr, ex, curPace){
 }
 // the Sync popup's usage breakdown (one line a check), shared with the Exarch tab (HUB427)
 function usageBreakdownRows(figs){
-  return figs.length ? figs.map(f => kv(el("span",{class:"row"}, WARN_RANK[f.lvl] ? ico("alert-triangle", WARN_CLASS[f.lvl], f.lvl.slice(3) + " warning") : ico("circle-check", "ok", "Fine"), f.label), f.short || f.value, {title: f.tip}))   // HUB363: a check circle when fine, the warning symbol otherwise
+  return figs.length ? figs.map(f => kv(el("span",{class:"row"}, WARN_RANK[f.lvl] ? ico("alert-triangle", WARN_CLASS[f.lvl], f.lvl.slice(3) + " warning") : ico("circle-check", "ok", "Fine"), f.label), f.short || f.value, {class:"kv kvu", title: f.tip}))   // HUB363: a check circle when fine, the warning symbol otherwise
     : [el("p",{class:"note"}, "No usage reading yet: the plan's limits are recorded on each wake (hub/usage.py).")];
 }
 function usageSection(host){
@@ -8156,7 +8157,7 @@ function renderSyncPop(){
   { const {wins} = usageNow(), shown = figs.find(f => f.k === "plan"), at = figs.indexOf(shown);
     const wk = (wins || []).find(w => /^weekly/i.test(w.label)), five = (wins || []).find(w => /5-hour/i.test(w.label));
     const row = w => { const left = Math.max(0, 100 - Math.round(Number(w.pct) || 0)), lv = tokLevel(left);
-      return kv(el("span",{class:"row"}, WARN_RANK[lv] ? ico("alert-triangle", WARN_CLASS[lv], lv.slice(3) + " warning") : ico("circle-check", "ok", "Fine"), w.label), left + " % left · refresh " + (w.resets_at ? fmtTime(w.resets_at) : "-"), {title: usageLine(w)}); };
+      return kv(el("span",{class:"row"}, WARN_RANK[lv] ? ico("alert-triangle", WARN_CLASS[lv], lv.slice(3) + " warning") : ico("circle-check", "ok", "Fine"), w.label), left + " % left · refresh " + (w.resets_at ? fmtTime(w.resets_at) : "-"), {class:"kv kvu", title: usageLine(w)}); };
     const two = [wk, five].filter(Boolean);
     if(two.length && at >= 0) usage.splice(at, 1, ...two.map(row));
     else if(two.length) usage.splice(0, 0, ...two.map(row)); }
