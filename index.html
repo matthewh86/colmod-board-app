@@ -59,7 +59,10 @@ header.top{padding-block:14px 4px; display:grid; gap:8px}
 .budget .budgetin{width:7em; padding:2px 6px; font:inherit}   /* HUB274: the empty tally row added a gap above the tabs */
 header.top h1{font-family:"Jost",var(--f-body); font-weight:300; letter-spacing:.01em}   /* EXARCH F: the Hub's name in Jost Light */
 h1{font-family:var(--f-body); font-weight:400; font-size:2rem; line-height:1.1; margin:0; text-wrap:balance}
-.hrow{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline}
+.hrow{display:flex; flex-wrap:nowrap; gap:8px 16px; align-items:center; height:56px; min-width:0}   /* HUB613: one row of the mark's height at every width, nothing wraps (the header stays 122 px high) */
+.hrow > *{flex:none}
+.hrow #sync{flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}   /* HUB613: the status text gives way first */
+.hrow #syncind{flex:0 1 auto; min-width:0} .hrow #syncind .savest{min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}   /* HUB613: then the Synced word, then the project name, so the row fits a 360 px screen */
 /* HUB454: the header logo, a pearled gold roundel with the Π Ρ Μ Χ monogram, and the name in Jost Light */
 h1.logo{display:flex; align-items:center; gap:14px; align-self:center; line-height:1}
 .logo .lmark{width:56px; height:56px; flex:none}
@@ -69,13 +72,10 @@ h1.logo{display:flex; align-items:center; gap:14px; align-self:center; line-heig
 .logo .lsub::before,.logo .lsub::after{content:""; height:1px; flex:1; background:linear-gradient(90deg,transparent,var(--logo-gold))}
 .logo .lsub::after{transform:scaleX(-1)}
 .logo .lsub i{width:5px; height:5px; background:var(--logo-gold); transform:rotate(45deg); flex:none}
-@media (max-width:600px){   /* narrow: the name under the mark, narrower, no subtitle */
-  h1.logo{flex-direction:column; align-items:flex-start; gap:4px}
-  .logo .lmark{width:40px; height:40px}
-  .logo .lname{font-size:1rem; letter-spacing:.2em; margin-right:-.2em}
-  .logo .lsub{display:none}
-}
-.hrow .projsel{width:auto; max-width:46vw; margin:0; align-self:center}   /* HUB148: beside the title */
+/* HUB613 (signed mock-up HUB620): the full title gives way to the 56 px mark alone below 640 px, a 40 px mark below 400 px */
+@media (max-width:639.98px){ .logo .lword{display:none} .hrow{gap:8px} }
+@media (max-width:399.98px){ .logo .lmark{width:40px; height:40px} .hrow{gap:6px} }
+.hrow .projsel{width:auto; max-width:46vw; margin:0; align-self:center; flex:0 1 auto; min-width:4.5em; text-overflow:ellipsis}   /* HUB148: beside the title */
 .sync{font-size:.8rem; color:var(--muted)}
 .sync b{font-weight:600; color:var(--ink)}
 .tally{display:flex; flex-wrap:wrap; gap:6px}
