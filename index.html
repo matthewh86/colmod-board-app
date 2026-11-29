@@ -138,7 +138,7 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .linkbtn{border:0; background:none; color:var(--accent); cursor:pointer; padding:0; font:inherit; font-size:.8rem; text-decoration:underline}
 .floatbtns{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:1 / -1; grid-row:1 / -1; align-self:start; justify-self:end; margin-right:14px; z-index:4; display:flex; gap:6px}   /* HUB361/HUB408: New and Select float over the board's top right and stay in view when the page scrolls */
 .floatbtns .fbtn{box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.qfloat{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:2; grid-row:1 / -1; align-self:start; justify-self:start; margin-left:8px; z-index:4; display:flex; align-items:center; gap:4px; width:min(300px, calc(100% - 16px)); padding:0 4px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.18)}   /* HUB410: narrow, over the board's top left */
+.qfloat{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:2; grid-row:1 / -1; align-self:start; justify-self:start; margin-left:8px; z-index:4; display:flex; align-items:center; gap:4px; width:auto; max-width:calc(100% - 16px); flex-wrap:wrap; padding:0 4px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.18)}   /* HUB410: narrow, over the board's top left */
 .qfloat[hidden],.fsrch[hidden]{display:none}
 .qfloat{box-sizing:border-box; height:var(--tbh)}   /* HUB500: as high as the Search button */
 /* HUB442/HUB443: Search is a square icon button (top left, where the bar opens), New the one filled accent button, Select an
@@ -150,6 +150,10 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .floatbtns .fbtn.fnew,.floatbtns .fbtn.fnew:not(:disabled):hover{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600}
 .floatbtns .fbtn.fnew:not(:disabled):hover{filter:brightness(1.1)}
 .floatbtns .fbtn.fsel{font-weight:400}
+.qfloat .qwrap{flex:0 1 calc(1.5 * 260px + 5px)}   /* HUB562: the text field is 1.5 columns wide */
+.qfloat .qchk{display:flex; gap:10px; flex:1 0 100%; font-size:.8rem; padding:0 0 4px}
+.qfloat .qchk label{display:inline-flex; gap:4px; align-items:center; cursor:pointer}
+.qfloat{height:auto; min-height:var(--tbh)}
 .qfloat .qwrap input{padding-left:28px; padding-right:26px; width:100%}
 .qfloat input{height:calc(var(--tbh) - 8px); box-sizing:border-box; font:inherit; font-size:.85rem; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; flex:1 1 auto; min-width:0}
 .qnav{flex:none; width:26px; height:26px; padding:0; line-height:1}
@@ -1142,9 +1146,9 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
         <div id="ffpop" class="ffbox" role="group" aria-label="Filters">
           <select id="fp" aria-label="Priority filter"><option value="">All priorities</option><option value="1">P1 Critical</option><option value="2">P2 High</option><option value="3">P3 Normal</option><option value="4">P4 Low</option><option value="0">No priority</option></select>
           <select id="fy" aria-label="Issue type filter"><option value="">All types</option></select>
-          <div class="frow"><label><input type="checkbox" id="fq"> Open questions <b id="fqcount" class="fcount"></b></label><span class="farr"><button type="button" class="fstep" data-fstep="fq" data-d="-1" aria-label="Previous card with an open question" title="Previous card with an open question">&#9664;</button><button type="button" class="fstep" data-fstep="fq" data-d="1" aria-label="Next card with an open question" title="Next card with an open question">&#9654;</button></span></div>
-          <div class="frow"><label title="Cards with a blocker"><input type="checkbox" id="fbl"> Blocked <b id="fblcount" class="fcount"></b></label><span class="farr"><button type="button" class="fstep" data-fstep="fbl" data-d="-1" aria-label="Previous blocked card" title="Previous blocked card">&#9664;</button><button type="button" class="fstep" data-fstep="fbl" data-d="1" aria-label="Next blocked card" title="Next blocked card">&#9654;</button></span></div>
-          <div class="frow"><label title="Cards not synced, refused by the board, or idle"><input type="checkbox" id="fx"> Issue <b id="fxcount" class="fcount"></b></label><span class="farr"><button type="button" class="fstep" data-fstep="fx" data-d="-1" aria-label="Previous card with an issue" title="Previous card with an issue">&#9664;</button><button type="button" class="fstep" data-fstep="fx" data-d="1" aria-label="Next card with an issue" title="Next card with an issue">&#9654;</button></span></div>
+          <div class="frow"><label><input type="checkbox" id="fq"> Open questions <b id="fqcount" class="fcount"></b></label></div>
+          <div class="frow"><label title="Cards with a blocker"><input type="checkbox" id="fbl"> Blocked <b id="fblcount" class="fcount"></b></label></div>
+          <div class="frow"><label title="Cards not synced, refused by the board, or idle"><input type="checkbox" id="fx"> Issue <b id="fxcount" class="fcount"></b></label></div>
         </div>
       <span class="fwrap">
         <button type="button" id="fcols" class="fbtn" aria-haspopup="true" aria-expanded="false" title="View settings: swimlanes and which columns show">
@@ -1180,6 +1184,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
         <button type="button" class="qnav" id="qprev" aria-label="Previous result" title="Previous result (Shift+Enter)">&#9650;</button>
         <button type="button" class="qnav" id="qnext" aria-label="Next result" title="Next result (Enter)">&#9660;</button>
         <button type="button" class="qnav" id="qclose" aria-label="Close search" title="Close search (Esc)">&#10005;</button>
+        <div class="qchk"><label><input type="checkbox" id="qfq"> Open questions</label><label><input type="checkbox" id="qfbl"> Blocked</label><label><input type="checkbox" id="qfx"> Issue</label></div>
       </div>
       <nav class="epics" id="epics" aria-label="Projects, themes and epics"></nav>
       <div class="eresize" id="eresize" role="separator" aria-orientation="vertical" aria-label="Width of the projects panel" tabindex="0" title="Drag to resize the projects panel (arrow keys too; double-click resets it)"></div>
@@ -2923,7 +2928,7 @@ function buildCol(col, host, inCol, listAll, lane, ctx){
     : (col.k === "next" && !readOnly && total > 1)   // the user, 2026-11-17: Next up sorted by priority in one click
     ? el("button",{type:"button", class:"rankbtn", title:"Sort "+col.name+" by priority (P1 first; cards of the same priority keep their order)",
         onclick:ev=>{ ev.stopPropagation(); sortByPriority(col.k); }, onkeydown:ev=>ev.stopPropagation()}, "\u2193 Priority") : null;
-  const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, col.name, el("span",{class:"n"}, listAll.length===total?String(total):listAll.length+"/"+total), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
+  const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, col.name, el("span",{class:"n"}, listAll.length===total?String(total):listAll.length+" ("+(total-listAll.length)+" hidden)"), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
   const tog = ()=>{ isC?collapsed.delete(col.k):collapsed.add(col.k); ls("kb.collapsed",[...collapsed]); render(); };
   h.addEventListener("click", tog); h.addEventListener("keydown", ev=>{ if(ev.target===h && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); tog(); } });
   sec.append(h);
@@ -3113,16 +3118,16 @@ $("#q").value = filt.q||""; $("#fp").value = filt.p||""; $("#fq").checked = !!fi
 // HUB410: the search bar is hidden until Ctrl+F (or Cmd+F); it floats over the board's top left. Enter / Shift+Enter (and the
 // buttons) step through the cards that match, scrolling each into view; closing it clears the search.
 let qIdx = -1;
-function qHits(){ return filt.q ? [...document.querySelectorAll("#board .card")] : []; }
+function qHits(){ return (filt.q || filt.qo || filt.bl || filt.x) ? [...document.querySelectorAll("#board .card")] : []; }
 function qUpdate(mark){
   const h = qHits(); document.querySelectorAll("#board .card.qhit").forEach(x => x.classList.remove("qhit"));
   if(qIdx >= h.length) qIdx = h.length - 1;
   if(mark && h[qIdx]){ h[qIdx].classList.add("qhit"); h[qIdx].scrollIntoView({block:"center", inline:"center"}); }
-  $("#qcount").textContent = !filt.q ? "" : h.length ? (qIdx >= 0 ? (qIdx + 1) + "/" : "") + h.length : "0";
+  $("#qcount").textContent = !(filt.q || filt.qo || filt.bl || filt.x) ? "" : h.length ? (qIdx >= 0 ? (qIdx + 1) + "/" : "") + h.length : "0";
 }
 function qStep(d){ const n = qHits().length; if(!n) return qUpdate(false); qIdx = qIdx < 0 ? (d > 0 ? 0 : n - 1) : ((qIdx + d) % n + n) % n; qUpdate(true); }
 function qOpen(){ const f = $("#qfloat"); f.hidden = false; $("#qbtn").hidden = true; $("#qbtn").classList.remove("on"); const q = $("#q"); q.focus(); q.select(); }
-function qCollapse(){ $("#qfloat").hidden = true; $("#qbtn").hidden = false; $("#qbtn").classList.toggle("on", !!filt.q); }   // HUB500: a click outside folds the box back to its button; a search text stays applied (the button shows it)
+function qCollapse(){ if($("#q").value) return; $("#qfloat").hidden = true; $("#qbtn").hidden = false; $("#qbtn").classList.toggle("on", !!filt.q); }   // HUB500: a click outside folds the box back to its button; a search text stays applied (the button shows it)
 document.addEventListener("mousedown", ev=>{ if($("#qfloat").hidden || ev.target.closest("#qfloat, #qbtn")) return; qCollapse(); });
 function qClose(){ const q = $("#q"); $("#qfloat").hidden = true; $("#qbtn").hidden = false; $("#qbtn").classList.remove("on"); if(q.value){ q.value = ""; q.dispatchEvent(new Event("input")); } }
 $("#q").addEventListener("input", e=>{ filt.q=e.target.value; qIdx = -1; $("#qclr").hidden = !filt.q; ls("kb.filters",filt); render(); qUpdate(false); });
@@ -3169,16 +3174,16 @@ document.addEventListener("click", ev=>{ if(!ev.target.closest(".fwrap")) closeF
 document.addEventListener("keydown", ev=>{ if(ev.key === "Escape") for(const [b,p] of FMENUS) if(!$(p).hidden){ $(p).hidden = true; $(b).setAttribute("aria-expanded","false"); $(b).focus(); } });
 // HUB494: the filters that count their cards and cycle the view to them: key -> [checkbox id, test]
 const FSTEP = {fq: ["Open questions", openQ], fbl: ["Blocked", cardBlocked], fx: ["Issue", cardIssue]};
-const fstepAt = {fq: -1, fbl: -1, fx: -1};
 function fstepCards(k){ return [...cards.values()].filter(c => inProject(c) && FSTEP[k][1](c)); }
-function fstepGo(k, d){
-  const els = [...document.querySelectorAll("#board .card")].filter(e => { const c = cards.get(e.dataset.id); return c && FSTEP[k][1](c) && !e.classList.contains("full"); });
-  if(!els.length){ toast(fstepCards(k).length ? "No " + FSTEP[k][0].toLowerCase() + " card is on the board with the other filters and hidden columns" : "No " + FSTEP[k][0].toLowerCase() + " cards"); return; }
-  const n = els.length; fstepAt[k] = fstepAt[k] < 0 ? (d > 0 ? 0 : n - 1) : ((fstepAt[k] + d) % n + n) % n;
-  document.querySelectorAll("#board .card.qhit").forEach(x => x.classList.remove("qhit"));
-  const e = els[fstepAt[k]]; e.classList.add("qhit"); e.scrollIntoView({block:"center", inline:"center"}); toast(FSTEP[k][0] + " " + (fstepAt[k] + 1) + " of " + n + ": " + e.dataset.id);
+// HUB562: the search box's Open questions / Blocked / Issue checkboxes and the Filters panel's are one setting; ticking one opens the search box
+const QSYNC = {qfq: ["fq", "qo"], qfbl: ["fbl", "bl"], qfx: ["fx", "x"]};
+function qsyncFill(){ for(const [q, [f, key]] of Object.entries(QSYNC)){ $("#" + q).checked = !!filt[key]; $("#" + f).checked = !!filt[key]; } }
+for(const [q, [f, key]] of Object.entries(QSYNC)){
+  $("#" + q).addEventListener("change", e => { filt[key] = e.target.checked; $("#" + f).checked = filt[key]; ls("kb.filters", filt); qIdx = -1; render(); qUpdate(false); ffcount(); });
+  $("#" + f).addEventListener("change", () => { qsyncFill(); qIdx = -1; qUpdate(false); });
+  $("#" + q).addEventListener("click", () => { if($("#qfloat").hidden) qOpen(); });
 }
-document.querySelectorAll(".fstep").forEach(b => b.addEventListener("click", () => fstepGo(b.dataset.fstep, Number(b.dataset.d))));
+qsyncFill();
 function ffcount(){   // HUB500: the counts leave out Parked and Done cards
    const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0) + (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.x ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); const b = $("#ffcount"); b.hidden = !n; b.textContent = n ? String(n) : ""; }
 $("#ffpop").addEventListener("change", ffcount); ffcount();
@@ -6294,6 +6299,10 @@ function ganttPlan(list, now){
   }
   const queue = list.filter(c => (c.col === "next" || c.col === "assign" || c.col === "refined") && !out.has(c.id)).sort(gOrder);
   const inQueue = new Set(queue.map(c => c.id)), visiting = new Set();
+  // HUB518: the planned start order and the same-area delay (planStarts): P1, priority, rank; the Pace's slots
+  const psRunning = [...out.values()].filter(x => x.kind === "started" && x.pool === "stream").map(x => ({id: x.c.id, area: x.c.cat, project: cardProject(x.c), end: x.e}));
+  const psCards = queue.filter(c => (c.col === "next" || c.col === "assign") && gPool(c) === "stream").map(c => ({id: c.id, pri: c.pri, rank: c.rank, estimate: c.estimate, area: c.cat, project: cardProject(c)}));
+  const starts = planStarts(psCards, psRunning, limit.stream, null, {now, defaultMin: GANTT_DEFAULT_MIN});
   const place = c => {
     if(out.has(c.id)) return out.get(c.id);
     if(visiting.has(c.id)) return null;   // a loop of blocks: planned as if it were free
@@ -6304,9 +6313,10 @@ function ganttPlan(list, now){
       const it = out.get(id) || (inQueue.has(id) ? place(byId.get(id)) : null);
       if(it){ after = Math.max(after, it.e); waits.push(id); }
     }
-    const m = est(c), dur = (m || GANTT_DEFAULT_MIN) * G_MIN, pool = gPool(c);
+    const m = est(c), dur = (m || GANTT_DEFAULT_MIN) * G_MIN, pool = gPool(c), ps = starts.get(c.id);
+    if(ps && ps.waits.length) after = Math.max(after, ps.start);   // HUB518: a same-area conflict delays it until that card is estimated to end
     const s = gEarliest(busy[pool], limit[pool], after, dur);
-    const it = {c, s, e: s + dur, pool, kind: "planned", dashed: !m, overdue: false, waits,
+    const it = {c, s, e: s + dur, pool, kind: "planned", dashed: !m, overdue: false, waits, order: ps ? ps.order : null, areaWait: ps && ps.waits.length ? ps.reason : "",
       src: m ? "planned: estimate " + fmtDur(dur) : "planned: default length " + fmtDur(dur) + " (no estimate)"};
     busy[pool].push([it.s, it.e]); out.set(c.id, it); visiting.delete(c.id);
     return it;
@@ -6770,6 +6780,42 @@ function ganttStrips(o){
 // has stopped or finished is not live. opts: {project: card => key, cardOf: id => card | null} (no opts: any project).
 // items: [{c, s, e, kind, pool}] (the Gantt's plan, ganttPlan); streams: [{name, seen, started}] the live ones;
 // returns [{name, live, predicted, pool, free, bars: [{it, role: "now" | "assigned" | "planned", s, e}], idleSince}].
+// HUB518: the planned start order. Pure: cards [{id, pri, rank, estimate (min), area, project}] to plan, running
+// [{id, area, project, end (ms)}] (streams working now), pace (how many start at once; Infinity on Turbo), areas (null: any
+// area conflicts, else the list of area keys that do), opts {now, defaultMin}. Rank: P1 first, then priority, board
+// rank, id. At most `pace` streams run at once: a card starts when a running or earlier-planned stream is estimated to
+// end. Two cards of the same project and the same area conflict (a running card counts too): the later-ranked starts no
+// earlier than the end of the one it conflicts with. A card with no area never conflicts.
+// returns Map id -> {order (1-based), start, end, waits: [card ids], reason ("" or "waits for X: same area")}.
+function planStarts(cards, running, pace, areas, opts){
+  const now = opts && opts.now != null ? opts.now : Date.now(), defMin = opts && opts.defaultMin > 0 ? opts.defaultMin : 240;
+  const okArea = a => !!a && (!Array.isArray(areas) || areas.includes(a));
+  const key = x => okArea(x.area) ? String(x.project || "") + "|" + x.area : "";
+  const pri = c => c.pri === 1 ? 0 : (c.pri || 9);
+  const sorted = [...cards].sort((a, b) => pri(a) - pri(b) || (a.pri || 9) - (b.pri || 9) || (a.rank || 0) - (b.rank || 0) || String(a.id).localeCompare(String(b.id)));
+  const lim = Math.min(pace > 0 ? pace : 1, cards.length + running.length);   // Infinity (Turbo): a slot for every card
+  const slots = running.map(r => Math.max(now, r.end)).sort((a, b) => a - b);
+  while(slots.length < lim) slots.push(now);   // slots beyond the pace do not exist; a pace below the running count: the extra ones just end late
+  const held = running.filter(r => key(r)).map(r => ({id: r.id, key: key(r), end: r.end}));
+  const out = new Map();
+  sorted.forEach((c, i) => {
+    const k = key(c);
+    let want = now, waits = [];
+    if(k){
+      const same = held.filter(h => h.key === k), last = same.reduce((m, h) => Math.max(m, h.end), 0);
+      if(last > now){ want = last; waits = same.filter(h => h.end === last).map(h => h.id); }
+    }
+    let si = 0; for(let j = 1; j < slots.length; j++) if(slots[j] < slots[si]) si = j;
+    const start = Math.max(slots[si], want);
+    if(slots[si] >= want) waits = [];   // a stream frees only after the conflict ends anyway: not a same-area delay
+    for(let j = 0; j < slots.length; j++) if(slots[j] <= start && slots[j] > slots[si]) si = j;   // best fit: keep the earlier-free streams for others
+    const dur = (Number(c.estimate) > 0 ? Number(c.estimate) : defMin) * 60000, end = start + dur;
+    slots[si] = end;
+    if(k) held.push({id: c.id, key: k, end});
+    out.set(c.id, {order: i + 1, start, end, waits, reason: waits.length ? "waits for " + waits.join(", ") + ": same area" : ""});
+  });
+  return out;
+}
 function streamIsLead(name, role){ return /-lead$/i.test(String(name || "")) || name === "primarch-core" || /(^|[-_ ])lead$|^primarch-core$/i.test(String(role || "")); }
 function streamsModel(items, streams, now, own, opts){
   const projOf = opts && typeof opts.project === "function" ? opts.project : null, cardOf = opts && typeof opts.cardOf === "function" ? opts.cardOf : () => null;
@@ -6866,7 +6912,7 @@ function drawStreams(host){
   const list = ganttCards(), live = streamLive();
   const sig = JSON.stringify([loaded, filt.j, readOnly, scaleKey, hubStatus && hubStatus.usage, streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), usageNow().pace, Math.floor(now / (5 * G_MIN)), live,
     hubStatus && [hubStatus.machines, hubStatus.sessions], sessSort, tokMode, tokHours, [...tokens.entries()].map(([k, d]) => [k, d.end]),
-    list.map(c => [c.id, c.t, c.col, c.pri, c.rank, c.started, c.colSince, c.eta, c.estimate, c.blk, c.type, c.assigned, c.epic, cardProject(c)])]);
+    list.map(c => [c.id, c.t, c.col, c.pri, c.rank, c.started, c.colSince, c.eta, c.estimate, c.blk, c.type, c.assigned, c.epic, cardProject(c), c.cat])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
   host.dataset.sig = sig;
   const old = host.querySelector(".gwrap"), keepX = old && old.dataset.scale === scaleKey ? old.scrollLeft : null;
@@ -6914,11 +6960,12 @@ function drawStreams(host){
       const what = b.role === "now" ? "Working now" : b.role === "idle" ? "Idle: in Development, but no live stream works on it (not counted as a stream; Exarch AI's core moves it out of Development)" : b.role === "assigned" ? "Assigned to " + r.name + ", waits for its turn"
         : "Planned for " + r.name + (r.predicted ? " (a stream not started yet)" : " (predicted: it takes the card when free)") + ", dashed until it claims the card";
       const est = Number(c.estimate) > 0 ? fmtDur(Number(c.estimate) * G_MIN) : "no estimate";
-      const tip = what + "\n" + gTipText(Object.assign({}, it, {s: b.s, e: b.e})) + "\nEstimate: " + est;
+      const ord = b.role === "planned" && it.order ? it.order : null;
+      const tip = (ord ? "Planned start order: " + ord + (it.areaWait ? " (delayed: " + it.areaWait + ")" : "") + "\n" : "") + what + "\n" + gTipText(Object.assign({}, it, {s: b.s, e: b.e})) + "\nEstimate: " + est;
       const hover = { onpointerenter: ev => gTip(ev, tip), onpointermove: ev => gTip(ev, tip), onpointerleave: () => gTip(null, ""),
         onfocus: ev => gTip(ev, tip), onblur: () => gTip(null, ""), onclick: () => { gTip(null, ""); openCard(c.id); } };
       return el("button",{type:"button", class:"gbar gs" + (b.role === "now" ? "" : b.role === "idle" ? " held idle" : " planned") + (b.role === "planned" ? " pred" : "") + (it.dashed ? " dashed" : "") + (it.overdue ? " overdue" : "") + (b.role === "now" && staleMin(c) ? " stale" : ""),
-        style:"left:" + X(b.s) + "px; width:" + w + "px" + (hue != null ? "; --h:" + hue : ""), "aria-label":tip, "data-card":c.id, ...hover}, c.id + (Number(c.estimate) > 0 ? " · " + est : ""));
+        style:"left:" + X(b.s) + "px; width:" + w + "px" + (hue != null ? "; --h:" + hue : ""), "aria-label":tip, "data-card":c.id, ...hover}, (ord ? "#" + ord + " " : "") + c.id + (Number(c.estimate) > 0 ? " · " + est : ""));
     });
     inner.append(row("gstreamrow", lab, cell, {"data-stream":r.name}));
   }
