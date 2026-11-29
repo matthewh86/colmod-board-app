@@ -186,6 +186,11 @@ body.autoscrolling, body.autoscrolling *{cursor:all-scroll !important}
 .main > .board{align-self:stretch}   /* HUB187: as tall as the epics panel when that is longer: the columns (and the board's sideways scroll bar) reach the page's bottom */
 /* HUB408: the sticky buttons overlay the whole grid, so the panel and the board are placed explicitly */
 .main > .epics{grid-column:1; grid-row:1 / -1}
+/* HUB608: on a wide screen the Filters panel is sticky against the page scroll and scrolls by itself; its header (Filters, the count, Settings) is sticky inside the panel's own scroll */
+@media (min-width:721px){
+  .main > .epics{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); max-height:calc(100dvh - env(safe-area-inset-top,0px) - 59px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; align-self:start}
+  .main > .epics > h2{position:sticky; top:0; z-index:3; background:var(--bg)}
+}
 .main > .board{grid-column:2; grid-row:2}
 /* HUB456: Filters sits on the same line as Search, New and Select and has their height: the shared --tbh */
 .fsrch,.floatbtns .fbtn,.epics h2 .fbtn,.epics h2 .ecbtn{box-sizing:border-box; height:var(--tbh); min-height:var(--tbh)}
