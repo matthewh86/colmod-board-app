@@ -5703,6 +5703,50 @@ function triageSealedLines(f){
   }
   return box;
 }
+// HUB609: the detail and actions of the two findings that also surface on Decisions; one builder each, so both places match
+function triageUnpushedKids(un){
+  return [el("div",{}, un.count + (un.count === 1 ? " commit here is" : " commits here are") + " not pushed"),
+    el("ul",{class:"small"}, ...un.commits.map(c => el("li",{}, c.sha + " " + c.subject))),
+    el("div",{class:"small mu"}, "Files: " + (un.files.join(", ") || "none")),
+    un.left ? el("div",{class:"small"}, "Left for the owner since " + fmtTime(un.left)) : null,
+    el("div",{class:"row"},
+      triageBtn("Push after checks", "The privacy check runs on the files, then one sync cycle pushes; refused if the commits changed", () => triageAsk("unpushed", "push", null, {tip: un.tip, count: un.count}, null, "Push " + un.count + " commit(s) after the privacy check? It is refused if they changed meanwhile."), true),
+      triageBtn("Leave for the owner", "Marks the batch as left on purpose", () => triageAsk("unpushed", "leave")),
+      triageAskBtn("unpushed"))];
+}
+function triagePrivacyKids(pv){
+  return [el("div",{}, pv.length + (pv.length === 1 ? " file" : " files")), ...pv.map(f => el("div",{class:"triageitem"},
+    el("strong",{}, f.path), el("span",{class:"small mu"}, " rule: " + f.rules.join(", ")),
+    ...(f.enc ? [triageSealedLines(f)] : f.lines.map(l => el("div",{class:"small mono"}, "line " + l.n + ": " + l.text))),
+    f.false_positive ? el("div",{class:"small"}, "Marked a false positive: " + f.false_positive.reason + " (the guard still holds the file)") : null,
+    el("div",{class:"row"},
+      triageBtn("False positive", "Records your reason and tells Exarch; the guard still holds the file", () => {
+        const r = prompt("Why is this a false positive? (the reason is recorded)", "");
+        if(r && r.trim().length >= 8) triageAsk("privacy", "false_positive", f.key, null, {reason: r.trim()}); else if(r) toast("Give a reason of at least 8 characters.");
+      }),
+      triageAskBtn("privacy", f.key, "Ask a session to fix the wording"))))];
+}
+// HUB609: the open findings the node raised (export status.json triage.findings), each only while the detail it shows is there
+function hubFindings(){
+  const t = hubStatus && hubStatus.triage;
+  if(!t || !Array.isArray(t.findings)) return [];
+  return t.findings.filter(f => f && (f.kind === "unpushed" ? t.unpushed && t.unpushed.count : f.kind === "privacy" && Array.isArray(t.privacy) && t.privacy.length));
+}
+function findingsEl(list){
+  const t = hubStatus.triage;
+  return el("div",{class:"tblwrap", id:"hubfindings"}, el("table",{class:"st"}, el("tr",{}, el("th",{}, "Finding"), el("th",{}, "Detail and actions")),
+    ...list.map(f => el("tr",{class:"finding", "data-triage":f.kind, "data-finding":f.id}, el("td",{}, f.title, el("br"), el("small",{}, f.text)),
+      el("td",{}, el("div",{class:"fbody"}, ...(f.kind === "unpushed" ? triageUnpushedKids(t.unpushed) : triagePrivacyKids(t.privacy))))))));
+}
+// HUB609: each finding is notified once per appearance (its `since`), through the HUB536 log and the device alert
+function findingsWatch(){
+  for(const f of hubFindings()){
+    const key = f.id + "|" + String(f.since || "");
+    if(noteLog().some(x => x.id === "hub|" + key)) continue;
+    noteAdd({kind: "find", conv: "hub", key, at: String(f.since || ""), who: "Hub", text: f.title + ": " + f.text});
+    notify("Hub: " + f.title, f.text, "");
+  }
+}
 // HUB443: each finding is a row of the Hub details table, with its detail and its actions in the value cell (no separate section)
 function triageRows(){
   const t = hubStatus && hubStatus.triage;
@@ -5712,14 +5756,7 @@ function triageRows(){
     fmtTime(r.at) + " " + r.act.replace(/_/g, " ") + ": " + r.state + (r.text ? ", " + r.text : "")));
   const row = (label, kind, ...kids) => rows.push(el("tr",{class:"finding", "data-triage":kind}, el("td",{}, label), el("td",{}, el("div",{class:"fbody"}, ...kids, ...results(kind)))));
   const un = t.unpushed && t.unpushed.count ? t.unpushed : null;
-  if(un) row("Unpushed commits", "unpushed", el("div",{}, un.count + (un.count === 1 ? " commit here is" : " commits here are") + " not pushed"),
-    el("ul",{class:"small"}, ...un.commits.map(c => el("li",{}, c.sha + " " + c.subject))),
-    el("div",{class:"small mu"}, "Files: " + (un.files.join(", ") || "none")),
-    un.left ? el("div",{class:"small"}, "Left for the owner since " + fmtTime(un.left)) : null,
-    el("div",{class:"row"},
-      triageBtn("Push after checks", "The privacy check runs on the files, then one sync cycle pushes; refused if the commits changed", () => triageAsk("unpushed", "push", null, {tip: un.tip, count: un.count}, null, "Push " + un.count + " commit(s) after the privacy check? It is refused if they changed meanwhile."), true),
-      triageBtn("Leave for the owner", "Marks the batch as left on purpose", () => triageAsk("unpushed", "leave")),
-      triageAskBtn("unpushed")));
+  if(un) row("Unpushed commits", "unpushed", ...triageUnpushedKids(un));
   const sy = t.sync && t.sync.error ? t.sync : null;
   if(sy) row("Sync error", "sync", el("div",{class:"small"}, sy.error), el("div",{class:"small mu"}, "Blocks: " + sy.blocks),
     sy.lock && sy.lock.time ? el("div",{class:"small mu"}, "Lock file from " + fmtTime(new Date(sy.lock.time * 1000).toISOString()) + (sy.lock.owner_alive ? ", its owner is running" : ", its owner is gone")) : null,
@@ -5729,16 +5766,7 @@ function triageRows(){
       sy.lock && sy.lock.time && !sy.lock.owner_alive ? triageBtn("Clear the stuck lock", "Removes the lock file; refused if it changed or its owner runs", () => triageAsk("sync", "unlock", null, {time: sy.lock.time}, null, "Remove the stale board lock file? It is refused if the lock changed or its owner is running."), true) : null,
       triageAskBtn("sync")));
   const pv = Array.isArray(t.privacy) ? t.privacy : [];
-  if(pv.length) row("Held back by the privacy rule", "privacy", el("div",{}, pv.length + (pv.length === 1 ? " file" : " files")), ...pv.map(f => el("div",{class:"triageitem"},
-    el("strong",{}, f.path), el("span",{class:"small mu"}, " rule: " + f.rules.join(", ")),
-    ...(f.enc ? [triageSealedLines(f)] : f.lines.map(l => el("div",{class:"small mono"}, "line " + l.n + ": " + l.text))),
-    f.false_positive ? el("div",{class:"small"}, "Marked a false positive: " + f.false_positive.reason + " (the guard still holds the file)") : null,
-    el("div",{class:"row"},
-      triageBtn("False positive", "Records your reason and tells Exarch; the guard still holds the file", () => {
-        const r = prompt("Why is this a false positive? (the reason is recorded)", "");
-        if(r && r.trim().length >= 8) triageAsk("privacy", "false_positive", f.key, null, {reason: r.trim()}); else if(r) toast("Give a reason of at least 8 characters.");
-      }),
-      triageAskBtn("privacy", f.key, "Ask a session to fix the wording")))));
+  if(pv.length) row("Held back by the privacy rule", "privacy", ...triagePrivacyKids(pv));
   const cf = Array.isArray(t.conflicts) ? t.conflicts : [];
   if(cf.length) row("Conflict copies", "conflict", el("div",{}, cf.length + (cf.length === 1 ? " copy" : " copies")), ...cf.map(c => el("details",{class:"triageitem"},
     el("summary",{}, c.copy + " beside " + c.path + (c.machine ? " (" + c.machine + ")" : "")),
@@ -7343,13 +7371,14 @@ function drawDecisions(){
   const allSteps = [...cards.values()].filter(c => openSteps(c).length && inProject(c)).sort((a,b) => (a.pri||9)-(b.pri||9) || a.id.localeCompare(b.id));
   const stepCards = allSteps.filter(c => c.col !== "park"), parkedSteps = allSteps.filter(c => c.col === "park");
   const nParked = parkedQs.reduce((s,c) => s + Math.max(1, openQuestions(c).length), 0) + parkedSteps.reduce((s,c) => s + openSteps(c).length, 0);
-  const nSteps = stepCards.reduce((s,c) => s + openSteps(c).length, 0), nMan = manOpen(), total = n + nSteps + nMan;   // HUB220
+  const finds = hubFindings(), nFind = finds.length;   // HUB609
+  const nSteps = stepCards.reduce((s,c) => s + openSteps(c).length, 0), nMan = manOpen(), total = n + nSteps + nMan + nFind;   // HUB220
   tabBadge("tab-decisions", "Decisions", total);
   const host = document.getElementById("decisions");
   if(!host || host.hidden) return;
   // The page checks for changes in the background: the tab is only rebuilt when what it shows has changed, never
   // while an answer is being typed in it, and it keeps its place on the page (it used to jump on every refresh).
-  const sig = JSON.stringify([filt.j, readOnly, nMan, sess.map(d => [d.id, d.opts, d.qs, sessAns(d)]), [...sessDocs.values()].map(d => [d.id, sessAns(d)]),
+  const sig = JSON.stringify([filt.j, readOnly, nMan, finds.map(f => [f.id, f.text, f.since]), hubStatus && hubStatus.triage ? [hubStatus.triage.unpushed, hubStatus.triage.privacy, hubStatus.triage.results] : null, sess.map(d => [d.id, d.opts, d.qs, sessAns(d)]), [...sessDocs.values()].map(d => [d.id, sessAns(d)]),
     all.map(c => [c.id, c.col, c.pri, c.t, openQuestions(c)]), [...cards.values()].filter(c => cardSteps(c).length).map(c => [c.id, c.t, cardSteps(c), c.steps_done]),
     [...cards.values()].filter(c => c.opts || c.qs).map(c => [c.id, c.ans]), [...changes.keys()].map(k => [k, sentAt.has(k)])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
@@ -7365,11 +7394,13 @@ function drawDecisions(){
   host.dataset.sig = sig;
   if(host.offsetHeight) host.style.minHeight = host.offsetHeight + "px";      // the page keeps its height while the tab is rebuilt
   window.requestAnimationFrame(() => { host.style.minHeight = ""; if(!host.hidden) window.scrollTo(keepX, keepY); });
-  host.replaceChildren(el("h2",{}, total ? "Decisions: " + [nSteps ? nSteps+(nSteps===1?" step":" steps") : "", n ? n+(n===1?" decision":" decisions") : "", nMan ? nMan+(nMan===1?" manual action":" manual actions") : ""].filter(Boolean).join(", ")
+  host.replaceChildren(el("h2",{}, total ? "Decisions: " + [nFind ? nFind+(nFind===1?" hub finding":" hub findings") : "", nSteps ? nSteps+(nSteps===1?" step":" steps") : "", n ? n+(n===1?" decision":" decisions") : "", nMan ? nMan+(nMan===1?" manual action":" manual actions") : ""].filter(Boolean).join(", ")
     : "Nothing is waiting for you"));
   host.append(manHost, el("hr",{class:"secrule"}));   // HUB238: 1. Manual actions (Active, INACTIVE: Snoozed + Past manual actions, HUB435), kept between redraws (renderManual fills it); HUB263: a rule after it
   host.append(el("h2",{id:"decsec"}, "Decisions"), el("h3",{}, "Active"));
-  if(!nSteps && !sess.length && !list.length && !nParked) host.append(el("p",{class:"note"}, "No decision is waiting on you."));
+  if(!nSteps && !sess.length && !list.length && !nParked && !nFind) host.append(el("p",{class:"note"}, "No decision is waiting on you."));
+  if(nFind) host.append(el("h3",{}, "Hub findings"),
+    el("p",{}, readOnly ? "This view is read-only: act on the desktop." : "The Hub's own findings, open while they last: the same detail and actions as the Exarch tab."), findingsEl(finds));
   if(nSteps) host.append(el("h3",{}, "Your steps"),
     el("p",{}, readOnly ? "This view is read-only: mark a step done on the desktop." : "Something only you can do; a card waits on it. Press Done when it is done."), stepsEl(stepCards));
   for(const d of sess) host.append(el("h3",{}, "Claude session " + (d.session || d.id)),
@@ -7633,7 +7664,7 @@ async function load(sha){
   } catch { if (seenRefused === null) seenRefused = ""; }
   pendSave();
   if(newBoard || newRefused) rebuild();
-  exarchWatch(); if(!$("#aipanel").hidden) aiDraw();   // HUB322: a new export: escalations notified, the drawer redrawn
+  exarchWatch(); findingsWatch(); if(!$("#aipanel").hidden) aiDraw();   // HUB609: findings notified; HUB322: a new export: escalations notified, the drawer redrawn
   aiSettled();   // HUB331: the chats whose taps the board has settled are read again: the node's item states rule
   aiPlans();   // HUB330: the refinement plans' chats
   aiConsole();   // HUB390: primarch-core's rows and the waiting / read mark in the Exarch chat
@@ -8280,6 +8311,7 @@ function noteAdd(p){   // once per message; oldest first, the newest NOTES_MAX k
   if(!$("#aipanel").hidden && ai.tab === "notes") aiDrawNotes();
 }
 function noteGo(conv, key){   // open the chat the notification is about and select its message
+  if(conv === "hub"){ if(!$("#aipanel").hidden) aiOpen(false); showTab("decisions"); return; }   // HUB609: a hub finding is on Decisions
   const c = conv ? ai.chats.find(x => x.conv === conv) : ai.chats.find(x => x.kind === "exarch");
   if(conv && !c){ toast("That chat is gone."); return; }
   if(c){ c.hidden = false; ai.cur = c.conv; ai.tab = aiTabOf(c); }
@@ -8293,7 +8325,7 @@ function noteGo(conv, key){   // open the chat the notification is about and sel
   }, 320);
 }
 function aiDrawNotes(){
-  const l = noteLog(), box = $("#ainotes"), kind = {plan: "Plan to approve", lead: "Lead reply", esc: "Needs the user"};
+  const l = noteLog(), box = $("#ainotes"), kind = {plan: "Plan to approve", lead: "Lead reply", esc: "Needs the user", find: "Hub finding"};
   box.replaceChildren(el("p",{class:"small mu"}, "What Exarch AI's mark and this device's alerts told the user, oldest first. A tap opens the chat and selects the message."),
     ...(l.length ? [el("div",{class:"nlist", role:"list"}, ...l.map(x => el("button",{type:"button", class:"nrow", role:"listitem", onclick:() => noteGo(x.conv, x.key)},
       el("span",{class:"nt"}, el("b",{}, (kind[x.kind] || "Notification") + " · " + (x.who || "")), el("span",{title:x.at ? new Date(x.at).toLocaleString() : null}, x.at ? new Date(x.at).toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "")),
