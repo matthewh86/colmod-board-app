@@ -625,9 +625,7 @@ ul.rcards{margin:6px 0 2px; padding-left:18px; display:grid; gap:2px; overflow-w
 .pacebox{display:grid; gap:6px}
 /* HUB479, HUB488, HUB492: the Pause projects table in a frame of its own (HUB571: on the Pace tab) */
 .spause{display:grid; gap:8px; box-sizing:border-box; margin:12px 0; padding:0}   /* HUB604: no frame */
-.tipinfo{display:inline-block}
-.tipinfo > summary.pdot{display:inline-block; min-width:0; min-height:0; width:12px; height:12px; padding:0}
-.tipinfo .gkeypop{white-space:normal}
+.limframe{margin:0; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); font-size:.85rem; line-height:1.4; color:var(--ink)}   /* HUB624 */
 .spause p{margin:0}
 .sptable{width:100%; border-collapse:collapse; font-size:.88rem}
 .sptable th, .sptable td{padding:6px 8px; text-align:left; border-top:1px solid var(--line); vertical-align:middle}
@@ -5022,16 +5020,7 @@ function projectStates(){
 // the state dot: a button that opens the Streams tab when `go` is given (the Sync popup), else a plain marker; the reason is its hover text
 function projectDot(r, go){
   const a = {class: "pdot " + r.st.k, title: r.hover, "aria-label": r.hover};
-  // HUB604: a plain dot shows its reason in a box that opens on click (no hover tooltip)
-  return go ? el("button", Object.assign({type: "button", onclick: go}, a)) :
-    el("details",{class:"gkey tipinfo"}, el("summary",{class:"pdot " + r.st.k, "aria-label":r.hover, "aria-expanded":"false", role:"button"}), el("p",{class:"gkeypop", role:"note"}, r.hover));
-}
-// HUB604: click-to-show info boxes (details.tipinfo): a click opens or closes, Escape or a click elsewhere closes
-document.addEventListener("click", ev => { for(const d of document.querySelectorAll(".tipinfo[open]")) if(!d.contains(ev.target)) d.open = false; });
-document.addEventListener("keydown", ev => { if(ev.key !== "Escape") return; for(const d of document.querySelectorAll(".tipinfo[open]")){ d.open = false; const m = d.querySelector("summary"); if(m) m.focus(); } });
-document.addEventListener("toggle", ev => { const d = ev.target; if(d.classList && d.classList.contains("tipinfo")){ const m = d.querySelector("summary"); if(m) m.setAttribute("aria-expanded", String(d.open)); } }, true);
-function infoBox(label, ...body){
-  return el("details",{class:"gkey tipinfo"}, el("summary",{title:label, "aria-label":label, role:"button", "aria-expanded":"false"}, "ⓘ"), el("div",{class:"gkeypop", role:"note"}, ...body));
+  return go ? el("button", Object.assign({type: "button", onclick: go}, a)) : el("span", Object.assign({role: "img"}, a));   // HUB624: the reason is the hover text again
 }
 function projectKey(){
   return el("p",{class:"pkey", "aria-label":"What the dots mean"}, ...Object.keys(PSTATES).map(k => el("span",{title:PSTATE_DEF[k]}, el("span",{class:"pdot " + k}), PSTATES[k])));
@@ -5559,7 +5548,7 @@ function usageSection(host){
   const {u, pace, wins} = usageNow();
   const rw = usageRunway(u), cr = usageCredits(u), ex = usageExtra(u);
   addKids(host, el("h2",{}, "Pace"),
-    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
+    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
     el("h2",{}, "Usage"),
     ex ? el("div",{class:"row small"}, extraBudgetInput(u)) : null,   // HUB602: the Budget value selector right under the Usage heading
     el("h3",{}, "Budget"),
@@ -5644,16 +5633,25 @@ function paceSelector(pace, where){   // HUB332: where = "pace" (the Pace tab, H
     const b = el("button",{type:"button", "data-k":k, "aria-pressed":String(k === pace), "aria-describedby":helpId,
       onclick:(e)=>{ if(k === "turbo") paceSparks(e.clientX, e.clientY); if(k !== pace) change({id: "hub", upd: null}, "pace", k); renderPaceTab(); renderSyncPop();
         const again = document.querySelector('#' + where + ' .pacesel button[data-k="' + k + '"]'); if(again) again.focus({preventScroll:true}); }}, name);
-    return b;   // HUB604: no hover preview; the info button shows every pace's text on click
+    b.addEventListener("pointerenter", () => say(k));   // HUB624: the hover help is back
+    b.addEventListener("focus", () => say(k));
+    b.addEventListener("blur", back);
+    return b;
   }));
+  group.addEventListener("pointerleave", () => { const f = document.activeElement; say(group.contains(f) && f.dataset.k || pace); });
   back();
   const flame = el("canvas",{class:"paceflame", "aria-hidden":"true"});
   paceFlame(flame, group.querySelector('button[data-k="turbo"]'));
-  const all = infoBox("What each pace does", ...PACES.map(([key, name, text]) => el("p",{style:"margin:0"}, el("b",{}, name + ": "), text + ".")));
-  return el("div",{class:"pacebox"}, group, all, flame, help);
+  return el("div",{class:"pacebox"}, group, flame, help);
 }
 // HUB171/HUB173: the limits, settable here, each with what it caps and the suggested value
-var limInfoOpen = false;   // HUB484: the Limits info stays open across the tab's redraws
+// HUB624: the Limits information is a text frame, always visible, beneath the Pace setting and its hover help box
+function limitsInfoFrame(){
+  const {pace} = usageNow(), u = hubStatus && hubStatus.usage;
+  const pname = (PACES.find(x => x[0] === pace) || [pace, pace])[1];
+  return el("p",{class:"note limframe", role:"note"}, "Each pace has its own limits and defaults; these are " + pname + "'s. Choosing a pace sets its limits to its suggested values (" + PACE_LIMIT_SUMMARY + "); a limit changed here then stands until that pace is chosen again. A change reaches the hub within about a minute; the leads read it on their next wake (hub/usage.py allowance)."
+    + (u && u.limits_set ? " Last set " + fmtTime(u.limits_set) + "." : ""));
+}
 function limitsSection(){   // HUB388: the chosen pace's own limits, drawn beside the pace selector
   const {pace} = usageNow(), lim = hubLimits(pace), u = hubStatus && hubStatus.usage;
   const pname = (PACES.find(x => x[0] === pace) || [pace, pace])[1];
@@ -5668,12 +5666,7 @@ function limitsSection(){   // HUB388: the chosen pace's own limits, drawn besid
       el("div",{class:"limval"}, sel, lifted ? el("span",{class:"state"}, "lifted on Turbo") : null),
       el("div",{class:"limtext", id:id + "-what"}, el("div",{}, L.what), el("div",{class:"limhint"}, L.hint)));
   });
-  // HUB484: the explanation sits behind an info button beside the heading (the current pace's name and the last-set date kept in it)
-  const info = el("details",{class:"gkey liminfo", open:limInfoOpen, ontoggle:ev => { limInfoOpen = ev.target.open; }},
-    el("summary",{title:"About " + pname + "'s limits", "aria-label":"About " + pname + "'s limits"}, "ⓘ"),
-    el("p",{class:"gkeypop liminfopop", role:"note"}, "Each pace has its own limits and defaults; these are " + pname + "'s. Choosing a pace sets its limits to its suggested values (" + PACE_LIMIT_SUMMARY + "); a limit changed here then stands until that pace is chosen again. A change reaches the hub within about a minute; the leads read it on their next wake (hub/usage.py allowance)."
-      + (u && u.limits_set ? " Last set " + fmtTime(u.limits_set) + "." : "")));
-  return el("div",{class:"limbox", "data-pace":pace}, el("div",{class:"limhead"}, el("h3",{}, "Limits"), info), el("div",{class:"limits"}, ...rows));
+  return el("div",{class:"limbox", "data-pace":pace}, el("div",{class:"limhead"}, el("h3",{}, "Limits")), el("div",{class:"limits"}, ...rows));
 }
 // ---------- HUB429-HUB432: triage of the hub's own findings (hub/exarch/triage.py, docs/EXARCH.md section L). The page only posts
 // an `exarch.triage` change; the node carries it out in its next cycle and the outcome comes back in status.json `triage.results`.
