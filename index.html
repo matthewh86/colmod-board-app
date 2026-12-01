@@ -1319,6 +1319,21 @@ const relFile = new Set();         // HUB462: ids of the REL_DOCS read from expo
 let relProj = "";   // HUB538: the project a "Release per project" row chose ("" = none): the Releases tab only (declared here: the tabs draw before the Releases section runs)
 const ARCH_DOCS = new Map();      // HUB565: every archived card (export/archive.json {"docs"}), for the Archive tab; opened read-only
 let archState = "", archBusy = null, archTip = null;   // HUB565: "" | "loading" | "failed", like relState
+// HUB734: a big export is split (the board's commit guard holds back a file over 1 MB): board.json `card_parts` and
+// archive.json `parts` name export/cards-<n>.json {"cards"} / export/archive-<n>.json {"docs"}, read and put back
+// together here, each again only when its own blob sha changed. A whole file (no parts) reads as before.
+const PARTS = new Map();   // part file name -> {sha, data}
+let boardRaw = null, archIdx = null;   // board.json / archive.json as last read
+const partNames = (list, rx) => Array.isArray(list) ? list.filter(n => typeof n === "string" && rx.test(n)) : [];
+const CARD_PART_RX = /^cards-\d{1,4}\.json$/, ARCH_PART_RX = /^archive-\d{1,4}\.json$/;
+function partFresh(sh, n){ const c = PARTS.get(n); return !!(sh && sh.all && sh.all[n] && c && c.sha === sh.all[n]); }
+async function readPart(n, sh, tip){
+  if(partFresh(sh, n)) return PARTS.get(n).data;
+  const d = await (await gh(`contents/export/${n}?ref=${tip}`, {raw: true})).json();
+  dl.parts++;
+  PARTS.set(n, {sha: (sh && sh.all && sh.all[n]) || null, data: d});
+  return d;
+}
 let relState = "", relBusy = null, curTip = null;   // relState "" | "loading" | "failed"; curTip: the commit the export was read at
 const areas = new Map();        // HUB145: key -> {name,hue,...}: the part of the game or system a card touches (card field cat)
 const projects = new Map();     // key -> {name,hue,order,id_prefixes,folder}: the board's projects (HUB47)
@@ -7955,7 +7970,7 @@ async function check(){
 // changes in one push of five (the HUB444 report), so each tip is first asked for the blob shas of the three export files
 // (two small tree reads; the export tree's sha is remembered so a push that left export/ alone costs one). A file is read
 // again only when its sha is not the one already loaded; if the shas cannot be read, every file is read, as before.
-const have = {board: null, status: null, refused: null, rel: null, arch: null}, dl = {board: 0, status: 0, refused: 0, trees: 0, rel: 0, arch: 0};   // dl: downloads, counted for the test
+const have = {board: null, status: null, refused: null, rel: null, arch: null}, dl = {board: 0, status: 0, refused: 0, trees: 0, rel: 0, arch: 0, parts: 0};   // dl: downloads, counted for the test
 let expTree = null, expShas = null;
 // HUB462: the archived release cards (the Releases tab opens them read-only) are in export/releases.json, read when the tab is
 // opened and again only when its blob sha changed. An export from before it (no such file, or docs inside board.json's releases) works as it did.
@@ -7990,7 +8005,7 @@ function loadArchDocs(){
   if(!curTip || !conn) return Promise.resolve();
   const sh = expShas;
   if(sh && !sh.arch){ archState = ""; return Promise.resolve(); }
-  if(sh && sh.arch === have.arch) return Promise.resolve();
+  if(sh && sh.arch === have.arch && archIdx && partNames(archIdx.parts, ARCH_PART_RX).every(n => partFresh(sh, n))) return Promise.resolve();   // HUB734: its parts too
   if(!sh && archTip === curTip) return Promise.resolve();   // the shas cannot be read: once a commit
   if(archBusy) return archBusy;
   const tip = curTip, want = sh && sh.arch;
@@ -7998,9 +8013,12 @@ function loadArchDocs(){
   archState = "loading";
   archBusy = (async () => {
     try {
-      const d = await (await gh(`contents/export/archive.json?ref=${tip}`, {raw: true})).json();
-      dl.arch++;
-      const docs = d && typeof d.docs === "object" && d.docs ? d.docs : {};
+      let d = sh && want && want === have.arch && archIdx;   // HUB734: only a part changed
+      if(!d){ d = await (await gh(`contents/export/archive.json?ref=${tip}`, {raw: true})).json(); dl.arch++; }
+      let docs = d && typeof d.docs === "object" && d.docs ? d.docs : {};
+      const names = partNames(d && d.parts, ARCH_PART_RX);
+      if(names.length){ docs = {}; for(const n of names){ const p = await readPart(n, sh, tip); Object.assign(docs, p && typeof p.docs === "object" && p.docs ? p.docs : {}); } }
+      archIdx = d;
       ARCH_DOCS.clear();
       for (const [id, doc] of Object.entries(docs)) if (doc && typeof doc === "object")
         ARCH_DOCS.set(id, Object.assign({}, doc, {id, col: doc.col || "done", arch: true}));
@@ -8022,7 +8040,7 @@ async function exportShas(sha){
     dl.trees++;
     const t = await (await gh(`git/trees/${e.sha}`)).json();
     const by = {}; for(const f of t.tree || []) if(f.type === "blob") by[f.path] = f.sha;
-    expShas = {board: by["board.json"] || null, status: by["status.json"] || null, refused: by["phone-refused.json"] || null, rel: by["releases.json"] || null, arch: by["archive.json"] || null}; expTree = e.sha;
+    expShas = {board: by["board.json"] || null, status: by["status.json"] || null, refused: by["phone-refused.json"] || null, rel: by["releases.json"] || null, arch: by["archive.json"] || null, all: by}; expTree = e.sha;
     return expShas;
   } catch(e) {
     if(e && (e.status === 401 || e.status === 404)) throw e;   // check() shows the setup form
@@ -8036,12 +8054,19 @@ async function load(sha){
   if (!$("#releases").hidden) loadRelDocs();   // HUB462: the Releases tab is open: its archived cards follow a changed file
   if (!$("#archive").hidden || ARCH_DOCS.size) loadArchDocs();   // HUB565: the Archive tab is open, or its file was read: it follows a changed file
   const stale = k => !(sh && sh[k] && sh[k] === have[k]);
-  const newBoard = stale("board"), newStatus = stale("status"), newRefused = stale("refused");
+  const newBoard = stale("board") || !!(boardRaw && partNames(boardRaw.card_parts, CARD_PART_RX).some(n => !partFresh(sh, n))),   // HUB734: a part changed
+    newStatus = stale("status"), newRefused = stale("refused");
   if(!newBoard && !(newStatus && !stRef) && !newRefused) return false;
   let data = null;
   if(newBoard){
-    data = await (await gh(`contents/export/board.json?ref=${sha}`, {raw: true})).json();
-    dl.board++;
+    if(stale("board") || !boardRaw){ boardRaw = await (await gh(`contents/export/board.json?ref=${sha}`, {raw: true})).json(); dl.board++; }
+    data = boardRaw;
+    const cparts = partNames(data && data.card_parts, CARD_PART_RX);
+    if(cparts.length){   // HUB734: the cards are in parts
+      const cs = Object.assign({}, data.cards || {});
+      for(const n of cparts){ const p = await readPart(n, sh, sha); Object.assign(cs, p && typeof p.cards === "object" && p.cards ? p.cards : {}); }
+      data = Object.assign({}, data, {cards: cs});
+    }
     meta = {exported_at: data.exported_at};
     ansAt = data.ans_at && typeof data.ans_at === "object" ? data.ans_at : {};
     MOVE_RULES = data.rules && typeof data.rules === "object" ? data.rules : {};   // HUB622
@@ -8148,7 +8173,7 @@ document.getElementById("setup").addEventListener("submit", async ev => {
   }
 });
 function disconnect(){   // HUB245: the Hub tab's red Disconnect button, after a confirmation
-  saveConn(null); conn = null; raw.clear(); cards.clear(); changes.clear(); sentAt.clear(); pendSave(); epics.clear(); themes.clear(); projects.clear(); ARCH.items = []; ARCH.ids = new Set(); REL_DOCS.clear(); relFile.clear(); have.rel = null; relState = ""; ARCH_DOCS.clear(); have.arch = null; archState = ""; FULL.clear();
+  saveConn(null); conn = null; raw.clear(); cards.clear(); changes.clear(); sentAt.clear(); pendSave(); epics.clear(); themes.clear(); projects.clear(); ARCH.items = []; ARCH.ids = new Set(); REL_DOCS.clear(); relFile.clear(); have.rel = null; relState = ""; ARCH_DOCS.clear(); have.arch = null; archState = ""; FULL.clear(); PARTS.clear(); boardRaw = archIdx = null;
   ex.doc = null; ex.at = 0; ex.was = false; ex.asked = 0; ex.note = ""; ex.missing = 0;
   aiClear();   // HUB338: the chats and their content keys leave this browser with the connection
   tip = refEtag = null; loaded = false; hubStatus = null; lastExport = null; have.board = have.status = have.refused = null; stEtag = stSha = null; stRef = false; expTree = expShas = null; usage.clear(); usageEls.clear(); usageAt = 0; openId = null; edReset(); rank = null; renderRank();
