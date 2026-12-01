@@ -129,6 +129,14 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .fpop{position:absolute; top:calc(100% + 4px); left:0; z-index:8; min-width:190px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); padding:8px 10px; display:grid; gap:6px}
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 .fpop select{width:100%}
+.flopts{display:grid; gap:6px; max-width:320px}   /* HUB563: the lane settings */
+.flopts .lrow{display:flex; gap:6px}
+.flopts .lcrow{display:grid; grid-template-columns:1fr 1.4fr auto; gap:4px; align-items:center}
+.flopts .lcrow input{min-width:0; font:inherit; font-size:.8rem; padding:2px 4px}
+.flopts .lorow{display:flex; gap:4px; align-items:center; font-size:.85rem}
+.flopts .lon{flex:1; border-left:4px solid var(--lc,var(--line)); padding-left:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.flopts .lmv, .flopts .lx{border:1px solid var(--line); background:var(--surface); color:inherit; border-radius:4px; font-size:.7rem; line-height:1; padding:3px 5px; cursor:pointer}
+.flopts .lmv:disabled{opacity:.35; cursor:default}
 .fpop .fh{font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
 .fpop input[type=checkbox]{margin:0; flex:none; width:15px; height:15px; accent-color:var(--accent)}
 .fpop label{display:flex; gap:8px; align-items:center; line-height:1.2; font-size:.85rem; cursor:pointer; white-space:nowrap}
@@ -544,7 +552,7 @@ body.noconn .bar, body.noconn .main, body.noconn #empty{display:none}
 /* machines and jobs */
 .status{display:grid; gap:14px; margin:14px 0 16px; font-size:15px}
 /* HUB537: every main tab but Board, Gantt and Streams is ONE centred column of var(--content-w); sections and rows inside it fill that column, none has a width of its own */
-#decisions, #pace, #status, #hub, #queues, #releases, #artifacts{width:100%; max-width:var(--content-w); margin-inline:auto; grid-template-columns:minmax(0,1fr)}
+#decisions, #pace, #status, #hub, #queues, #releases, #archive, #artifacts{width:100%; max-width:var(--content-w); margin-inline:auto; grid-template-columns:minmax(0,1fr)}
 /* HUB438: one style per heading level in every tab (the page title is the h1 in the header): h2 a section, h3 a part of it */
 .status h2{margin:0; font:600 1.05rem/1.3 var(--f-body); text-transform:none; letter-spacing:0; color:var(--ink)}
 .status h3{margin:4px 0 0; font:600 .74rem/1.2 var(--f-body); text-transform:uppercase; letter-spacing:.07em; color:var(--muted)}
@@ -557,7 +565,15 @@ body.noconn .bar, body.noconn .main, body.noconn #empty{display:none}
 /* HUB263: the Decisions tab's headings step down in size, weight and colour: the page's title, then each section
    (Manual actions, Past manual actions, Decisions), then its parts (Active, Snoozed, Your steps), then a project's
    group; a rule between the sections */
-#decisions h3.inactive{margin-top:10px}
+#decisions h3.inactive{margin:10px 0 0}
+/* HUB628: one group component for every collapsible group on the Decisions tab (Snoozed, Past manual actions, On Parked cards, Past decisions): the same arrow and spacing */
+#decisions details.dgroup{margin:6px 0 0}
+#decisions details.dgroup > summary{cursor:pointer; list-style:none; font-size:.8rem; font-weight:600; color:var(--muted)}
+#decisions details.dgroup > summary::-webkit-details-marker{display:none}
+#decisions details.dgroup > summary::before{content:"\25B8"; display:inline-block; width:1em}
+#decisions details.dgroup[open] > summary::before{content:"\25BE"}
+#decisions details.dgroup > summary:hover, #decisions details.dgroup > summary:focus-visible{color:var(--ink)}
+#decisions details.dgroup[open] > summary{margin-bottom:6px}
 #decisions h4{font:500 .8rem/1.3 var(--f-body); color:var(--muted); margin:6px 0 0}
 #decisions hr.secrule{border:0; border-top:1px solid var(--line); margin:8px 0; width:100%}
 #decisions .mansec:empty + hr.secrule, #decisions hr.secrule:has(+ .mansec:empty){display:none}
@@ -590,6 +606,15 @@ dl.facts dd{margin:0; overflow-wrap:anywhere}
 .ghead{display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center}
 .ghead .pill{font-size:.8rem; border:1px solid var(--line); border-radius:999px; padding:2px 10px; background:var(--surface); font-variant-numeric:tabular-nums}
 .rels{display:grid; gap:6px; margin-bottom:14px}
+/* HUB565: the Archive tab: filters that wrap on a narrow screen, then one row a card */
+.archctl{display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin:8px 0 10px}
+.archctl select, .archctl input{font:inherit; font-size:.85rem; min-width:0; max-width:100%}
+.archctl input[type=search]{flex:1 1 200px}
+ul.archl{list-style:none; margin:0; padding:0; display:grid; gap:4px}
+button.archrow{all:unset; box-sizing:border-box; cursor:pointer; display:flex; flex-wrap:wrap; gap:2px 8px; align-items:baseline; width:100%;
+  border:1px solid var(--line); border-radius:8px; background:var(--surface); padding:6px 10px}
+button.archrow:hover{background:var(--accent-soft)} button.archrow:focus-visible{outline:2px solid currentColor; outline-offset:2px}
+button.archrow .kt{flex:1 1 220px; min-width:0; overflow-wrap:anywhere} button.archrow small{color:var(--muted)}
 details.rel{border:1px solid var(--line); border-radius:8px; background:var(--surface); padding:6px 10px; min-width:0}
 details.rel summary{cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px}
 details.rel summary{list-style:none} details.rel summary::-webkit-details-marker{display:none}
@@ -984,6 +1009,7 @@ body.dwresizing, body.dwresizing *{cursor:ew-resize !important; user-select:none
 .aipanel button{display:inline-flex; gap:5px; align-items:center}
 .aipanel button:disabled{opacity:.5; cursor:default}
 .aipanel .pbtn, .syncpop .pbtn{background:var(--accent); border-color:var(--accent); color:var(--on-accent); min-height:0}
+.aipanel .pbtn:not(:disabled):hover, .aipanel .pbtn:not(:disabled):focus-visible, .syncpop .pbtn:not(:disabled):hover, .syncpop .pbtn:not(:disabled):focus-visible{color:var(--on-accent); background:var(--accent); filter:brightness(1.12)}
 .dtabs{display:flex; gap:18px; padding:0 12px; border-bottom:1px solid var(--line)}
 .aipanel .dtabs button{background:none; border:0; border-bottom:2px solid transparent; border-radius:0; padding:7px 0; color:var(--muted)}
 .aipanel .dtabs button[aria-selected="true"]{color:var(--ink); font-weight:600; border-bottom-color:var(--ink)}
@@ -1054,6 +1080,8 @@ body.dwresizing, body.dwresizing *{cursor:ew-resize !important; user-select:none
 .moved{font-size:.8rem; color:var(--muted); border:1px dashed var(--line); border-radius:8px; padding:5px 8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
 .sline{font-size:.8rem; color:var(--muted); display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-self:center; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); padding:3px 8px; max-width:100%}
 .aiform{display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:10px 12px; border-top:1px solid var(--line)}
+.aimode{display:inline-flex; gap:0}
+.aimode .pbtn[aria-pressed="true"]{font-weight:700; text-decoration:underline}
 .aiform .aiact{flex:1 1 100%; display:flex; align-items:center; justify-content:space-between; gap:8px}   /* HUB373: Plan and Send under the box */
 .aiform textarea{flex:1 1 100%; min-width:0; font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:6px 8px; resize:none; min-height:2.6em; max-height:50vh}   /* HUB357; HUB397: resized from the grip above it, not the corner (it can only grow upwards) */
 .aigrip{flex:1 1 100%; height:8px; margin:-6px 0 -2px; cursor:ns-resize; touch-action:none; border-top:3px solid transparent}   /* HUB397 */
@@ -1143,6 +1171,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
     <button class="tab" role="tab" id="tab-hub" data-tab="hub" aria-controls="hub" type="button">Exarch</button>
     <button class="tab" role="tab" id="tab-queues" data-tab="queues" aria-controls="queues" type="button">Queues</button>
     <button class="tab" role="tab" id="tab-releases" data-tab="releases" aria-controls="releases" type="button">Releases</button>
+    <button class="tab" role="tab" id="tab-archive" data-tab="archive" aria-controls="archive" type="button">Archive</button>
     <button class="tab" role="tab" id="tab-artifacts" data-tab="artifacts" aria-controls="artifacts" type="button">Artifacts</button>
   </nav>
   <div class="synconly" id="synconly" role="status" hidden></div>
@@ -1166,7 +1195,8 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
         </button>
         <div id="fpop" class="fpop" role="group" aria-label="View settings" hidden>
           <div class="fh">Swimlanes</div>
-          <select id="fl" aria-label="Swimlanes" title="Swimlanes: a band per project, epic or priority, the columns repeating inside each (HUB302)"><option value="">No lanes</option><option value="project">Lanes: project</option><option value="epic">Lanes: epic</option><option value="pri">Lanes: priority</option></select>
+          <select id="fl" aria-label="Swimlanes" title="Swimlanes: a band per project, epic, priority, area, status, stream or custom lane, the columns repeating inside each (HUB302)"><option value="">No lanes</option><option value="project">Lanes: project</option><option value="epic">Lanes: epic</option><option value="pri">Lanes: priority</option><option value="area">Lanes: area</option><option value="status">Lanes: status</option><option value="stream">Lanes: stream</option><option value="custom">Lanes: custom</option></select>
+          <div id="flopts" class="flopts" hidden></div>
         </div>
       </span>
     </div>
@@ -1206,6 +1236,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
   <section class="status" id="hub" role="tabpanel" aria-labelledby="tab-hub" hidden></section>
   <section class="status" id="queues" role="tabpanel" aria-labelledby="tab-queues" hidden></section>
   <section class="status" id="releases" role="tabpanel" aria-labelledby="tab-releases" hidden></section>
+  <section class="status" id="archive" role="tabpanel" aria-labelledby="tab-archive" hidden></section>
   <section class="status" id="artifacts" role="tabpanel" aria-labelledby="tab-artifacts" hidden></section>
 </div>
 <div class="modal" id="modal" hidden></div>
@@ -1244,7 +1275,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
       <div class="tmenu" id="aimenu" hidden></div></div>
     <div class="aiframe">
       <div class="aimsgs" id="aimsgs" aria-live="polite"></div></div>
-    <form class="aiform" id="aiform"><div class="aigrip" id="aigrip" role="separator" aria-orientation="horizontal" aria-label="Height of the message box" tabindex="0" title="Drag up to make the box taller (arrow keys too; double-click resets it)"></div><textarea id="aiq" rows="2" maxlength="2000" placeholder="Ask Exarch AI, or list work to add" aria-label="Message"></textarea><div class="aiact"><label class="row small"><input type="checkbox" id="aiplan"> Plan</label><label class="row small" title="Off: Enter sends and Shift+Enter starts a new line. On: Enter starts a new line and Shift+Enter sends. The Send button always works."><input type="checkbox" id="aishiftsend" aria-label="Shift+Enter sends"> Shift+Enter sends</label><button type="submit" class="pbtn aisend" id="aisend">Send</button></div></form>
+    <form class="aiform" id="aiform"><div class="aigrip" id="aigrip" role="separator" aria-orientation="horizontal" aria-label="Height of the message box" tabindex="0" title="Drag up to make the box taller (arrow keys too; double-click resets it)"></div><textarea id="aiq" rows="2" maxlength="2000" placeholder="Ask Exarch AI, or list work to add" aria-label="Message"></textarea><div class="aiact"><div class="aimode" id="aimode" role="group" aria-label="Mode"><button type="button" class="pbtn" id="aimodeplan" aria-pressed="false" title="Plan: only proposals and plans, nothing is changed">Plan</button><button type="button" class="pbtn" id="aimodeexec" aria-pressed="true" title="Execute: makes the changes you ask for">Execute</button></div><label class="row small" title="Off: Enter sends and Shift+Enter starts a new line. On: Enter starts a new line and Shift+Enter sends. The Send button always works."><input type="checkbox" id="aishiftsend" aria-label="Shift+Enter sends"> Shift+Enter sends</label><button type="submit" class="pbtn aisend" id="aisend">Send</button></div></form>
   </div>
   <div class="aipane" id="aidev" hidden></div>
   <div class="aipane" id="ainotes" hidden></div>
@@ -1286,6 +1317,8 @@ const RELEASES = [];              // HUB182: every Release card with its cards (
 const REL_DOCS = new Map();       // HUB199: the archived Release cards themselves (export releases[].doc), opened read-only
 const relFile = new Set();         // HUB462: ids of the REL_DOCS read from export/releases.json (declared here: the tabs draw before the data section runs)
 let relProj = "";   // HUB538: the project a "Release per project" row chose ("" = none): the Releases tab only (declared here: the tabs draw before the Releases section runs)
+const ARCH_DOCS = new Map();      // HUB565: every archived card (export/archive.json {"docs"}), for the Archive tab; opened read-only
+let archState = "", archBusy = null, archTip = null;   // HUB565: "" | "loading" | "failed", like relState
 let relState = "", relBusy = null, curTip = null;   // relState "" | "loading" | "failed"; curTip: the commit the export was read at
 const areas = new Map();        // HUB145: key -> {name,hue,...}: the part of the game or system a card touches (card field cat)
 const projects = new Map();     // key -> {name,hue,order,id_prefixes,folder}: the board's projects (HUB47)
@@ -1642,7 +1675,7 @@ function settleChanges(data){
 }
 function change(card, field, value, extra){
   if(readOnly){ toast("This view is read-only."); return ""; }
-  if(card && REL_DOCS.has(card.id) && !cards.has(card.id)){ toast("An archived card is read-only here."); return ""; }   // HUB199
+  if(card && archDoc(card.id) && !cards.has(card.id)){ toast("An archived card is read-only here."); return ""; }   // HUB199, HUB565
   lastStamp = Math.max(Date.now(), lastStamp + 1);   // one per millisecond: the stamp is in the file's name
   const ts = new Date(lastStamp).toISOString();
   const id = `${card.id}__${field}__${ts.replace(/[-:.TZ]/g, "")}`.replace(/[^\w.~+-]/g, "_");
@@ -1765,9 +1798,14 @@ function matches(c){
   if(filt.qo && !openQ(c)) return false;
   if(filt.bl && !cardBlocked(c)) return false;         // HUB494: the blocker on its own
   if(filt.x && !cardIssue(c)) return false;            // HUB68: not synced, refused, idle (HUB494: blocked is its own filter)
-  if(filt.q){ const s=filt.q.toLowerCase(); if(![c.id,c.t,c.st,c.q,c.un,c.d,c.cat,areas.get(c.cat)?.name,c.blk,epics.get(c.epic)?.name,themes.get(epicTheme(c.epic))?.name,
-    ...(Array.isArray(c.opts)?c.opts:[]).map(o=>o&&o.q), ...qList(c).map(x=>x.q)].some(x=>x&&String(x).toLowerCase().includes(s))) return false; }
+  if(filt.q && !textMatch(c, filt.q)) return false;
   return true;
+}
+// the Board search's test (HUB563: the custom swimlanes' queries use it too): the text in the card's id, title, status, notes, area, epic, theme or questions
+function textMatch(c, q){
+  const s = String(q || "").trim().toLowerCase(); if(!s) return true;
+  return [c.id,c.t,c.st,c.q,c.un,c.d,c.cat,areas.get(c.cat)?.name,c.blk,epics.get(c.epic)?.name,themes.get(epicTheme(c.epic))?.name,
+    ...(Array.isArray(c.opts)?c.opts:[]).map(o=>o&&o.q), ...qList(c).map(x=>x.q)].some(x=>x&&String(x).toLowerCase().includes(s));
 }
 // a card waiting on an answer: an unanswered decision, or a free-text question on a card without decisions (not on Done cards)
 // qs = [{id, q}]: free-text questions, answered in a text field each (the answer is stored in ans[id])
@@ -1942,7 +1980,10 @@ const URL_RX = /\bhttps?:\/\/[^\s<>"'`]+/g;
 // HUB419: a card id written in plain text (a Blocked reason, a status, a log line, a comment) is a link that opens that card;
 // only an id of a card this page has (CARD_LINK_OK) is linked, never a made-up one
 const CARD_ID_RX = /\b[A-Z]{2,}\d+\b/g;
-function CARD_LINK_OK(id){ return typeof cards !== "undefined" && cards.has(id); }
+function CARD_LINK_OK(id){ return typeof cards !== "undefined" && (cards.has(id) || archKnown(id)); }   // HUB565: an archived card opens too
+// HUB565: an archived card: its doc once read (a release's, or export/archive.json's), and whether the export names one
+function archDoc(id){ id = String(id); return REL_DOCS.get(id) || ARCH_DOCS.get(id) || null; }
+function archKnown(id){ id = String(id); return !!archDoc(id) || (typeof ARCH !== "undefined" && !!ARCH.ids && ARCH.ids.has(id)); }
 // >>> markdown (tests/test_app.py runs this block)
 // HUB313: a comment is Markdown. Everything is HTML-escaped first; only http(s) links; no raw HTML ever passes through.
 const COMMENT_PREFIX_RX = /^(Comment from the user \(App\): |Your comment \(on its way\): )/;
@@ -2192,7 +2233,7 @@ function cardEl(c, full=false){
     refusedNote(c.id) ? el("span",{class:"blk", title:refusedNote(c.id)}, "⚠ Sync refused") : null,
     handback(c) ? el("span",{class:"lab pend", title:"Handed back to the Lead by "+handback(c).by+": "+handback(c).why}, "⏳ Handed back") : null].filter(Boolean);
   e.append(el("div",{class:"top"},
-    !readOnly && cards.has(c.id) && !c._new && (kind || full) ? kindBtn(c, kind, full)   // HUB349
+    !readOnly && cards.has(c.id) && !c._new && full ? kindBtn(c, kind, full)   // HUB349
       : kind ? el("span",{class:"kind", title:kind, role:"img", "aria-label":kind, "data-i":KIND_ICON[kind]}, KIND_ICON[kind]) : null,
     el("span",{class:"id"}, c._new ? "NEW" : c.id),
     artTool(c) ? el("span",{class:"lab arttool", title:ART_TOOL[artTool(c)][1]}, ART_TOOL[artTool(c)][0]) : null,
@@ -2650,7 +2691,7 @@ function epicViewEl(k){
 // The page never reads a vault note: it holds text the export redacts. No such file (an export from before it) = the tail.
 const FULL = new Map();   // card id -> {state: "loading" | "ok" | "tail" | "failed", n: the log_n it was read for, log}
 function wantFull(id){
-  const base = raw.get(id) || REL_DOCS.get(id);
+  const base = raw.get(id) || archDoc(id);
   if(!base || !conn) return;
   const n = Number(base.log_n) || 0, shown = (Array.isArray(base.log) ? base.log : []).length;
   if(n <= shown) return;   // the export already holds the whole log
@@ -2668,7 +2709,8 @@ async function readFull(id){
 function closeCard(){ edGuard(() => { edReset(); openId = null; openEpic = null; PAST_SNAP = null; renderModal(); if(lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true}); }); }
 function renderModal(){
   const box = $("#modal");
-  const c = openId && (cards.get(openId) || REL_DOCS.get(openId));   // HUB199: an archived Release card opens too
+  const c = openId && (cards.get(openId) || archDoc(openId));   // HUB199: an archived Release card opens too; HUB565: any archived card
+  if(!c && openId && archKnown(openId) && conn){ archWaitPanel(box, openId); return; }   // HUB565: its card is read from export/archive.json first
   if(!c){ openId = null; edReset(); box.hidden = true; box.textContent = ""; if(!rank) document.body.classList.remove("modal-open"); return; }
   const arch = !cards.has(c.id);
   if(openEpic && !epics.has(openEpic)) openEpic = null;
@@ -2687,7 +2729,14 @@ function renderModal(){
     openEpic ? null : cardEl(c, true));
   box.append(panel);
   box.hidden = false; document.body.classList.add("modal-open");
-  if(same){ panel.scrollTop = keepScroll; box.scrollTop = keepBox; }   // a redraw of the open card keeps its place
+  if(same){   // a redraw of the open card keeps its place (HUB574): also while its pictures load back in and give the page its height again
+    const back = () => { panel.scrollTop = keepScroll; box.scrollTop = keepBox; };
+    back();
+    let moved = false; const mark = () => { moved = true; };
+    for(const t of ["wheel", "touchmove", "keydown", "pointerdown"]) panel.addEventListener(t, mark, {once:true, passive:true});
+    for(const im of panel.querySelectorAll("img")) im.addEventListener("load", () => { if(!moved && panel.isConnected) back(); }, {once:true});
+    requestAnimationFrame(() => { if(!moved && panel.isConnected) back(); });
+  }
   if(keepFocus >= 0){ const f = panel.querySelectorAll(FOCUSABLE)[keepFocus]; if(f) f.focus({preventScroll:true}); }
   if(!openEpic) wantFull(c.id);
 }
@@ -2921,24 +2970,120 @@ function renderSync(){
   renderExarchHeader();   // HUB322: the Sync indicator and the compass
 }
 // HUB302: the swimlane fields: a card's lane, its name, its colour and the lane order
-const LANE_FIELDS = ["project", "epic", "pri"];
+// HUB563: area, status (blocked / open question / issue / clear) and stream too, and custom lanes (a name and a Board search
+// query each, first match wins); the order, the catch-all lane and the custom lanes are kept in this browser's local settings
+const LANE_FIELDS = ["project", "epic", "pri", "area", "status", "stream", "custom"];
 const PRI_LANE = {"1":"P1 Critical", "2":"P2 High", "3":"P3 Normal", "4":"P4 Low", "0":"No priority"};
-function laneOf(f, c){ return f === "project" ? cardProject(c) : f === "epic" ? String(c.epic || "") : String(c.pri || 0); }
+const STATUS_LANE = {blocked:"Blocked", question:"Open question", issue:"Issue", clear:"Clear"};
+const LANE_OTHER = "*other";   // the custom lanes' catch-all: "Everything else"
+const laneCfg = Object.assign({order:{}, other:true, custom:[]}, ls("kb.lanes") || {});
+if(!laneCfg.order || typeof laneCfg.order !== "object") laneCfg.order = {};
+if(!Array.isArray(laneCfg.custom)) laneCfg.custom = [];
+laneCfg.custom = laneCfg.custom.filter(x => x && typeof x === "object").map(x => ({name:String(x.name || ""), q:String(x.q || "")}));
+function saveLanes(){ ls("kb.lanes", laneCfg); }
+function customKey(i){ return "c" + i; }
+function laneOf(f, c){
+  if(f === "project") return cardProject(c);
+  if(f === "epic") return String(c.epic || "");
+  if(f === "area") return String(c.cat || "");
+  if(f === "stream") return streamOf(c);
+  if(f === "status") return cardBlocked(c) ? "blocked" : openQ(c) ? "question" : cardIssue(c) ? "issue" : "clear";
+  if(f === "custom"){ const i = laneCfg.custom.findIndex(x => x.q.trim() && textMatch(c, x.q)); return i < 0 ? LANE_OTHER : customKey(i); }
+  return String(c.pri || 0);
+}
+function laneNone(f){ return f === "pri" ? "0" : f === "custom" ? LANE_OTHER : f === "status" ? null : ""; }   // the catch-all lane (status has none)
 function laneName(f, k){
   if(f === "pri") return PRI_LANE[k] || "P" + k;
   if(f === "project") return k ? (projects.get(k)?.name || k) : "No project";
+  if(f === "area") return k ? (areas.get(k)?.name || k) : "No area";
+  if(f === "stream") return k || "No stream";
+  if(f === "status") return STATUS_LANE[k] || k;
+  if(f === "custom"){ if(k === LANE_OTHER) return "Everything else"; const x = laneCfg.custom[Number(k.slice(1))]; return x ? (x.name.trim() || x.q.trim() || "Lane") : k; }
   return k ? (epics.get(k)?.name || k) : "No epic";
 }
 function laneColour(f, k){
   if(f === "pri") return ({"1":"var(--p1)", "2":"var(--p2)", "3":"var(--p3)", "4":"var(--p4)"})[k] || "var(--muted)";
   if(f === "epic" && k && epics.get(k)) return "hsl(" + epics.get(k).hue + ",55%,50%)";
-  const i = f === "project" ? [...projects.keys()].indexOf(k) : -1;
-  return !k || (f === "project" && i < 0) ? "var(--muted)" : "hsl(" + (i * 67 + 210) % 360 + ",50%,50%)";
+  if(f === "area" && k && areas.get(k) && areas.get(k).hue != null) return "hsl(" + areas.get(k).hue + ",55%,50%)";
+  if(f === "status") return ({blocked:"var(--p1)", question:"var(--p2)", issue:"var(--p3)"})[k] || "var(--muted)";
+  let i = -1;
+  if(f === "project") i = [...projects.keys()].indexOf(k);
+  else if(f === "custom" && k !== LANE_OTHER) i = Number(k.slice(1));
+  else if((f === "area" || f === "stream") && k) i = laneDefault(f).indexOf(k);
+  return !k || i < 0 ? "var(--muted)" : "hsl(" + (i * 67 + 210) % 360 + ",50%,50%)";
 }
-function laneOrder(f){
+// the lanes in their default order (HUB563: the stream lanes are the streams holding a card now, by name)
+function laneDefault(f){
   if(f === "pri") return ["1", "2", "3", "4", "0"];
   if(f === "project") return [...projects.keys(), ""];
+  if(f === "area") return [...[...areas.entries()].filter(([, v]) => !filt.j || !v || !v.project || v.project === filt.j).map(([k]) => k), ""];
+  if(f === "stream") return [...[...new Set([...cards.values()].map(streamOf).filter(Boolean))].sort(), ""];
+  if(f === "status") return ["blocked", "question", "issue", "clear"];
+  if(f === "custom") return [...laneCfg.custom.map((x, i) => customKey(i)), LANE_OTHER];
   return [...sortedEpics().map(([k]) => k), ""];
+}
+// HUB563: the order the viewer set (moved up or down in View settings) first, the lanes it does not name after, in the default order
+function laneOrder(f){
+  const def = laneDefault(f);
+  if(f === "custom") return def;   // the custom lanes' order is their list's
+  const saved = Array.isArray(laneCfg.order[f]) ? laneCfg.order[f] : [], has = new Set(def);
+  const out = saved.filter(k => has.has(k)), got = new Set(out);
+  for(const k of def) if(!got.has(k)) out.push(k);
+  return out;
+}
+function laneMove(f, k, d){
+  if(f === "custom"){
+    const i = Number(k.slice(1)), j = i + d, l = laneCfg.custom;
+    if(k === LANE_OTHER || j < 0 || j >= l.length) return;
+    [l[i], l[j]] = [l[j], l[i]];
+    const a = lcollapsed.has("custom:" + customKey(i)), b = lcollapsed.has("custom:" + customKey(j));   // a folded lane stays folded where it moves
+    for(const [p, on] of [[customKey(i), b], [customKey(j), a]]) on ? lcollapsed.add("custom:" + p) : lcollapsed.delete("custom:" + p);
+    ls("kb.lcollapsed", [...lcollapsed]);
+  } else {
+    const o = laneOrder(f), i = o.indexOf(k), j = i + d; if(i < 0 || j < 0 || j >= o.length) return;
+    [o[i], o[j]] = [o[j], o[i]]; laneCfg.order[f] = o;
+  }
+  saveLanes(); render(); renderLaneOpts();
+}
+function laneFoldAll(f, fold){
+  for(const k of laneOrder(f)){ const ck = f + ":" + k; fold ? lcollapsed.add(ck) : lcollapsed.delete(ck); }
+  ls("kb.lcollapsed", [...lcollapsed]); render();
+}
+// HUB563: the lane settings under the Swimlanes select of View settings: fold all, the catch-all lane, the custom lanes, the order
+function renderLaneOpts(){
+  const box = $("#flopts"); if(!box) return; box.textContent = "";
+  const f = LANE_FIELDS.includes(filt.l) ? filt.l : ""; box.hidden = !f; if(!f) return;
+  const stop = fn => ev => { ev.stopPropagation(); fn(ev); };   // the popup stays open while it is redrawn
+  box.append(el("div",{class:"lrow"},
+    el("button",{type:"button", class:"fbtn lfold", id:"lfoldall", title:"Fold every lane", onclick:stop(() => laneFoldAll(f, true))}, "Collapse all"),
+    el("button",{type:"button", class:"fbtn lfold", id:"lunfoldall", title:"Open every lane", onclick:stop(() => laneFoldAll(f, false))}, "Expand all")));
+  const none = laneNone(f);
+  if(none !== null){
+    const cb = el("input",{type:"checkbox", id:"lother"}); cb.checked = laneCfg.other !== false;
+    cb.addEventListener("change", () => { laneCfg.other = cb.checked; saveLanes(); render(); });
+    box.append(el("label",{title:"A lane for the cards in no other lane (" + laneName(f, none) + "); off: those cards are not shown"}, cb, " Catch-all lane"));
+  }
+  if(f === "custom"){
+    box.append(el("div",{class:"fh"}, "Custom lanes"));
+    laneCfg.custom.forEach((x, i) => {
+      const nm = el("input",{type:"text", class:"lcname", value:x.name, placeholder:"Lane name", "aria-label":"Lane " + (i + 1) + " name", maxlength:"60"});
+      const q = el("input",{type:"search", class:"lcq", value:x.q, placeholder:"Board search text", "aria-label":"Lane " + (i + 1) + " query", maxlength:"200"});
+      nm.addEventListener("change", () => { x.name = nm.value; saveLanes(); render(); });
+      q.addEventListener("change", () => { x.q = q.value; saveLanes(); render(); });
+      box.append(el("div",{class:"lcrow"}, nm, q, el("button",{type:"button", class:"lx", title:"Remove this lane", "aria-label":"Remove lane " + (i + 1),
+        onclick:stop(() => { laneCfg.custom.splice(i, 1); saveLanes(); render(); renderLaneOpts(); })}, "×")));
+    });
+    box.append(el("button",{type:"button", class:"fbtn", id:"lcadd", onclick:stop(() => { laneCfg.custom.push({name:"", q:""}); saveLanes(); renderLaneOpts(); const l = box.querySelectorAll(".lcname"); if(l.length) l[l.length - 1].focus(); })}, "+ Add lane"));
+  }
+  box.append(el("div",{class:"fh"}, "Lane order"));
+  const ord = laneOrder(f), last = f === "custom" ? ord.length - 2 : ord.length - 1;
+  ord.forEach((k, i) => {
+    const fixed = f === "custom" && k === LANE_OTHER, nm = laneName(f, k);
+    const up = el("button",{type:"button", class:"lmv", title:"Move up", "aria-label":"Move " + nm + " up", onclick:stop(() => laneMove(f, k, -1))}, "▲");
+    const dn = el("button",{type:"button", class:"lmv", title:"Move down", "aria-label":"Move " + nm + " down", onclick:stop(() => laneMove(f, k, 1))}, "▼");
+    up.disabled = fixed || i === 0; dn.disabled = fixed || i >= last;
+    box.append(el("div",{class:"lorow", "data-lane":k}, el("span",{class:"lon", style:"--lc:" + laneColour(f, k)}, nm), up, dn));
+  });
 }
 // one column (all its cards `inCol`, the filtered ones `list`) appended to `host`; `lane` is the swimlane's key ("" = none)
 // HUB447: the board is patched, not rebuilt. A card's node is kept while its signature (its data and everything its tile
@@ -3021,7 +3166,7 @@ function render(){
   if(focusTa){ render.later = true; return; }   // don't rebuild while a note is being typed (redrawn when it loses the focus)
   if(drag && drag.active){ drag.renderLater = true; return; }   // nor while a card is being dragged (redrawn on drop)
   render.later = false;
-  renderSync(); saveState(); renderStatus(); renderDecisions(); renderArtifacts(); renderManual(); renderGantt(); ffcount(); renderStreams();
+  renderSync(); saveState(); renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); ffcount(); renderStreams();
   const board = $("#board");
   const px = window.scrollX, py = window.scrollY;
   const onBoard = filt.tab === "board";   // HUB460: another tab shown: the board and the filters panel wait (drawn when the Board tab is shown)
@@ -3032,6 +3177,7 @@ function render(){
   $("#empty").hidden = all.length>0;
   if(!all.length) $("#empty").textContent = loaded ? "The board has no live cards." : "Loading…";
   if(onBoard){ render.boardDirty = false; drawBoard(board, all, allA, sc, sl); } else render.boardDirty = true;
+  fillProjects();   // HUB572: the header's Project select is drawn on every tab (it was drawn only with the Board's filters panel, HUB460)
   // tally
   const t = $("#tally"); t.textContent = "";
   if(loaded){
@@ -3072,14 +3218,15 @@ function drawBoard(board, all, allA, sc, sl){
     board.textContent = ""; board._lk = "lanes"; board._nodes = new Map(); board._secs = new Map();
     const byCol = new Map(shown.map(col => [col.k, colCards(col.k)]));
     const seen = new Set(); for(const [, l] of byCol) for(const c of l) if(matches(c)) seen.add(laneOf(lf, c));
-    for(const key of laneOrder(lf).filter(k => seen.has(k))){
+    const none = laneCfg.other === false ? laneNone(lf) : null;   // HUB563: the catch-all lane switched off: its cards are not shown
+    for(const key of laneOrder(lf).filter(k => seen.has(k) && k !== none)){
       const ck = lf + ":" + key, isL = lcollapsed.has(ck);
       const lane = el("section",{class:"lane"+(isL?" collapsed":""), "data-lane":key, style:"--lc:"+laneColour(lf, key), "aria-label":laneName(lf, key)});
       const mine = shown.map(col => ({col, all:byCol.get(col.k).filter(c => laneOf(lf, c) === key)})).map(x => ({...x, list:x.all.filter(matches)}));
-      const n = mine.reduce((t, x) => t + x.list.length, 0);
+      const n = mine.reduce((t, x) => t + x.list.length, 0), tot = mine.reduce((t, x) => t + x.all.length, 0);   // HUB563: filtered / total
       const tog = () => { isL ? lcollapsed.delete(ck) : lcollapsed.add(ck); ls("kb.lcollapsed", [...lcollapsed]); render(); };
       lane.append(el("button",{type:"button", class:"lh", "aria-expanded":String(!isL), onclick:tog},
-        el("span",{class:"chev"}, isL ? "\u25B8" : "\u25BE"), el("span",{class:"ln"}, laneName(lf, key)), el("span",{class:"lcount"}, n + (n === 1 ? " card" : " cards")),
+        el("span",{class:"chev"}, isL ? "\u25B8" : "\u25BE"), el("span",{class:"ln"}, laneName(lf, key)), el("span",{class:"lcount", title:n + " shown by the filters of " + tot + " in this lane"}, (n === tot ? String(n) : n + "/" + tot) + (tot === 1 ? " card" : " cards")),
         el("span",{class:"mini"}, ...mine.map(x => el("i",{class:x.list.length ? "" : "z", style:"--cc:var("+x.col.cc+")", title:x.col.name}, String(x.list.length))))));
       const cols = el("div",{class:"lcols"});
       for(const x of mine) buildCol(x.col, cols, x.all, x.list, key);
@@ -3093,7 +3240,7 @@ function drawBoard(board, all, allA, sc, sl){
 function sortedEpics(){ return [...epics.entries()].filter(([k, v])=>epicInProject(k) && !v.retired).sort((a,b)=>(a[1].order??99)-(b[1].order??99) || a[1].name.localeCompare(b[1].name)); }
 function sortedThemes(){ return [...themes.entries()].sort((a,b)=>(a[1].order??99)-(b[1].order??99)); }
 function epicTheme(k){ const t = epics.get(k)?.theme; return t && themes.has(t) ? t : ""; }   // "" = no or an unknown theme
-const ARCH = {items:[]};   // the archived Done / Rejected cards, for the counts: {id, col, epic, tri, pri}
+const ARCH = {items:[], ids:new Set()};   // the archived Done / Rejected cards, for the counts: {id, col, epic, tri, pri}
 function cardStats(all, keep){   // done / all (Rejected left out); open = not Done or Parked
   const mine = all.filter(c=>keep(c) && c.col!=="rej"), open = mine.filter(c=>c.col!=="done" && c.col!=="park").length;
   const done = mine.filter(c=>c.col==="done").length;
@@ -3216,7 +3363,9 @@ for(const k of KINDS) $("#fy").append(el("option",{value:k}, KIND_ICON[k]+" "+k)
 $("#fy").append(el("option",{value:"-"}, "No type"));
 $("#fy").value = filt.y||"";
 $("#fl").value = LANE_FIELDS.includes(filt.l) ? filt.l : "";
-$("#fl").addEventListener("change", e=>{ filt.l=e.target.value; ls("kb.filters",filt); render(); });   // HUB302
+$("#fl").addEventListener("change", e=>{ filt.l=e.target.value; ls("kb.filters",filt); render(); renderLaneOpts(); });   // HUB302
+renderLaneOpts();   // HUB563
+$("#fcols").addEventListener("click", () => { if(!$("#fpop").hidden) renderLaneOpts(); });   // the stream and area lanes as they are now
 $("#fy").addEventListener("change", e=>{ filt.y=e.target.value; ls("kb.filters",filt); render(); });
 $("#fq").addEventListener("change", e=>{ filt.qo=e.target.checked; ls("kb.filters",filt); render(); });
 $("#fbl").checked = !!filt.bl; $("#fbl").addEventListener("change", e=>{ filt.bl=e.target.checked; ls("kb.filters",filt); render(); });
@@ -5084,7 +5233,7 @@ function projectStates(){
     return {k, name: String(pr.name || k), n, st, label: PSTATES[st.k], hover: PSTATES[st.k] + ": " + st.reason};
   });
 }
-// the state dot: a button that opens the Streams tab when `go` is given (the Sync popup), else a plain marker; the reason is its hover text
+// the state dot: a button that opens the Pace tab when `go` is given (the Sync popup), else a plain marker; the reason is its hover text
 function projectDot(r, go){
   const a = {class: "pdot " + r.st.k, title: r.hover, "aria-label": r.hover};
   return go ? el("button", Object.assign({type: "button", onclick: go}, a)) : el("span", Object.assign({role: "img"}, a));   // HUB624: the reason is the hover text again
@@ -6013,7 +6162,7 @@ function renderReleases(){
 // releases before it. A release not out yet lists the cards its description names until it has an inventory.
 // HUB199: a release out (archived) opens from its own card, carried in the export (REL_DOCS, read-only here).
 // HUB200: a release not out yet lists its planned cards (export `planned`), each marked done or still planned.
-function relCardOpenable(id){ return cards.has(String(id)) || REL_DOCS.has(String(id)); }
+function relCardOpenable(id){ return cards.has(String(id)) || archKnown(id); }   // HUB565: every archived card opens
 function relIdEl(id, prevent){
   id = String(id);
   return relCardOpenable(id) ? el("button",{type:"button", class:"rid", title:"Open " + id, onclick:ev=>{ if(prevent) ev.preventDefault(); openCard(id); }}, id) : el("span",{class:"rid"}, id);
@@ -6082,6 +6231,98 @@ function releaseLists(host, pick = filt.j){   // HUB538: pick = the project a "R
     relState === "failed" ? el("button",{type:"button", class:"pbtn", onclick:() => { have.rel = null; loadRelDocs(); renderReleases(); }}, "Try again") : null));
   host.append(el("h2",{}, "Previous releases"), past.length ? el("div",{class:"rels"}, ...past.map((r, i) => releaseEl(r, i === 0 && !now.length)))
     : el("p",{class:"note"}, RELEASES.length ? "None for the project chosen." : "No release out yet, or the board's export does not list them yet."));
+}
+
+// ---------- Archive (HUB565, the user, 2026-11-27): every archived (Done / Rejected) card, beside Releases, with a
+// project, a release and an epic filter and a search. Its cards are export/archive.json (loadArchDocs); each opens
+// read-only. The filters stay while the page is open; a search keeps its box (only the list is redrawn as it is typed).
+const archF = {p: "", r: "", e: "", q: "", n: 0};   // n: how many more pages of ARCH_PAGE are shown
+const ARCH_PAGE = 100, ARCH_NOREL = "-";
+function archWaitPanel(box, id){   // an archived card opened from a link before export/archive.json is read
+  if(archState !== "failed") loadArchDocs();
+  const read = !ARCH_DOCS.size && archState !== "failed" && !(expShas && !expShas.arch);
+  box.replaceChildren(el("div",{class:"mpanel arch", role:"dialog", "aria-modal":"true", "aria-label":id, "data-id":id},
+    el("div",{class:"mhead"}, el("span",{class:"mcol", style:"--cc:var(--muted)"}, "Archived"),
+      el("button",{type:"button", class:"mclose", "aria-label":"Close", onclick:closeCard}, "Close")),
+    el("p",{class:"march", role:"status"}, read || archState === "loading" ? "Loading archived card " + id + "…"
+      : archState === "failed" ? "The archived cards could not be loaded. " : id + " is in the board's archive, but the export does not carry its card yet."),
+    archState === "failed" ? el("button",{type:"button", class:"pbtn", onclick:() => { archState = ""; have.arch = null; archTip = null; loadArchDocs(); renderModal(); }}, "Try again") : null));
+  box.hidden = false; document.body.classList.add("modal-open");
+}
+function archRelOf(){   // card id -> [release ids], from the releases the export carries
+  const m = new Map();
+  for(const r of RELEASES) for(const id of relIds(r)){ if(!m.has(id)) m.set(id, []); m.get(id).push(String(r.id)); }
+  return m;
+}
+function archAll(){   // the archived cards, the latest ended first (a recent Done card's live copy is the same card)
+  return [...ARCH_DOCS.values()].sort((a, b) => String(b.ended || b.upd || "").localeCompare(String(a.ended || a.upd || "")) || String(a.id).localeCompare(String(b.id)));
+}
+function archMatch(c, relOf){
+  if(archF.p && cardProject(c) !== archF.p) return false;
+  if(archF.e && String(c.epic || "") !== archF.e) return false;
+  if(archF.r){ const rs = relOf.get(String(c.id)) || []; if(archF.r === ARCH_NOREL ? rs.length : !rs.includes(archF.r) && String(c.id) !== archF.r) return false; }
+  const q = archF.q.trim().toLowerCase();
+  if(!q) return true;
+  const hay = [c.id, c.t, c.st, c.d, c.epic, epics.get(c.epic)?.name, c.cat, c.type, c.blk].filter(Boolean).join(" ").toLowerCase();
+  return q.split(/\s+/).every(w => hay.includes(w));
+}
+function archRowEl(c, relOf){
+  const col = COLS.find(x => x.k === c.col), ep = epics.get(c.epic), rs = relOf.get(String(c.id)) || [];
+  const meta = [col ? col.name : c.col, c.ended ? fmtTime(String(c.ended)) : "", c.epic ? (ep ? ep.name : c.epic) : "", rs.length ? "in " + rs.join(", ") : ""].filter(Boolean).join(" · ");
+  return el("li",{}, el("button",{type:"button", class:"archrow", "data-id":c.id, title:"Open " + c.id + " (read-only)", onclick:() => openCard(String(c.id))},
+    el("b",{}, c.id), el("span",{class:"kt"}, c.t || ""), el("small",{}, meta)));
+}
+function archList(host){   // the count and the rows for the filters chosen
+  const relOf = archRelOf(), all = archAll(), hit = all.filter(c => archMatch(c, relOf));
+  const show = ARCH_PAGE * (1 + archF.n), rows = hit.slice(0, show);
+  host.replaceChildren(
+    el("p",{class:"note", role:"status", "aria-live":"polite"}, hit.length === all.length ? all.length + (all.length === 1 ? " archived card" : " archived cards")
+      : hit.length + " of " + all.length + " archived cards"),
+    rows.length ? el("ul",{class:"archl"}, ...rows.map(c => archRowEl(c, relOf))) : el("p",{class:"note"}, all.length ? "No archived card matches." : ""),
+    hit.length > show ? el("button",{type:"button", class:"pbtn morebtn", onclick:() => { archF.n++; archList(host); }}, "Show more (" + (hit.length - show) + " left)") : null);
+}
+function archSelect(label, key, opts, onchange){
+  const s = el("select",{"aria-label":label, "data-f":key}, ...opts.map(([v, t]) => el("option",{value:v}, t)));
+  s.value = archF[key]; if(s.value !== archF[key]){ archF[key] = ""; s.value = ""; }   // a remembered choice that is gone
+  s.addEventListener("change", () => { archF[key] = s.value; archF.n = 0; onchange(); });
+  return s;
+}
+function renderArchive(){   // a fault in this tab must never stop the board from drawing
+  const host = document.getElementById("archive");
+  if(!host || host.hidden) return;
+  try { drawArchive(host); }
+  catch(e){ host.replaceChildren(el("p",{class:"note"}, "The archive could not be shown: " + (e && e.message || e))); }
+}
+function drawArchive(host){
+  const sig = JSON.stringify([loaded, archState, have.arch, ARCH_DOCS.size, ARCH.ids.size, expShas && expShas.arch, [...projects.keys()], [...epics.keys()], RELEASES.map(r => [r.id, r.t, relIds(r)]), archF.p, archF.r, archF.e]);
+  if(host.dataset.sig === sig && host.childElementCount) return;
+  const had = document.activeElement, typing = had && host.contains(had) && had.tagName === "INPUT", at = typing ? [had.selectionStart, had.selectionEnd] : null;
+  host.dataset.sig = sig;
+  host.replaceChildren(el("h2",{}, "Archive"));
+  if(archState === "loading" && !ARCH_DOCS.size){ host.append(el("p",{class:"note", role:"status"}, "Loading the archived cards…")); return; }
+  if(archState === "failed") host.append(el("p",{class:"note", role:"status"}, "The archived cards could not be loaded. ",
+    el("button",{type:"button", class:"pbtn", onclick:() => { have.arch = null; archState = ""; archTip = null; loadArchDocs(); renderArchive(); }}, "Try again")));
+  if(!ARCH_DOCS.size){
+    if(archState !== "failed") host.append(el("p",{class:"note"}, !loaded ? "Loading…" : ARCH.ids.size ? "The board's export does not carry the archived cards yet (" + ARCH.ids.size + " are archived): the desktop's node writes them." : "No card is archived yet."));
+    return;
+  }
+  const all = archAll(), relOf = archRelOf(), list = el("div",{class:"archbody"}), redraw = () => { host.dataset.sig = ""; renderArchive(); };
+  const inProj = c => !archF.p || cardProject(c) === archF.p;
+  const pKeys = [...new Set(all.map(cardProject).filter(Boolean))].sort((a, b) => manProjOrder(a) - manProjOrder(b) || a.localeCompare(b));
+  const eKeys = [...new Set(all.filter(inProj).map(c => String(c.epic || "")).filter(Boolean))].sort((a, b) => String((epics.get(a) || {}).name || a).localeCompare(String((epics.get(b) || {}).name || b)));
+  const rels = RELEASES.filter(r => (!archF.p || !r.project || r.project === archF.p) && all.some(c => (relOf.get(String(c.id)) || []).includes(String(r.id))));
+  const q = el("input",{type:"search", placeholder:"Search id, title, description…", "aria-label":"Search the archive", value:archF.q});
+  q.value = archF.q;
+  q.addEventListener("input", () => { archF.q = q.value; archF.n = 0; archList(list); });
+  host.append(el("p",{class:"note"}, "The board's Done and Rejected cards. Each opens read-only."),
+    el("div",{class:"archctl"},
+      archSelect("Project filter", "p", [["", "All projects"], ...pKeys.map(k => [k, String((projects.get(k) || {}).name || k)])], () => { archF.e = ""; archF.r = ""; redraw(); }),
+      archSelect("Release filter", "r", [["", "All releases"], [ARCH_NOREL, "In no release"], ...rels.map(r => [String(r.id), String(r.id) + " " + String(r.t || "")])], redraw),
+      archSelect("Epic filter", "e", [["", "All epics"], ...eKeys.map(k => [k, String((epics.get(k) || {}).name || k)])], redraw),
+      q),
+    list);
+  archList(list);
+  if(typing){ q.focus({preventScroll:true}); try{ q.setSelectionRange(at[0], at[1]); }catch(e){ /* not every input has a selection */ } }
 }
 
 // ---------- Queues (HUB90): the queued jobs in the order they start; the user moves them. The order goes to the board
@@ -7030,7 +7271,7 @@ function drawStreams(host){
   const info = el("details",{class:"gkey liminfo", open:streamsInfoOpen, ontoggle:ev => { streamsInfoOpen = ev.target.open; }},
     el("summary",{title:"About the Streams chart", "aria-label":"About the Streams chart"}, "ⓘ"),
     el("p",{class:"gkeypop liminfopop", role:"note"}, "Solid: the card a stream works now or has assigned. Dashed outline: planned for the stream named, until it claims the card."));
-  host.append(el("div",{class:"ghead"}, el("h2",{}, "Streams"), info));
+  host.append(el("div",{class:"ghead"}, info, el("h2",{}, "Streams")));
   if(!streamsNow().n) host.append(el("p",{class:"note nostreams", role:"status"}, "No streams active" + (rows.length ? ": the rows below are queued cards, not a running plan." : ".")));   // HUB457
   const sessions = () => { graphWin = graphWindow(); try { return sessionsSection(); } finally { graphWin = null; } };   // HUB177: one window for every rate
   if(!rows.length){ host.append(el("p",{class:"note"}, "No streams active or queued" + (filt.j ? " with this project filter." : ".")), streamsPaceNote()); host.append(...sessions()); return; }
@@ -7250,7 +7491,7 @@ document.addEventListener("touchmove", ev => { if(gDrag && gDrag.active) ev.prev
 document.addEventListener("contextmenu", ev => { if(gDrag) ev.preventDefault(); });   // nor opens the long-press menu
 
 // ---------- tabs (the address's #board / #status picks one, so a bookmark opens there)
-const TABS = ["board", "gantt", "streams", "decisions", "pace", "status", "hub", "queues", "releases", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105)
+const TABS = ["board", "gantt", "streams", "decisions", "pace", "status", "hub", "queues", "releases", "archive", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105)
 // ---------- published artifacts of this work (export/board.json `artifacts`: {id: {t, url, kind, card, session, pub,
 // del}}): pages a Claude session published. The user marks one for deletion here; the coordinator session deletes it.
 const artDocs = new Map();
@@ -7418,7 +7659,7 @@ function drawManual(host){   // Active, then INACTIVE: Snoozed and Past manual a
         el("td",{}, manCardBtn(d.card)), el("td",{}, manDay(d.snoozed_at)), el("td",{}, wake, " ", btn));
     });
     // HUB273: Snoozed stays open or shut across redraws (answering Done on a snoozed action redraws the list)
-    const zd = el("details",{class:"snoozed", open:!!filt.snoozedOpen}, el("summary",{}, `Snoozed (${snoozed.length})`), el("div",{class:"tblwrap"}, el("table",{class:"st arts"},
+    const zd = el("details",{class:"dgroup snoozed", open:!!filt.snoozedOpen}, el("summary",{}, `Snoozed (${snoozed.length})`), el("div",{class:"tblwrap"}, el("table",{class:"st arts"},
       el("thead",{}, el("tr",{}, ...["Action", "Card", "Snoozed", ""].map(h => el("th",{}, h)))), el("tbody",{}, rows))));
     zd.addEventListener("toggle", () => { filt.snoozedOpen = zd.open; ls("kb.filters", filt); });
     host.append(zd);
@@ -7433,7 +7674,7 @@ function doneManualEl(done){   // the done manual actions, each can be opened ag
     return el("tr",{class:"doomed"}, el("td",{}, el("span",{}, d.t || d.id), el("div",{class:"note"}, String(d.id) + (d.note ? " · " + String(d.note) : ""))),
       el("td",{}, manCardBtn(d.card)), el("td",{}, manDay(d.done_at)), el("td",{}, btn));
   });
-  return el("details",{}, el("summary",{}, `Past manual actions (${done.length})`), el("div",{class:"tblwrap"}, el("table",{class:"st arts"},
+  return el("details",{class:"dgroup"}, el("summary",{}, `Past manual actions (${done.length})`), el("div",{class:"tblwrap"}, el("table",{class:"st arts"},
     el("thead",{}, el("tr",{}, ...["Action", "Card", "Done", ""].map(h => el("th",{}, h)))), el("tbody",{}, rows))));
 }
 // every decision waiting on the user, in one place: the open questions of all cards (a decision that comes up in a
@@ -7545,13 +7786,13 @@ function drawDecisions(){
   host.dataset.sig = sig;
   if(host.offsetHeight) host.style.minHeight = host.offsetHeight + "px";      // the page keeps its height while the tab is rebuilt
   window.requestAnimationFrame(() => { host.style.minHeight = ""; if(!host.hidden) window.scrollTo(keepX, keepY); });
-  host.replaceChildren(el("h2",{}, total ? "Decisions: " + [nFind ? nFind+(nFind===1?" hub finding":" hub findings") : "", nSteps ? nSteps+(nSteps===1?" step":" steps") : "", n ? n+(n===1?" decision":" decisions") : "", nMan ? nMan+(nMan===1?" manual action":" manual actions") : ""].filter(Boolean).join(", ")
+  host.replaceChildren(el("h2",{}, total ? "Decisions: " + [nFind ? nFind+(nFind===1?" triage item":" triage items") : "", nSteps ? nSteps+(nSteps===1?" step":" steps") : "", n ? n+(n===1?" decision":" decisions") : "", nMan ? nMan+(nMan===1?" manual action":" manual actions") : ""].filter(Boolean).join(", ")
     : "Nothing is waiting for you"));
+  if(nFind) host.append(el("h2",{id:"triagesec"}, "Triage"), el("h3",{}, "Active"),   // HUB628: Triage is a section of its own, first
+    el("p",{class:"note"}, readOnly ? "This view is read-only: act on the desktop." : "The Hub's own findings, open while they last: the same detail and actions as the Exarch tab."), findingsEl(finds), el("hr",{class:"secrule"}));
   host.append(manHost, el("hr",{class:"secrule"}));   // HUB238: 1. Manual actions (Active, INACTIVE: Snoozed + Past manual actions, HUB435), kept between redraws (renderManual fills it); HUB263: a rule after it
   host.append(el("h2",{id:"decsec"}, "Decisions"), el("h3",{}, "Active"));
-  if(!nSteps && !sess.length && !list.length && !nParked && !nFind) host.append(el("p",{class:"note"}, "No decision is waiting on you."));
-  if(nFind) host.append(el("h3",{}, "Hub findings"),
-    el("p",{}, readOnly ? "This view is read-only: act on the desktop." : "The Hub's own findings, open while they last: the same detail and actions as the Exarch tab."), findingsEl(finds));
+  if(!nSteps && !sess.length && !list.length && !nParked) host.append(el("p",{class:"note"}, "No decision is waiting on you."));
   if(nSteps) host.append(el("h3",{}, "Your steps"),
     el("p",{}, readOnly ? "This view is read-only: mark a step done on the desktop." : "Something only you can do; a card waits on it. Press Done when it is done."), stepsEl(stepCards));
   for(const d of sess) host.append(el("h3",{}, "Claude session " + (d.session || d.id)),
@@ -7562,7 +7803,7 @@ function drawDecisions(){
   }
   host.append(el("h3",{class:"inactive"}, "INACTIVE"));   // HUB435: Parked and Past decisions
   if(nParked){
-    const d = el("details",{id:"parkeddec"}, el("summary",{}, "On Parked cards (" + nParked + "), not counted"));
+    const d = el("details",{id:"parkeddec", class:"dgroup"}, el("summary",{}, "On Parked cards (" + nParked + "), not counted"));
     if(filt.parkedOpen) d.open = true;
     d.addEventListener("toggle", () => { filt.parkedOpen = d.open; ls("kb.filters", filt); });
     if(parkedSteps.length) d.append(stepsEl(parkedSteps));
@@ -7612,7 +7853,7 @@ function pastDecisionsEl(){
         readOnly ? null : el("button",{type:"button", title:"Not done after all: back to Decisions", onclick:()=>markStep(c, s.id, false)}, "Reopen")]);
   }
   rows.sort((x, y) => y.t - x.t);   // stable: rows with the same time (or none) keep their order
-  const d = el("details",{id:"pastdec"}, el("summary",{}, "Past decisions (" + rows.length + "), newest first"));
+  const d = el("details",{id:"pastdec", class:"dgroup"}, el("summary",{}, "Past decisions (" + rows.length + "), newest first"));
   if(filt.pastOpen) d.open = true;
   d.addEventListener("toggle", () => { filt.pastOpen = d.open; ls("kb.filters", filt); });
   d.append(rows.length ? el("div",{class:"tblwrap"}, el("table",{class:"st"},
@@ -7643,7 +7884,8 @@ function showTab(name, fromHash){
   if(!fromHash && location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
   if(tab === "status") usageSoon();
   if(tab === "releases") loadRelDocs();   // HUB462
-  renderStatus(); renderDecisions(); renderArtifacts(); renderManual(); renderGantt(); renderStreams();
+  if(tab === "archive") loadArchDocs();   // HUB565
+  renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); renderStreams();
   if(tab === "board" && render.boardDirty) render();   // HUB460: the board was not drawn while another tab was shown
 }
 for(const b of document.querySelectorAll("nav.tabs .tab")){
@@ -7710,7 +7952,7 @@ async function check(){
 // changes in one push of five (the HUB444 report), so each tip is first asked for the blob shas of the three export files
 // (two small tree reads; the export tree's sha is remembered so a push that left export/ alone costs one). A file is read
 // again only when its sha is not the one already loaded; if the shas cannot be read, every file is read, as before.
-const have = {board: null, status: null, refused: null, rel: null}, dl = {board: 0, status: 0, refused: 0, trees: 0, rel: 0};   // dl: downloads, counted for the test
+const have = {board: null, status: null, refused: null, rel: null, arch: null}, dl = {board: 0, status: 0, refused: 0, trees: 0, rel: 0, arch: 0};   // dl: downloads, counted for the test
 let expTree = null, expShas = null;
 // HUB462: the archived release cards (the Releases tab opens them read-only) are in export/releases.json, read when the tab is
 // opened and again only when its blob sha changed. An export from before it (no such file, or docs inside board.json's releases) works as it did.
@@ -7739,6 +7981,34 @@ function loadRelDocs(){
   })();
   return relBusy;
 }
+// HUB565: every archived card is in export/archive.json, read when the Archive tab opens or an archived card is opened,
+// and again only when its blob sha changed (like releases.json). An export without the file: the tab says so.
+function loadArchDocs(){
+  if(!curTip || !conn) return Promise.resolve();
+  const sh = expShas;
+  if(sh && !sh.arch){ archState = ""; return Promise.resolve(); }
+  if(sh && sh.arch === have.arch) return Promise.resolve();
+  if(!sh && archTip === curTip) return Promise.resolve();   // the shas cannot be read: once a commit
+  if(archBusy) return archBusy;
+  const tip = curTip, want = sh && sh.arch;
+  archTip = tip;
+  archState = "loading";
+  archBusy = (async () => {
+    try {
+      const d = await (await gh(`contents/export/archive.json?ref=${tip}`, {raw: true})).json();
+      dl.arch++;
+      const docs = d && typeof d.docs === "object" && d.docs ? d.docs : {};
+      ARCH_DOCS.clear();
+      for (const [id, doc] of Object.entries(docs)) if (doc && typeof doc === "object")
+        ARCH_DOCS.set(id, Object.assign({}, doc, {id, col: doc.col || "done", arch: true}));
+      have.arch = want || null; archState = "";
+    } catch(e) { archState = e && e.status === 404 && sh === null ? "" : "failed"; }
+    finally { archBusy = null; }
+    renderArchive();
+    if(openId && !cards.has(openId) && archKnown(openId)) renderModal();
+  })();
+  return archBusy;
+}
 async function exportShas(sha){
   try {
     dl.trees++;
@@ -7749,7 +8019,7 @@ async function exportShas(sha){
     dl.trees++;
     const t = await (await gh(`git/trees/${e.sha}`)).json();
     const by = {}; for(const f of t.tree || []) if(f.type === "blob") by[f.path] = f.sha;
-    expShas = {board: by["board.json"] || null, status: by["status.json"] || null, refused: by["phone-refused.json"] || null, rel: by["releases.json"] || null}; expTree = e.sha;
+    expShas = {board: by["board.json"] || null, status: by["status.json"] || null, refused: by["phone-refused.json"] || null, rel: by["releases.json"] || null, arch: by["archive.json"] || null}; expTree = e.sha;
     return expShas;
   } catch(e) {
     if(e && (e.status === 401 || e.status === 404)) throw e;   // check() shows the setup form
@@ -7761,6 +8031,7 @@ async function load(sha){
   const sh = await exportShas(sha);
   curTip = sha;
   if (!$("#releases").hidden) loadRelDocs();   // HUB462: the Releases tab is open: its archived cards follow a changed file
+  if (!$("#archive").hidden || ARCH_DOCS.size) loadArchDocs();   // HUB565: the Archive tab is open, or its file was read: it follows a changed file
   const stale = k => !(sh && sh[k] && sh[k] === have[k]);
   const newBoard = stale("board"), newStatus = stale("status"), newRefused = stale("refused");
   if(!newBoard && !(newStatus && !stRef) && !newRefused) return false;
@@ -7794,6 +8065,7 @@ async function load(sha){
     snapMeta();   // HUB188: the exported epics and themes, under this page's edits on their way (overlayMeta)
     ARCH.items = (Array.isArray(data.archive) ? data.archive : []).filter(r => Array.isArray(r) && !raw.has(r[0]))
       .map(r => ({id: String(r[0]), col: r[1], epic: r[2], tri: r[3], pri: r[4], arch: true}));
+    ARCH.ids = new Set((Array.isArray(data.archive) ? data.archive : []).filter(Array.isArray).map(r => String(r[0])));   // HUB565: links to them open them
     if (filt.t && themes.size && !themes.has(filt.t)){ filt.t = ""; ls("kb.filters", filt); }   // a remembered theme that is gone
     if (filt.e && filt.e !== NO_EPIC && epics.size && !epics.has(filt.e)){ filt.e = ""; ls("kb.filters", filt); }
     have.board = sh && sh.board;
@@ -7873,7 +8145,7 @@ document.getElementById("setup").addEventListener("submit", async ev => {
   }
 });
 function disconnect(){   // HUB245: the Hub tab's red Disconnect button, after a confirmation
-  saveConn(null); conn = null; raw.clear(); cards.clear(); changes.clear(); sentAt.clear(); pendSave(); epics.clear(); themes.clear(); projects.clear(); ARCH.items = []; REL_DOCS.clear(); relFile.clear(); have.rel = null; relState = ""; FULL.clear();
+  saveConn(null); conn = null; raw.clear(); cards.clear(); changes.clear(); sentAt.clear(); pendSave(); epics.clear(); themes.clear(); projects.clear(); ARCH.items = []; ARCH.ids = new Set(); REL_DOCS.clear(); relFile.clear(); have.rel = null; relState = ""; ARCH_DOCS.clear(); have.arch = null; archState = ""; FULL.clear();
   ex.doc = null; ex.at = 0; ex.was = false; ex.asked = 0; ex.note = ""; ex.missing = 0;
   aiClear();   // HUB338: the chats and their content keys leave this browser with the connection
   tip = refEtag = null; loaded = false; hubStatus = null; lastExport = null; have.board = have.status = have.refused = null; stEtag = stSha = null; stRef = false; expTree = expShas = null; usage.clear(); usageEls.clear(); usageAt = 0; openId = null; edReset(); rank = null; renderRank();
@@ -7895,7 +8167,7 @@ function disconnect(){   // HUB245: the Hub tab's red Disconnect button, after a
 const AI_KEY = "hub.exarch", AI_OLD = "hub.assistant", AI_MSGS = 60, AI_ARCH_DAYS = 90, AI_CONV = /^[a-z0-9]{6,32}$/;
 const AI_WAIT_MS = 6 * 60 * 1000, AI_POLL_UNTIL_MS = 60 * 60 * 1000;   // "No answer yet" after 6 min; a late answer still lands for an hour
 const DW_KEY = "hub.drawer.w", DW_MIN = 320, DW_DEF = 420, DW_MAX = .7;   // the drawer's width on a desktop, kept per device
-const ai = {chats: [], arch: [], cur: "", tab: "chat", hfilt: "all", mfilt: "both", last: {}, menu: false, confirm: "", pop: false, rect: null, seen: {}, polling: new Set(), notes: [], gone: [],
+const ai = {chats: [], arch: [], cur: "", tab: "chat", mfilt: "both", last: {}, menu: false, confirm: "", pop: false, rect: null, seen: {}, polling: new Set(), notes: [], gone: [],
             gen: 0, whyItems: [], stored: null, last: "", lastCur: ""};   // gen: raised when the chats are cleared; stored: the text this tab last read or wrote; last: its content
 const aiId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 function ico(name, cls, title){   // a Tabler-style icon from the sprite at the top of the page
@@ -8934,7 +9206,9 @@ function planChats(rows, chats, gone){
   return out;
 }
 // <<< drawer-items
-function aiRevise(c, m, p){ ai.revise = {conv: c.conv, n: m.n, id: String(p.id || "")}; $("#aiplan").checked = true; const q = $("#aiq"); q.placeholder = "Say what to change in the plan"; q.focus(); }
+function aiPlanOn(){ return $("#aimodeplan").getAttribute("aria-pressed") === "true"; }   // HUB515: Plan or Execute (default Execute); the wire field stays plan: true | false
+function aiSetPlan(on){ $("#aimodeplan").setAttribute("aria-pressed", String(!!on)); $("#aimodeexec").setAttribute("aria-pressed", String(!on)); }
+function aiRevise(c, m, p){ ai.revise = {conv: c.conv, n: m.n, id: String(p.id || "")}; aiSetPlan(true); const q = $("#aiq"); q.placeholder = "Say what to change in the plan"; q.focus(); }
 function aiUnmove(c, m){   // a message moved from the wrong chat goes back where it was asked
   const from = ai.chats.find(x => x.conv === m.from), back = c.msgs.splice(c.msgs.indexOf(m), 3).slice(1);
   if(from){ from.msgs = from.msgs.filter(x => !(x.role === "moved" && x.n === m.n && x.from === c.conv)); from.msgs.push(...back); from.hidden = false; }
@@ -8949,7 +9223,7 @@ async function aiAsk(text){
   const n = ++c.n, at = new Date().toISOString();
   c.msgs.push({role: "user", text, at, n}); c.msgs.push({role: "assistant", text: "", wait: true, n, sent: at, at});
   aiDraw.jump = true; aiDraw();
-  const doc = {conv: c.conv, n, text, history, ts: at, plan: $("#aiplan").checked, chat: c.kind, stream: aiStream(c)};   // HUB396: Plan in every chat; its cards go on its own stream
+  const doc = {conv: c.conv, n, text, history, ts: at, plan: aiPlanOn(), chat: c.kind, stream: aiStream(c)};   // HUB396: Plan in every chat; its cards go on its own stream
   if(c.kind === "lead"){ doc.lead = c.lead; doc.project = c.project; }
   if(ai.revise && ai.revise.conv === c.conv){ doc.revise = ai.revise; const pm = c.msgs.find(m => m.plan && m.n === ai.revise.n); if(pm) pm.plan.done = "revise"; ai.revise = null; }
   try{
@@ -9195,6 +9469,8 @@ $("#aichats").addEventListener("click", () => { ai.pop = !ai.pop; aiDraw(); });
 $("#aimenubtn").addEventListener("click", ev => { ev.stopPropagation(); ai.menu = !ai.menu; ai.confirm = ""; aiDraw(); });
 for(const t of ["chat", "leads", "arch", "dev", "notes"]) $("#aitab-" + t).addEventListener("click", () => { ai.tab = t; ai.menu = false; ai.confirm = ""; aiDraw(); });
 $("#aiform").addEventListener("submit", ev => { ev.preventDefault(); const t = $("#aiq").value.trim(), c = aiConv(); if(!t || !c || c.msgs.some(m => m.wait && !m.late)) return; $("#aiq").value = ""; aiAsk(t); });
+$("#aimodeplan").addEventListener("click", () => aiSetPlan(true));
+$("#aimodeexec").addEventListener("click", () => aiSetPlan(false));
 (() => { const k = "hub.ai.shiftsend", b = $("#aishiftsend"); try{ b.checked = localStorage.getItem(k) === "1"; }catch(e){}   // HUB525: a browser setting only
   b.addEventListener("change", () => { try{ localStorage.setItem(k, b.checked ? "1" : "0"); }catch(e){} }); })();
 $("#aiq").addEventListener("keydown", ev => { if(ev.key === "Enter" && ev.shiftKey === $("#aishiftsend").checked){ ev.preventDefault(); $("#aiform").requestSubmit(); } });
