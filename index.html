@@ -5941,8 +5941,9 @@ function triageBtn(label, title, fn, danger){
   return el("button",{type:"button", class:"pbtn" + (danger ? " dangerbtn" : ""), title, onclick:fn}, label);
 }
 function triageAskBtn(kind, key, label){
-  return triageBtn(label || "Ask a session", "Sends a message to a session (Exarch by default) naming this finding", () => {
-    const to = prompt("Which session or role? (a session name, or role:<role>)", "role:coordinator");
+  return triageBtn(label || "Ask a session", "Sends a message to a session (the hub's Lead, role:primarch, by default) naming this finding", () => {
+    // HUB635: role:primarch is the hub's Lead (its next wake reads it); primarch-core is the desktop seat
+    const to = prompt("Which session or role? (a session name such as primarch-core, or role:<role>)", "role:primarch");
     if(to) triageAsk(kind, "ask", key, null, {to: to.trim()});
   });
 }
@@ -5968,7 +5969,7 @@ function triageUnpushedKids(un){
     el("div",{class:"small mu"}, "Files: " + (un.files.join(", ") || "none")),
     un.left ? el("div",{class:"small"}, "Left for the owner since " + fmtTime(un.left)) : null,
     el("div",{class:"row"},
-      triageBtn("Push after checks", "The privacy check runs on the files, then one sync cycle pushes; refused if the commits changed", () => triageAsk("unpushed", "push", null, {tip: un.tip, count: un.count}, null, "Push " + un.count + " commit(s) after the privacy check? It is refused if they changed meanwhile."), true),
+      triageBtn("Push after checks", "The privacy check runs on the files, then one sync cycle pushes; refused only if these commits are gone", () => triageAsk("unpushed", "push", null, {tip: un.tip}, null, "Push " + un.count + " commit(s), and any the board made since, after the privacy check? It is refused if these commits are gone meanwhile."), true),
       triageBtn("Leave for the owner", "Marks the batch as left on purpose", () => triageAsk("unpushed", "leave")),
       triageAskBtn("unpushed"))];
 }
@@ -5982,6 +5983,8 @@ function triagePrivacyKids(pv){
         const r = prompt("Why is this a false positive? (the reason is recorded)", "");
         if(r && r.trim().length >= 8) triageAsk("privacy", "false_positive", f.key, null, {reason: r.trim()}); else if(r) toast("Give a reason of at least 8 characters.");
       }),
+      // HUB635: a text file's refused words become placeholders (<home>, <e-mail>, ...), so the watcher can commit it
+      f.text && f.sha ? triageBtn("Redact", "Replaces what the rule refuses with placeholders; refused if the file changed", () => triageAsk("privacy", "redact", f.key, {sha: f.sha}, null, "Replace the refused text in this file with placeholders? It is refused if the file changed meanwhile."), true) : null,
       triageAskBtn("privacy", f.key, "Ask a session to fix the wording"))))];
 }
 // HUB609: the open findings the node raised (export status.json triage.findings), each only while the detail it shows is there
