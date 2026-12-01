@@ -254,6 +254,7 @@ body.ro #selbtn{display:none}
 .selepop label{display:flex; gap:8px; align-items:center; line-height:1.2; cursor:pointer; white-space:nowrap}
 .selepop input[type=checkbox]{margin:0; flex:none; width:15px; height:15px; accent-color:var(--accent)}
 /* HUB190: the placement controls (top, up, down, bottom, position): one set and look on the card's hover bar and in the card window */
+.colwhy{color:var(--q); font-size:.85rem; margin-left:6px}   /* HUB622: a refused column change, beside the field */
 .place{display:inline-flex; gap:2px; background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:2px}
 .place button,.row .place button{font:inherit; font-size:.8rem; line-height:1; width:24px; height:22px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--ink); cursor:pointer}
 .place button:hover,.row .place button:hover,.place button:focus-visible{background:var(--accent-soft); color:var(--accent)}
@@ -1689,6 +1690,11 @@ function write(id, patch, quiet){   // returns true when the patch became change
   if(readOnly){ toast("This view is read-only."); return false; }
   const base = raw.get(id), c = cards.get(id);
   if(!base || !c){ toast(id + " is not on the board's data yet. Try again after the next check."); return false; }
+  if(patch.col !== undefined && patch.col !== c.col && nextProblem(c, patch.col)){   // HUB622: snaps back, with the reason
+    toast(id + " " + nextProblem(c, patch.col) + ".");
+    if(!quiet) render();
+    return false;
+  }
   if(patch.col !== undefined && patch.col !== c.col && NEEDS_ANSWERS.includes(patch.col) && openCount(c, patch.col)){
     toast(id + " has open questions: answer them before moving it to " + COL_NAME[patch.col] + ".");
     if(!quiet) render();
@@ -2371,9 +2377,15 @@ function cardEl(c, full=false){
     for(const p of [1,2,3,4]) pr.append(el("button",{type:"button", "aria-pressed":String(priV===p), onclick:ev=>{ev.stopPropagation(); edPut(c, "pri", priV===p?0:p, c.pri || 0); renderModal();}}, PRI[p]));
     more.append(pr);
     if(c.col !== "done") more.append(modelRow(c));   // HUB337
-    const sel = el("select",{"aria-label":"Column", onclick:ev=>ev.stopPropagation(), onchange:ev=>{ edPut(c, "col", ev.target.value, c.col); renderModal(); }});
+    const sel = el("select",{"aria-label":"Column", onclick:ev=>ev.stopPropagation(), onchange:ev=>{
+      const why = nextProblem(c, ev.target.value);   // HUB622: the old value stays, the reason beside it
+      COL_WHY = why ? {id: c.id, why} : null;
+      if(!why) edPut(c, "col", ev.target.value, c.col);
+      renderModal(); }});
     for(const col of COLS) sel.append(el("option",{value:col.k, selected:col.k===edVal(c, "col", c.col)}, col.name));
+    const colWhy = COL_WHY && COL_WHY.id === c.id ? COL_WHY.why : "";
     more.append(el("div",{class:"row"}, el("span",{class:"lbl"},"Column"), sel,
+      el("span",{class:"colwhy", role:"status", hidden:!colWhy}, colWhy),
       el("span",{class:"place", role:"group", "aria-label":"Place in the column"}, ...placeBtns(c))));   // HUB190: the hover bar's set
     more.append(el("div",{class:"row", id:"assignedrow"}, el("span",{class:"lbl"}, "Assigned to"), el("span",{class:"assignedto", title:"The stream working on this card (read only)"}, streamOf(c) || (typeof c.assigned === "string" && c.assigned.trim()) || "Unassigned")));   // HUB412, HUB423: the word, not a dash
     if(typeof c.stream === "string" && c.stream.trim()) more.append(el("div",{class:"row", id:"streamrow"}, el("span",{class:"lbl"}, "Raised on"), el("span",{class:"assignedto", title:"The chat's own stream this card was raised on (read only, HUB396)"}, c.stream.trim())));   // HUB396
@@ -2479,9 +2491,10 @@ function draftBack(ch, doc){
 // tab with changes asks Save or Discard, with a summary of each changed field.
 let EPIC_EDIT = null;   // HUB311: the card whose epic select is open in the card window
 let EDIT = {id: null, v: new Map()};   // the open card's unsaved changes: "epic", "pri", "col", "ans.<id>" -> new value
+let COL_WHY = null;   // HUB622: {id, why}: the card window's column change just refused, shown beside the field
 function edVal(c, key, cur){ return EDIT.id === c.id && EDIT.v.has(key) ? EDIT.v.get(key) : cur; }
 function edDirty(){ return !!openId && EDIT.id === openId && EDIT.v.size > 0; }
-function edReset(){ if(EDIT.id && EDIT.v.has("comment")) draftSet(EDIT.id, ""); EDIT = {id: null, v: new Map()}; }
+function edReset(){ COL_WHY = null; if(EDIT.id && EDIT.v.has("comment")) draftSet(EDIT.id, ""); EDIT = {id: null, v: new Map()}; }
 function edPut(c, key, val, cur){
   if(readOnly){ toast("This view is read-only."); return; }
   if(EDIT.id !== c.id) EDIT = {id: c.id, v: new Map()};
@@ -2713,8 +2726,17 @@ function selMove(how){   // per column: the selected cards are gathered into one
 // HUB223: why card c may not move to column k: the board's move rules (hub/pm/rules.py move_problem), "" when it may.
 // A card in Refinement leaves it here only for Backlog, Parked or Rejected: the App does not hold its refinement
 // record, and the board itself moves one with nothing uncertain left to Refined.
+// HUB622: the board's Next up rule, read as data from the export (`rules`, hub/phone.py move_rules) and each card's
+// `nextWhy` (hub/pm/rules.py next_problem): no copy of the logic here, and the desktop refuses it too.
+let MOVE_RULES = {};
+function nextProblem(c, k){
+  const r = MOVE_RULES && MOVE_RULES.next;
+  if(k !== "next" || !r || !c || c.col === "next" || (r.free_from || []).includes(c.col) || !c.nextWhy) return "";
+  return "not ready for Next up: " + c.nextWhy;
+}
 function moveProblem(c, k){
   if(c.col === k) return "";
+  { const why = nextProblem(c, k); if(why) return why; }
   if(c.col === "refining" && !["park", "back", "rej"].includes(k)) return "still in refinement";
   if(NEEDS_ANSWERS.includes(k) && openCount(c, k)) return "open questions";
   if(k === "done" && cardSteps(c).some(s => !stepDone(c, s.id))) return "a step of the user is open";
@@ -2902,13 +2924,19 @@ const PAGE_N = 30, PAGED_COLS = ["done", "back"];
 const colShow = (() => { const v = ls("kb.colshow"); return v && typeof v === "object" ? v : {}; })();
 function pageLimit(k, lanes){ return !lanes && !filt.q && PAGED_COLS.includes(k) ? Math.max(PAGE_N, Number(colShow[k]) || PAGE_N) : 0; }   // 0: all (lanes and a search show every card)
 // ctx (optional, HUB447): {nodes: the board's card nodes by id from the last draw, out: Map filled with this draw's, secs: the kept columns by key}
+// HUB622: Next up's count of ready cards (refined, unblocked, no open question: rules.py ready_for_next, each card's
+// `nextWhy` from the export) beside its total, e.g. "75 (66 ready)"; "" in other columns or from an export without the rule
+function readyNote(k, list){
+  if(k !== "next" || !(MOVE_RULES && MOVE_RULES.next)) return "";
+  return " (" + list.filter(c => !c.nextWhy).length + " ready)";
+}
 function buildCol(col, host, inCol, listAll, lane, ctx){
   const total = inCol.length, lanes = host.classList.contains("lcols");
   // HUB460: Done and Backlog show the latest PAGE_N cards and a Show more control; the count is kept across refreshes (and reloads)
   const lim = pageLimit(col.k, lanes), list = lim && listAll.length > lim ? listAll.slice(0, lim) : listAll, hidN = listAll.length - list.length;
   const isC = collapsed.has(col.k);
   const na0 = ARCH.items.filter(c=>c.col===col.k).length;
-  const hsig = [col.name, isC ? 1 : 0, list.length, listAll.length, total, lanes ? 1 : 0, readOnly ? 1 : 0, col.hint || "", na0].join("");
+  const hsig = [col.name, isC ? 1 : 0, list.length, listAll.length, total, lanes ? 1 : 0, readOnly ? 1 : 0, col.hint || "", na0, readyNote(col.k, inCol)].join("");
   const kept = ctx && ctx.secs.get(col.k);
   const cardNodes = () => list.map(c => {
     if(!ctx) return cardEl(c);
@@ -2926,7 +2954,8 @@ function buildCol(col, host, inCol, listAll, lane, ctx){
     : (col.k === "next" && !readOnly && total > 1)   // the user, 2026-11-17: Next up sorted by priority in one click
     ? el("button",{type:"button", class:"rankbtn", title:"Sort "+col.name+" by priority (P1 first; cards of the same priority keep their order)",
         onclick:ev=>{ ev.stopPropagation(); sortByPriority(col.k); }, onkeydown:ev=>ev.stopPropagation()}, "\u2193 Priority") : null;
-  const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, col.name, el("span",{class:"n"}, listAll.length===total?String(total):listAll.length+" ("+(total-listAll.length)+" hidden)"), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
+  const rdy = readyNote(col.k, inCol);
+  const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, col.name, el("span",{class:"n"}, (listAll.length===total?String(total):listAll.length+" ("+(total-listAll.length)+" hidden)") + rdy), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
   const tog = ()=>{ isC?collapsed.delete(col.k):collapsed.add(col.k); ls("kb.collapsed",[...collapsed]); render(); };
   h.addEventListener("click", tog); h.addEventListener("keydown", ev=>{ if(ev.target===h && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); tog(); } });
   sec.append(h);
@@ -3351,6 +3380,7 @@ function createProblem(v, ctx){
     if(!ctx.kinds.includes(v.type)) return "Choose the card's type.";
     if(![1, 2, 3, 4].includes(v.pri)) return "Choose a priority.";
     if(!CREATE_COLS.includes(v.col)) return "A new card starts in Parked, Backlog, in Refinement, Refined or Next up.";
+    if(v.col === "next" && ctx.rules && ctx.rules.next) return "Not in Next up: " + ctx.rules.next.new + ".";   // HUB622: the desktop's rule
     if(v.project && !ctx.projects.has(v.project)) return "Choose the card's project: every card has one.";   // HUB350
     if(v.epic){
       if(!ctx.epics.has(v.epic)) return "That epic is not on the board.";
@@ -3467,7 +3497,7 @@ const NEW_DRAFT_KEY = "hub.newDraft";
 const newDraft = ls(NEW_DRAFT_KEY) || {};
 function saveNewDraft(){ ls(NEW_DRAFT_KEY, newDraft); }
 function dropNewDraft(kind){ delete newDraft[kind]; saveNewDraft(); }
-function newCtx(){ return {projects, themes, epics, kinds: KINDS}; }
+function newCtx(){ return {projects, themes, epics, kinds: KINDS, rules: MOVE_RULES}; }
 function openNew(kind){
   if(readOnly){ toast("This view is read-only."); return; }
   if(kind) newKind = kind;
@@ -7654,6 +7684,7 @@ async function load(sha){
     dl.board++;
     meta = {exported_at: data.exported_at};
     ansAt = data.ans_at && typeof data.ans_at === "object" ? data.ans_at : {};
+    MOVE_RULES = data.rules && typeof data.rules === "object" ? data.rules : {};   // HUB622
     raw.clear();
     for (const [id, doc] of Object.entries(data.cards || {})) if (doc && typeof doc === "object") raw.set(id, Object.assign({}, doc, {id}));
     sessDocs.clear();
