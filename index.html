@@ -654,7 +654,15 @@ ul.rcards{margin:6px 0 2px; padding-left:18px; display:grid; gap:2px; overflow-w
 .jobswarn{margin:.4rem 0 0; padding:.4rem .6rem; border-left:3px solid var(--c-decide); background:var(--bg); font-size:.85em}
 .spswitch:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 @media (pointer:coarse){ .spswitch{width:48px; height:28px} .spswitch .knob{width:22px; height:22px} .spswitch[aria-checked="true"] .knob{left:22px} }
-.spfoot{display:flex; justify-content:flex-end}
+.spfoot{display:flex; justify-content:flex-end; gap:8px}
+.hibnote{margin:8px 0 0}
+.hibbtn{border-color:var(--c-decide)}
+.hibdlg{position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:16px; background:rgba(0,0,0,.45)}
+.hibpanel{width:min(460px,100%); background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.35); padding:14px 16px 16px; display:grid; gap:8px}
+.hibpanel h3{margin:0; font:600 1.05rem/1.3 var(--f-body)} .hibpanel p,.hibpanel ul{margin:0} .hibpanel ul{padding-left:1.2rem}
+.hibacts{display:flex; justify-content:flex-end; gap:8px}
+.hibacts button{font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 12px; min-height:36px; cursor:pointer}
+.hibacts .hibgo{background:var(--c-decide); border-color:var(--c-decide); color:var(--on-accent)}
 .sppace{margin:8px 0 0}
 /* HUB495: a project's state dot, one look in the Pace tab's Pause projects frame and the Sync popup's Projects frame */
 .pdot{display:inline-block; width:12px; height:12px; border-radius:50%; flex:none; vertical-align:middle; padding:0; border:0; background:var(--pc,var(--muted)); box-shadow:0 0 0 2px var(--surface), 0 0 0 3px var(--pc,var(--muted)); cursor:help}
@@ -1389,7 +1397,7 @@ function pendTab(ch){
   if(manDocs.has(ch.card)) return "decisions";   // HUB220: Manual actions is a section of Decisions
   if(artDocs.has(ch.card)) return "artifacts";
   const f = String(ch.field);
-  if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused."))) return "pace";   // HUB492; HUB571: Pause projects is on the Pace tab
+  if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused.") || f === "hibernate")) return "pace";   // HUB492; HUB571: Pause projects is on the Pace tab
   if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model")) return "pace";   // HUB571
   if(ch.card === "hub" && f.startsWith("jobs.run.")) return "status";   // HUB506: a machine's Jobs toggle (Machines tab)
   if(f.startsWith("ans.") || f.startsWith("step.") || sessDocs.has(ch.card)) return "decisions";
@@ -1419,6 +1427,7 @@ function changeText(ch){
   if(f === "item") return "Exarch AI item dismissed";
   if(f === "lead") return "Lead " + String((v && v.state) || v || "").replace(/_/g, " ");   // HUB331
   if(f === "exarch.on") return "Exarch AI turned " + (v ? "on" : "off");
+  if(f === "hibernate") return "hibernate requested";   // HUB606
   if(f === "streams.paused") return v ? "streams paused" : "streams resumed";   // HUB479
   if(f.startsWith("streams.paused.")) return f.slice(15) + " streams " + (v ? "paused" : "resumed");   // HUB488
   if(f.startsWith("jobs.run.")) return f.slice(9) + " jobs " + (v ? "on" : "off");   // HUB506
@@ -1490,6 +1499,13 @@ function changeSettled(id, ch, sent, exp){
       return Array.isArray(exp.applied) && exp.applied.includes(id) ? "applied" : "expired";
     return "";
   }
+  if(ch.card === "hub" && f === "hibernate"){   // HUB606: settled once the node's status carries the request (usage.hibernate)
+    const hb = exp.usage && exp.usage.hibernate;
+    if(hb && hb.requested) return "shown";
+    if(at && Date.parse(at) - Date.parse(sent) > PEND_GIVE_UP_MS)
+      return Array.isArray(exp.applied) && exp.applied.includes(id) ? "applied" : "expired";
+    return "";
+  }
   const hubSet = ch.card !== "hub" ? "" : f === "pace" ? "pace_set" : f.startsWith("limit.") ? "limits_set"
     : f === "streams.paused" || f.startsWith("streams.paused.") ? "streams_paused_set" : "";
   if(hubSet){
@@ -1502,7 +1518,7 @@ function changeSettled(id, ch, sent, exp){
   if(Array.isArray(exp.applied) && exp.applied.includes(id)) return "applied";
   // a queue order, a new or edited thing (HUB120, HUB188), an Exarch AI chat item or Lead state (HUB331) and what is set
   // on Exarch AI itself (exarch.on, .model, .plan, .chat) have no doc in the export to compare with: only `applied` settles them
-  const named = ["queue", "create", "edit", "item", "lead", "grouping"].includes(f) || f.startsWith("exarch.") || f === "streams.paused" || f.startsWith("streams.paused.");
+  const named = ["queue", "create", "edit", "item", "lead", "grouping"].includes(f) || f.startsWith("exarch.") || f === "hibernate" || f === "streams.paused" || f.startsWith("streams.paused.");
   if(!named && at > String(ch.ts || "")){   // an export made after the click that shows the same thing
     if(!doc) return "gone";
     if(f === "reopen"){
@@ -5120,6 +5136,48 @@ function streamsPausePending(){
   }
   return {all, keys};
 }
+// HUB606: Hibernate: the hub pauses every project, its streams commit and hand back, handover notes are written and the
+// node stops itself. Card "hub", field "hibernate" (true only); the node's status carries usage.hibernate {requested,
+// state, detail} once it has the request. Starting the node by hand ends it (the project pauses stay as set).
+const HIBERNATE_STATES = {requested: "Hibernating: requested", draining: "Hibernating: waiting for builds and jobs to finish", handover: "Hibernating: writing handover notes",
+  settling: "Hibernating: settling the board", stopping: "Hibernating: the node is stopping"};
+function hibernateNow(){
+  const u = hubStatus && hubStatus.usage && typeof hubStatus.usage === "object" ? hubStatus.usage : null;
+  const h = u && u.hibernate && typeof u.hibernate === "object" && u.hibernate.requested ? u.hibernate : null;
+  const going = [...changes.values()].some(ch => ch && ch.card === "hub" && ch.field === "hibernate");
+  return {h, going, on: !!h || going};
+}
+function hibernateButton(){
+  const hb = hibernateNow();
+  return el("button",{type:"button", id:"hibernate", class:"pbtn hibbtn" + (hb.going && !hb.h ? " pending" : ""), disabled:readOnly || hb.on ? true : null,
+    title:hb.on ? "The hub is hibernating" : "Pause every project, wind the hub down and stop the node",
+    onclick:hibernateConfirm}, hb.on ? "Hibernating" : "Hibernate");
+}
+function hibernateNote(){
+  const hb = hibernateNow();
+  if(!hb.on) return el("p",{class:"note hibnote"}, "Hibernate prepares everything for a shutdown: it pauses every project, asks running streams to commit and hand back, writes the handover notes and stops the node. Start the node by hand to continue.");
+  const st = hb.h && HIBERNATE_STATES[hb.h.state] || "Hibernating: requested";
+  return el("p",{class:"note hibnote", role:"status"}, st + (hb.h && hb.h.detail ? " (" + hb.h.detail + ")" : "") + ". Start the node by hand to end it; the paused projects stay paused until resumed.");
+}
+function hibernateConfirm(){
+  if(readOnly){ toast("This view is read-only."); return; }
+  const close = () => { ov.remove(); const b = document.getElementById("hibernate"); if(b) b.focus({preventScroll:true}); };
+  const cancel = el("button",{type:"button", class:"hibcancel", onclick:close}, "Cancel");
+  const ok = el("button",{type:"button", class:"hibgo", onclick:() => { ov.remove(); change({id: "hub", upd: null}, "hibernate", true); renderPaceTab(); renderStreams(); renderSyncPop(); }}, "Hibernate");
+  const ov = el("div",{class:"hibdlg", onclick:ev => { if(ev.target === ov) close(); }, onkeydown:ev => { if(ev.key === "Escape") close(); }},
+    el("div",{class:"hibpanel", role:"dialog", "aria-modal":"true", "aria-labelledby":"hib-h"},
+      el("h3",{id:"hib-h"}, "Hibernate the hub?"),
+      el("p",{}, "This will:"),
+      el("ul",{},
+        el("li",{}, "pause every project, so no build or Lead wake starts"),
+        el("li",{}, "ask running streams to commit and hand back"),
+        el("li",{}, "let running jobs finish (queued jobs stay queued)"),
+        el("li",{}, "write handover notes for every Lead and session"),
+        el("li",{}, "stop the node once the board is clean")),
+      el("p",{class:"note"}, "Nothing starts again by itself: start the node by hand to continue, then resume the projects."),
+      el("div",{class:"hibacts"}, cancel, ok)));
+  document.body.append(ov); cancel.focus();
+}
 // the Pace tab's pause controls (HUB571; they were the Streams tab's), one per project and one for every project: separate from the Pace, which keeps
 // its limits and everything else as set. HUB492: a table (project, state, streams, a switch), a row
 // on its way carries the syncing sheen, "Pause all projects" at the frame's bottom right.
@@ -5143,7 +5201,9 @@ function streamsPauseBox(){
       el("tbody",{}, ...rows)),
     el("div",{class:"spfoot"},
       el("button",{type:"button", id:"streams-pause", class:"pbtn" + (pend.all ? " pending" : ""), disabled:readOnly ? true : null, "aria-pressed":String(every),
-        onclick:() => streamsPausedSet(!every)}, every ? "Resume all projects" : "Pause all projects")));
+        onclick:() => streamsPausedSet(!every)}, every ? "Resume all projects" : "Pause all projects"),
+      hibernateButton()),
+    hibernateNote());
 }
 // HUB492: the Pace note under the Streams Gantt, with the live Pace's name and a link to the Pace tab (HUB571)
 function streamsPaceNote(){
@@ -5605,7 +5665,7 @@ function usageSection(host){
     el("h3",{}, "Budget"),
     budgetPanel(u, wins, cr, ex, pace),   // HUB437: one curve of the whole budget, then the Sync popup's breakdown
     el("div",{class:"ubreak"}, ...usageBreakdownRows(usageFigures())),
-    el("h2",{id:"spause-h"}, "Pause projects"), streamsPauseBox());   // HUB571: from the Streams tab; the frame is labelled by this heading
+    el("h2",{id:"spause-h"}, "Pause and Hibernate"), streamsPauseBox());   // HUB571: from the Streams tab; the frame is labelled by this heading
 }
 // HUB210: the hub dropped the pace to Conservative by itself when the API credits started being used; said under the
 // pace until one is picked again (the export's pace_auto is then gone)
@@ -5854,12 +5914,12 @@ function sectionPanels(host, wide){
   }
 }
 // HUB571 (the user, 2026-11-27): the Pace tab, left of Machines: the Pace with its limits and the default stream model,
-// the usage, and the Pause projects table (from the Exarch and Streams tabs)
+// the usage, and the Pause and Hibernate frame (from the Exarch and Streams tabs; HUB606)
 function renderPaceTab(){
   rebuildPanel("pace", ["p", loaded, hubStatus && hubStatus.usage, usageNow().pace, hubLimits(), hubLimits("conservative"), hubLimits("moderate"), hubLimits("turbo"), defaultModel(), readOnly,
-    streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending())], host => {
+    streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
     usageSection(host);      // HUB172: the pace first; HUB193: the limits inside it, right under the pace
-    sectionPanels(host, ["Pause projects"]);
+    sectionPanels(host, ["Pause and Hibernate"]);
   });
 }
 function renderHubTab(){
