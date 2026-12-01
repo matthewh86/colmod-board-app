@@ -972,7 +972,7 @@ table.arts td:last-child{white-space:nowrap; text-align:right}
 .usage .utip .ut{color:var(--ink)}
 .usage .note{margin:0}
 .usage details{font-size:.8rem} .usage summary{cursor:pointer; color:var(--muted)}
-/* HUB322: the Exarch AI drawer, the Sync indicator and the Sync popup (docs/EXARCH.md section F; docs/mockups/exarch-ai.html) */
+/* HUB322: the Exarch AI drawer, the Sync indicator and the Sync popup (docs/APP.md; docs/mockups/exarch-ai.html) */
 :root{--ok:#2e8b3e; --warn-y:#b38a00; --warn-o:#d0661a; --warn-r:#c4362c; --cyan:#0a8fa8; --forest:#228b22; --dw:420px}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--ok:#5cc46c; --warn-y:#e3c040; --warn-o:#f0924a; --warn-r:#ff7468; --cyan:#4cd0e6; --forest:#2fa52f} }
 :root[data-theme="dark"]{--ok:#5cc46c; --warn-y:#e3c040; --warn-o:#f0924a; --warn-r:#ff7468; --cyan:#4cd0e6; --forest:#2fa52f}
@@ -5193,7 +5193,7 @@ function sessionsSection(){
 const PACES = [["conservative", "Conservative", "Streams are rationed to try to make every token limit last to its refresh; at least one always runs"],
   ["moderate", "Moderate", "A limit may run out a little before its refresh"],
   ["turbo", "Turbo", "Full speed: no limit on development streams, Exarch's hub cards or art Claude draws; only the paid usage credits, the local LLM and the machines' game slots still apply"]];
-// HUB495: a project's state, one of five, from data the export already has (docs/BOARD.md "Project states").
+// HUB495: a project's state, one of five, from data the export already has (docs/APP.md "Project states").
 // Order: Error, Paused, Active, Issue / No Lead, Ready. i: {n: streams running, paused, lead: has a Lead, ready: Next up cards
 // that can start, idle: cards idle over an hour, failed: the newest run of the project failed (its text)}
 // >>> project-state (tests/test_app.py runs this block)
@@ -5453,7 +5453,7 @@ function usageCredits(u){
     left: n("left_usd"), running: n("runs_running"), runs: n("runs_month")};
 }
 // HUB272: the usage credits: the extra usage the user added to the plan, billed past its limits; kept for handovers
-// (CLAUDE.md "Usage order" stage 4). The desktop app's reading gives what is spent; a limit only when it gives one.
+// (docs/RULES.md rule 44, stage 4). The desktop app's reading gives what is spent; a limit only when it gives one.
 // HUB290: the usage credits figure is a reading a session records by hand; one over an hour old says how old it is
 const EXTRA_STALE_MIN = 60;
 function extraAge(x){
@@ -5928,7 +5928,7 @@ function limitsSection(){   // HUB388: the chosen pace's own limits, drawn besid
   });
   return el("div",{class:"limbox", "data-pace":pace}, el("div",{class:"limhead"}, el("h3",{}, "Limits")), el("div",{class:"limits"}, ...rows));
 }
-// ---------- HUB429-HUB432: triage of the hub's own findings (hub/exarch/triage.py, docs/EXARCH.md section L). The page only posts
+// ---------- HUB429-HUB432: triage of the hub's own findings (hub/exarch/triage.py, docs/CORE.md "Triage of the hub's own findings"). The page only posts
 // an `exarch.triage` change; the node carries it out in its next cycle and the outcome comes back in status.json `triage.results`.
 function triageAsk(kind, act, key, expect, extra, confirmText){
   if(readOnly){ toast("This view is read-only."); return; }
@@ -7902,7 +7902,7 @@ for(const b of document.querySelectorAll("nav.tabs .tab")){
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1), true));
 showTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : filt.tab, true);
 
-// ---------- data (GitHub's API from this browser; NODE_SPEC section 7)
+// ---------- data (GitHub's API from this browser; docs/APP.md)
 // The board data has a repository of its own (HUB65): owner, repository and branch are typed on the device (the
 // branch is "main"). A connection saved before that has no branch: it keeps reading the old "board" branch, and
 // the sync line asks for a new connection.
@@ -8158,11 +8158,11 @@ function disconnect(){   // HUB245: the Hub tab's red Disconnect button, after a
   render(); showSetup("");
 }
 
-// ---------- HUB322: the Exarch AI drawer (docs/EXARCH.md section F; docs/mockups/exarch-ai.html sections 2, 5, 6).
+// ---------- HUB322: the Exarch AI drawer (docs/APP.md; docs/mockups/exarch-ai.html sections 2, 5, 6).
 // A message is a file in inbox/assistant/ of the board data ({conv, n, text, history, plan, chat, lead, project}); the
 // primary node's desk (hub/exarch/desk.py) answers it into export/assistant/<conv>.json ({conv, replies: [{n, text,
 // cards, at, tier, tokens, model, paid, by, plan, items, queued, moved}]}), which the drawer polls. A tap on a draft or
-// proposal sends the item's own change (HUB331, docs/EXARCH.md B); a plan or the ▼ menu is a change on card "exarch";
+// proposal sends the item's own change (HUB331, docs/APP.md "Exarch AI's desk"); a plan or the ▼ menu is a change on card "exarch";
 // all go through the pending path (change(), pendSave), like
 // every other edit here; Exarch AI creates nothing without that tap. The chats, their order and the hidden set are kept
 // in this browser (per device). Tabs: Chat (the Exarch tab first, then one ✪ tab per Lead, chatLeads(), and the user's ✉︎ chats),
@@ -8658,7 +8658,7 @@ function renderSyncPop(){
 }
 const EXARCH_OFF_WARN = "Turning Exarch AI off stops planning and Lead wakes, and halts the running Leads' work. Running work finishes its current step, keeps its branch and goes back to Next up within 10 min.";
 // ---- HUB332: the Pace and Exarch AI's runs in the Sync popup; the same runs table on the Hub tab (EXARCH F)
-// the usage stage (CLAUDE.md "Usage order", HUB227): the export's usage.stage, 1 to 4
+// the usage stage (docs/RULES.md rule 44, HUB227): the export's usage.stage, 1 to 4
 const USAGE_STAGES = {1: "Plan to 95 %: business as usual", 2: "Cutover: the API credits carry development",
   3: "Plan 95 to 100 %: finishing only", 4: "Usage credits: handovers only"};
 // HUB394: streams in use above the Pace's allowance: yellow 1 over, orange 2 over, red 3 or more; null when within it
@@ -9061,7 +9061,7 @@ function aiTap(c, m, kind, item, act, extra){   // a plan, draft or proposal tap
   if(item.pend) return;
   const ch = item.change && typeof item.change === "object" && item.change.card ? item.change : null;
   let sent = "";
-  if(kind !== "plan" && ch){   // HUB331's items (docs/EXARCH.md B "The drawer's items"): the item's own change, or its dismissal
+  if(kind !== "plan" && ch){   // HUB331's items (docs/APP.md "Exarch AI's desk" "The drawer's items"): the item's own change, or its dismissal
     if(act === "dismiss") sent = change({id: "chat:" + c.conv, upd: null}, "item", {id: String(item.id || ""), state: "dismissed"});
     else {
       let value = ch.value;
@@ -9477,7 +9477,7 @@ $("#aimodeexec").addEventListener("click", () => aiSetPlan(false));
 (() => { const k = "hub.ai.shiftsend", b = $("#aishiftsend"); try{ b.checked = localStorage.getItem(k) === "1"; }catch(e){}   // HUB525: a browser setting only
   b.addEventListener("change", () => { try{ localStorage.setItem(k, b.checked ? "1" : "0"); }catch(e){} }); })();
 $("#aiq").addEventListener("keydown", ev => { if(ev.key === "Enter" && ev.shiftKey === $("#aishiftsend").checked){ ev.preventDefault(); $("#aiform").requestSubmit(); } });
-// ---------- HUB338: encrypted chats (docs/EXARCH.md section L, mock-ups section 6). This device makes its own
+// ---------- HUB338: encrypted chats (docs/CORE.md "Triage of the hub's own findings", mock-ups section 6). This device makes its own
 // RSA-OAEP key pair with WebCrypto; the private key is not extractable and stays in this browser's IndexedDB. Each
 // chat has an AES-256-GCM content key, wrapped by the node for itself and every paired device, so the board data holds
 // chat text only as ciphertext. Pairing: this device asks with a change file (card "devices"); the node answers with a
