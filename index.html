@@ -423,6 +423,8 @@ ul.tasks li .tick{font-size:1rem; line-height:1}
 ul.tasks li.done{color:var(--muted)}
 ul.tasks li.done span:last-child{text-decoration:line-through; text-decoration-thickness:1px}
 /* art decisions: a picture per choice (and per question), shown in the card window so a pick needs no other page */
+.decs .ch .mch{display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer}
+.decs .ch .mch.rec{font-weight:600}
 .decs .ch button.pic{display:inline-flex; flex-direction:column; align-items:center; gap:4px; max-width:100%}
 .decs .ch button.pic img, .decs .qimg{display:block; max-width:100%; height:auto; image-rendering:pixelated; border-radius:4px; background:#000}
 .decs .qimg{margin:4px 0}
@@ -1261,6 +1263,7 @@ const COL_BY_NAME = Object.fromEntries(COLS.flatMap(c => [[c.name, c.k], ...(c.a
 const COL_NAME = Object.fromEntries(COLS.map(c => [c.k, c.name]));
 const NEEDS_ANSWERS = ["built", "test", "done"];   // no move there while a question is open (the desktop refuses it too)
 const PRI = {1:"P1",2:"P2",3:"P3",4:"P4"};
+const hasAns = v => Array.isArray(v) ? v.length > 0 : !!v;   // HUB595: a multi-select answer is a list ([] = open)
 const OTHER = "__other_text";   // ans[id + OTHER]: a typed answer to a multiple-choice question
 const MEDIA_RX = /^media\/[\w.\/-]+\.(png|gif|jpg)$/i;
 const $ = s => document.querySelector(s);
@@ -1337,6 +1340,7 @@ function rebuild(){
     const c = cards.get(ch.card); if(!c) continue;
     const f = ch.field;
     if(f.startsWith("ans.")) c.ans[f.slice(4)] = ch.value;
+    else if(f === "reopen"){ delete c.ans[ch.value]; delete c.ans[ch.value + OTHER]; }   // HUB474: Undo
     else if(f.startsWith("step.")) c.steps_done[f.slice(5)] = ch.value === true;   // the user's step marked done
     else if(f === "column"){
       const k = COL_BY_NAME[ch.value] || ch.value;
@@ -1501,7 +1505,10 @@ function changeSettled(id, ch, sent, exp){
   const named = ["queue", "create", "edit", "item", "lead", "grouping"].includes(f) || f.startsWith("exarch.") || f === "streams.paused" || f.startsWith("streams.paused.");
   if(!named && at > String(ch.ts || "")){   // an export made after the click that shows the same thing
     if(!doc) return "gone";
-    if(f.startsWith("ans.")){
+    if(f === "reopen"){
+      if(!doc.ans || !String(doc.ans[ch.value] ?? "").trim()) return "shown";
+    }
+    else if(f.startsWith("ans.")){
       const q = f.slice(4), base = q.endsWith(OTHER) ? q.slice(0, -OTHER.length) : q;
       const asked = [...(Array.isArray(doc.opts) ? doc.opts : []), ...(Array.isArray(doc.qs) ? doc.qs : [])].some(x => x && x.id === base);
       if(!asked) return "gone";
@@ -1624,7 +1631,7 @@ function change(card, field, value, extra){
   const ts = new Date(lastStamp).toISOString();
   const id = `${card.id}__${field}__${ts.replace(/[-:.TZ]/g, "")}`.replace(/[^\w.~+-]/g, "_");
   const doc = Object.assign({card: card.id, field, value: value ?? null, ts, base_upd: card.upd || null}, extra || {});
-  if(!["comment", "create", "item", "exarch.plan", "exarch.chat", "exarch.triage"].includes(field))   // each comment (HUB117), each new thing (HUB120), each Exarch AI item's dismissal (HUB322), plan tap and chat change is its own; for any other field the later edit wins on screen
+  if(!["comment", "reopen", "create", "item", "exarch.plan", "exarch.chat", "exarch.triage"].includes(field))   // each comment (HUB117), each new thing (HUB120), each Exarch AI item's dismissal (HUB322), plan tap and chat change is its own; for any other field the later edit wins on screen
     for(const [k, v] of changes) if(v.card === card.id && v.field === field){ changes.delete(k); sentAt.delete(k); }
   changes.set(id, doc);
   pendSave();
@@ -1679,7 +1686,7 @@ function saveState(){
 // how many questions would be open in column `col` (the desktop's move rule: none on Developed / Merged / Done)
 function openCount(c, col){
   const a = c.ans || {}, qs = qList(c), opts = Array.isArray(c.opts) ? c.opts : [];
-  let n = opts.filter(o=>o && o.id && !a[o.id]).length;
+  let n = opts.filter(o=>o && o.id && !hasAns(a[o.id])).length;
   if(col !== "done") n += qs.filter(x=>!String(a[x.id]||"").trim()).length;
   if(!n && !qs.length && !opts.length && c.q && col !== "done") n = 1;
   return n;
@@ -2241,13 +2248,25 @@ function cardEl(c, full=false){
   const ans = (c.ans && typeof c.ans === "object") ? c.ans : {};
   const ansv = k => edVal(c, "ans." + k, ans[k]);   // HUB293: the answer as edited (not yet saved), else the board's
   if(opts.length){
-    const done = opts.filter(o=>ans[o.id]).length;
+    const done = opts.filter(o=>hasAns(ans[o.id])).length;
     if(!full){
       if(done < opts.length) e.append(el("div",{class:"labs"}, el("span",{class:"lab"}, (opts.length-done)+(opts.length-done===1?" decision open":" decisions open"))));   // answered decisions stay in the card window only
     } else {
       const box = el("div",{class:"decs", onclick:ev=>ev.stopPropagation()}, el("div",{class:"dh"}, "Decisions", el("span",{}, done+"/"+opts.length+" answered")));
       const optEl = o => {
         const row = el("div",{class:"ch"});
+        if(o.multi){   // HUB595: one checkbox per choice, one Save for the list (the answer is a list of the ticked values)
+          const cur = () => { const v = ansv(o.id); return Array.isArray(v) ? v : []; };
+          for(const ch of (o.choices||[])){
+            const src = mediaImg(ch.img);
+            const label = (ch.t || String(ch.v)) + (ch.rec?" (recommended)":"");
+            const cb = el("input",{type:"checkbox", class:"mchk", value:String(ch.v), checked:cur().includes(ch.v),
+              onchange:ev=>{ const on = ev.target.checked, now = cur().filter(x=>x!==ch.v).concat(on ? [ch.v] : []);
+                const want = now.length ? now : (ansv(o.id+OTHER) ? "__other" : []);
+                edPut(c, "ans."+o.id, want, ans[o.id]); renderModal(); }});
+            row.append(el("label",{class:"mch"+(ch.rec?" rec":"")}, cb, src ? pic(src, {alt:label, loading:"lazy"}) : null, " ", label));
+          }
+        } else
         for(const ch of (o.choices||[])){
           const sel = ansv(o.id)===ch.v;
           const src = mediaImg(ch.img);   // choice picture: a media file of the card
@@ -2263,8 +2282,8 @@ function cardEl(c, full=false){
         other.value = ansv(o.id+OTHER) || "";
         other.addEventListener("input", ()=>{
           const v = other.value.trim();
-          const keep = ansv(o.id) && ansv(o.id) !== "__other";   // a chosen button stays chosen
-          const want = v ? (keep ? ansv(o.id) : "__other") : (keep ? ansv(o.id) : null);
+          const keep = hasAns(ansv(o.id)) && ansv(o.id) !== "__other";   // a chosen button stays chosen
+          const want = v ? (keep ? ansv(o.id) : "__other") : (keep ? ansv(o.id) : (o.multi ? [] : null));
           edPut(c, "ans."+o.id+OTHER, v || null, ans[o.id+OTHER]);
           edPut(c, "ans."+o.id, want, ans[o.id]);
         });
@@ -2274,11 +2293,12 @@ function cardEl(c, full=false){
       };
       // open decisions in full; answered ones fold into "Earlier decisions" (question -> answer), with the full
       // controls one more click away under "Change an answer"
-      const wasDone = pastAtOpen(c, opts.map(o=>"o:"+o.id), k=>!!ans[k.slice(2)]);
+      const wasDone = pastAtOpen(c, opts.map(o=>"o:"+o.id), k=>hasAns(ans[k.slice(2)]));
       for(const o of opts) if(!wasDone("o:"+o.id)) box.append(optEl(o));
       const past = opts.filter(o=>wasDone("o:"+o.id));
       if(past.length){
         const answerOf = o => {
+          if(Array.isArray(ans[o.id])){ const t = ans[o.id].map(v => (o.choices||[]).find(x=>x.v===v)?.t || String(v)).join(", "), n = String(ans[o.id+OTHER]||"").trim(); return t + (n ? " — " + n : ""); }
           const ch = (o.choices||[]).find(x=>x.v===ans[o.id]);
           const note = String(ans[o.id+OTHER]||"").trim();
           return ch ? ch.t + (note ? " — " + note : "") : (note || (ans[o.id] == null ? "(no answer)" : String(ans[o.id])));
@@ -2506,7 +2526,7 @@ function edDiff(c){   // [{field, was, now}] for each unsaved change
   const out = [], a = (c.ans && typeof c.ans === "object") ? c.ans : {};
   const opts = Array.isArray(c.opts) ? c.opts : [], qs = qList(c);
   const show = (key, v) => {
-    if(v == null || v === "") return "(none)";
+    if(v == null || v === "" || (Array.isArray(v) && !v.length)) return "(none)";
     if(key === "epic") return epics.get(v)?.name || v;
     if(key === "project") return projects.get(v)?.name || v;
     if(key === "type") return v;
@@ -2515,6 +2535,7 @@ function edDiff(c){   // [{field, was, now}] for each unsaved change
     if(key === "model") return modelName(v);
     if(key === "col") return COL_NAME[v] || v;
     const o = opts.find(x => x && x.id === key.slice(4));
+    if(Array.isArray(v)) return v.length ? v.map(y => (o && (o.choices || []).find(x => x.v === y)?.t) || String(y)).join(", ") : "(none)";
     const ch = o && (o.choices || []).find(x => x.v === v);
     return v === "__other" ? "(the note)" : ch ? (ch.t || String(ch.v)) : edShort(v);
   };
@@ -7496,6 +7517,11 @@ function answerText(o, a){
   const note = String(a[o.id+OTHER]||"").trim();
   return ch ? (ch.t || String(ch.v)) + (note ? " — " + note : "") : (note || String(a[o.id] ?? ""));
 }
+// HUB474: Undo an answered question of a card: a `reopen` change (the question's id), applied by the desktop
+function undoBtn(c, qid, cur){
+  if(readOnly || cur === "redundant") return null;
+  return el("button",{type:"button", title:"Undo this answer: the question is open on Decisions again", onclick:()=>{ change(c, "reopen", qid); render(); renderDecisions(); }}, "Undo");
+}
 function pastDecisionsEl(){
   // newest first (the user, 2026-11-17, HUB102): a card's answer by the time the board got it (export ans_at), a
   // session's by its note's last update; one with no known time goes last, in card order
@@ -7518,9 +7544,9 @@ function pastDecisionsEl(){
     }
     const open = () => cardLink(c.id);   // HUB560
     for(const o of Array.isArray(c.opts) ? c.opts : []) if(o && o.id && a[o.id])
-      add(at[o.id], open(), linkify(o.q || o.id), [el("b",{}, answerText(o, a)), " ", pendNote(c.id, o.id)]);
+      add(at[o.id], open(), linkify(o.q || o.id), [el("b",{}, answerText(o, a)), " ", pendNote(c.id, o.id), " ", undoBtn(c, o.id, a[o.id])]);
     for(const x of qList(c)) if(String(a[x.id]||"").trim())
-      add(at[x.id], open(), linkify(x.q), [el("b",{}, String(a[x.id])), " ", pendNote(c.id, x.id)]);
+      add(at[x.id], open(), linkify(x.q), [el("b",{}, String(a[x.id])), " ", pendNote(c.id, x.id), " ", undoBtn(c, x.id, a[x.id])]);
     for(const s of cardSteps(c)) if(stepDone(c, s.id))         // a step marked done: it can be reopened (HUB27)
       add(at["step." + s.id] || at[s.id], open(), "🧑 " + s.step, [el("b",{}, "Done"), " ", pendNote(c.id, s.id, "step."), " ",
         readOnly ? null : el("button",{type:"button", title:"Not done after all: back to Decisions", onclick:()=>markStep(c, s.id, false)}, "Reopen")]);
