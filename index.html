@@ -3232,8 +3232,8 @@ function buildCol(col, host, inCol, listAll, lane, ctx){
     ? el("button",{type:"button", class:"rankbtn", title:"Rank "+col.name+" by choosing between pairs of cards",
         onclick:ev=>{ ev.stopPropagation(); startRank(col.k); }, onkeydown:ev=>ev.stopPropagation()}, "\u21C5 Rank")
     : (col.k === "next" && !readOnly && total > 1)   // HUB682 (D65): the hub never re-orders Next up by itself; this button asks it to
-    ? el("button",{type:"button", class:"rankbtn", title:"Re-apply the rules: the cards the hub placed are placed again (P1 first, then the project level); pinned cards keep their places" + (filt.j ? " (this project's cards only)" : ""),
-        onclick:ev=>{ ev.stopPropagation(); reapplyRules(); }, onkeydown:ev=>ev.stopPropagation()}, "\u21BB Re-apply the rules") : null;
+    ? el("button",{type:"button", class:"rankbtn", title:"Auto: re-apply the rules: the cards the hub placed are placed again (P1 first, then the project level); pinned cards keep their places" + (filt.j ? " (this project's cards only)" : ""),
+        onclick:ev=>{ ev.stopPropagation(); reapplyRules(); }, onkeydown:ev=>ev.stopPropagation()}, "Auto") : null;   // HUB764: the label
   const rdy = readyNote(col.k, inCol);
   const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, col.name, el("span",{class:"n"}, (listAll.length===total?String(total):listAll.length+" ("+(total-listAll.length)+" hidden)") + rdy), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
   const tog = ()=>{ isC?collapsed.delete(col.k):collapsed.add(col.k); ls("kb.collapsed",[...collapsed]); render(); };
