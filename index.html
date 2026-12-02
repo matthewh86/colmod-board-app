@@ -1446,7 +1446,7 @@ function pendTab(ch){
   if(artDocs.has(ch.card)) return "artifacts";
   const f = String(ch.field);
   if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused.") || f === "hibernate")) return "pace";   // HUB492; HUB571: Pause projects is on the Pace tab
-  if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model")) return "pace";   // HUB571
+  if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model" || f.startsWith("machine."))) return "pace";   // HUB571, HUB726
   if(ch.card === "hub" && f.startsWith("jobs.run.")) return "status";   // HUB506: a machine's Jobs toggle (Machines tab)
   if(f.startsWith("ans.") || f.startsWith("step.") || sessDocs.has(ch.card)) return "decisions";
   return "board";
@@ -1480,6 +1480,7 @@ function changeText(ch){
   if(f.startsWith("streams.paused.")) return f.slice(15) + " streams " + (v ? "paused" : "resumed");   // HUB488
   if(f.startsWith("jobs.run.")) return f.slice(9) + " jobs " + (v ? "on" : "off");   // HUB506
   if(f === "exarch.model") return "default model: " + String(v);
+  if(f.startsWith("machine.")) return ((MACHINE_LIMITS.find(L => "machine." + L.k === f) || {}).name || f.slice(8)) + ": " + String(v);   // HUB726
   if(f === "exarch.plan") return "plan " + (v && v.act === "approve" ? "approved" : "discarded");
   if(f === "exarch.triage") return "triage request: " + (v && v.kind) + " " + (v && String(v.act).replace(/_/g, " "));
   if(f === "exarch.chat") return "chat " + (v && v.act === "clear" ? "cleared" : v && v.act === "archive" ? "archived" : "message put back");
@@ -1543,6 +1544,13 @@ function changeSettled(id, ch, sent, exp){
   if(ch.card === "hub" && f.startsWith("jobs.run.")){
     const m = (Array.isArray(exp.machines) ? exp.machines : []).find(x => x && String(x.machine) === f.slice(9));
     if(m && m.jobs_run === ch.value) return "shown";
+    if(at && Date.parse(at) - Date.parse(sent) > PEND_GIVE_UP_MS)
+      return Array.isArray(exp.applied) && exp.applied.includes(id) ? "applied" : "expired";
+    return "";
+  }
+  if(ch.card === "hub" && f.startsWith("machine.")){   // HUB726: settled once the status's usage.machine_limits shows it
+    const ml = exp.usage && exp.usage.machine_limits;
+    if(ml && ml[f.slice(8)] === ch.value) return "shown";
     if(at && Date.parse(at) - Date.parse(sent) > PEND_GIVE_UP_MS)
       return Array.isArray(exp.applied) && exp.applied.includes(id) ? "applied" : "expired";
     return "";
@@ -5207,7 +5215,7 @@ function sessionsSection(){
 // ---------- the plan's token limits and the development pace (HUB128-130): status/usage.json, recorded by the coordinator
 const PACES = [["conservative", "Conservative", "Streams are rationed to try to make every token limit last to its refresh; at least one always runs"],
   ["moderate", "Moderate", "A limit may run out a little before its refresh"],
-  ["turbo", "Turbo", "Full speed: no limit on development streams, Exarch's hub cards or art Claude draws; only the paid usage credits, the local LLM and the machines' game slots still apply"]];
+  ["turbo", "Turbo", "Full speed: no limit from tokens on development streams or Exarch's hub cards; what limits builds is the machine (memory, processor, the optional maximum; the Machine box), the unmerged limit, the paid usage credits, the local LLM and the game slots"]];
 // HUB495: a project's state, one of five, from data the export already has (docs/APP.md "Project states").
 // Order: Error, Paused, Active, Issue / No Lead, Ready. i: {n: streams running, paused, lead: has a Lead, ready: Next up cards
 // that can start, idle: cards idle over an hour, failed: the newest run of the project failed (its text)}
@@ -5390,7 +5398,7 @@ const HUB_LIMITS = [
    what: "Game development streams at once, all projects together. Conservative and Moderate may allow fewer; Turbo lifts it.",
    hint: "Suggested: 5 on Moderate, 3 on Conservative (fewer streams burn the plan's tokens more slowly). Each stream's game tests queue for the machines' game slots, so past about 5 the extra streams mostly wait for a slot."},
   {k: "drawn", name: "Art Claude draws", def: 2, min: 1, max: 6,
-   what: "Artwork cards Claude draws itself (SVG, pixel art or images written by code) at once, apart from the development streams, on every pace.",
+   what: "Artwork cards Claude draws itself (SVG, pixel art or images written by code) at once, apart from the development streams, on Conservative and Moderate; Turbo sets no number once switch exarch.drawn_turbo is on (HUB725).",
    hint: "Suggested: 2 on Moderate and Turbo, 1 on Conservative. Drawing art by code spends the plan's tokens like a development stream, and every picture waits for the user's sign-off, so more at once mostly adds to the pictures waiting."},
   {k: "coord", name: "Exarch's hub cards", def: 2, min: 1, max: 6,
    what: "Hub cards Exarch's agents work at once. Turbo lifts it.",
@@ -5823,7 +5831,7 @@ function usageSection(host){
   const {u, pace, wins} = usageNow();
   const rw = usageRunway(u), cr = usageCredits(u), ex = usageExtra(u);
   addKids(host, el("h2",{}, "Pace"),
-    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
+    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection(), machineSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
     el("h2",{}, "Usage"),
     ex ? el("div",{class:"row small"}, extraBudgetInput(u)) : null,   // HUB602: the Budget value selector right under the Usage heading
     el("h3",{}, "Budget"),
@@ -5942,6 +5950,40 @@ function limitsSection(){   // HUB388: the chosen pace's own limits, drawn besid
       el("div",{class:"limtext", id:id + "-what"}, el("div",{}, L.what), el("div",{class:"limhint"}, L.hint)));
   });
   return el("div",{class:"limbox", "data-pace":pace}, el("div",{class:"limhead"}, el("h3",{}, "Limits")), el("div",{class:"limits"}, ...rows));
+}
+// HUB726 (D9, D24, D112): what limits builds, on every Pace, on the primary node: shown and set here (card "hub",
+// field "machine.<key>", hub/machinelimits.py; the export's usage.machine_limits); the same defaults and bounds
+const selOpts = s => s.split(" ").map(Number);   // the choices of a select, written as text
+const MACHINE_LIMITS = [
+  {k: "ram_floor_gb", name: "Memory floor", def: 4, opts: selOpts("0 1 2 3 4 6 8 12 16 24 32"), unit: " GB",
+   what: "No build starts while the machine has less memory than this free. 0 turns the check off."},
+  {k: "cpu_max_pct", name: "Processor limit", def: 90, opts: selOpts("50 60 70 75 80 85 90 95 100"), unit: " %",
+   what: "No build starts while the processor has been above this for a minute."},
+  {k: "builds_max", name: "Maximum builds", def: 0, opts: selOpts("0 1 2 3 4 5 6 8 10 12 16 20 24"), unit: "",
+   what: "At most this many builds at once, on any Pace. Off by default: the memory and the processor decide."},
+  {k: "unmerged_max", name: "Unmerged limit", def: 6, opts: selOpts("1 2 3 4 5 6 8 10 12 15 20 30 50"), unit: "",
+   what: "A project with this many built, unmerged cards (Developed) starts no new build. Per project; it does not move with the Pace."}];
+function machineLimits(){
+  const u = hubStatus && hubStatus.usage, got = u && u.machine_limits && typeof u.machine_limits === "object" ? u.machine_limits : {};
+  const out = {};
+  for(const L of MACHINE_LIMITS) out[L.k] = Number.isFinite(Number(got[L.k])) && got[L.k] !== null ? Number(got[L.k]) : L.def;
+  for(const ch of changes.values()) if(ch.card === "hub" && ch.field.startsWith("machine.")) out[ch.field.slice(8)] = ch.value;   // the user's choice, on its way
+  return out;
+}
+function machineSection(){
+  const lim = machineLimits();
+  const rows = MACHINE_LIMITS.map(L => {
+    const id = "machine-" + L.k, opts = L.opts.includes(lim[L.k]) ? L.opts : [...L.opts, lim[L.k]].sort((a, b) => a - b);
+    const sel = el("select",{id, "aria-describedby":id + "-what", disabled:readOnly ? true : null,
+      onchange:ev => { const v = Number(ev.target.value); if(v !== machineLimits()[L.k]) change({id: "hub", upd: null}, "machine." + L.k, v); renderPaceTab(); const back = document.getElementById(id); if(back) back.focus({preventScroll:true}); }});
+    for(const v of opts) sel.append(el("option",{value:String(v), selected:v === lim[L.k] ? true : null},
+      (L.k === "builds_max" && v === 0 ? "Off" : String(v) + L.unit) + (v === L.def ? " (default)" : "")));
+    return el("div",{class:"limrow"}, el("label",{for:id, class:"limname"}, L.name), el("div",{class:"limval"}, sel),
+      el("div",{class:"limtext", id:id + "-what"}, el("div",{}, L.what)));
+  });
+  return el("div",{class:"limbox"}, el("div",{class:"limhead"}, el("h3",{}, "Machine")),
+    el("p",{class:"note"}, "What limits builds on every Pace: the primary node starts one only while its memory and processor allow it, below the maximum when one is set, and while the project is under its unmerged limit."),
+    el("div",{class:"limits"}, ...rows));
 }
 // ---------- HUB429-HUB432: triage of the hub's own findings (hub/exarch/triage.py, docs/CORE.md "Triage of the hub's own findings"). The page only posts
 // an `exarch.triage` change; the node carries it out in its next cycle and the outcome comes back in status.json `triage.results`.
@@ -6084,7 +6126,7 @@ function sectionPanels(host, wide){
 // the usage, and the Pause and Hibernate frame (from the Exarch and Streams tabs; HUB606)
 function renderPaceTab(){
   rebuildPanel("pace", ["p", loaded, hubStatus && hubStatus.usage, usageNow().pace, hubLimits(), hubLimits("conservative"), hubLimits("moderate"), hubLimits("turbo"), defaultModel(), readOnly,
-    streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
+    machineLimits(), streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
     usageSection(host);      // HUB172: the pace first; HUB193: the limits inside it, right under the pace
     sectionPanels(host, ["Pause and Hibernate"]);
   });
@@ -8584,9 +8626,10 @@ function usageFigures(){
   let lim = null, limLeft = 101;   // HUB476: only the limiting window (the least left), one line, no prose about the others
   for(const w of wins){ const left = Math.max(0, 100 - Math.round(Number(w.pct) || 0)); if(left < limLeft){ lim = w; limLeft = left; } }
   if(lim){
-    const w = lim, left = limLeft, v = left + " % left · refresh " + (w.resets_at ? fmtTime(w.resets_at) : "-");
+    const w = lim, left = limLeft, old = readingOld(u.recorded), v = left + " % left · refresh " + (w.resets_at ? fmtTime(w.resets_at) : "-") + (old ? " · " + old.short : "");
     out.push({k: "plan", label: w.label, lvl: tokLevel(left), short: v, value: v + (w.runs_out_at ? " · runs out " + fmtTime(w.runs_out_at) : ""),
-      tip: wins.map(usageLine).join("\n") + "\nRecorded " + fmtTime(u.recorded)});
+      tip: wins.map(usageLine).join("\n") + "\nRecorded " + fmtTime(u.recorded) + (old ? "\n" + old.text : "")});
+    if(old && WARN_RANK[old.lvl] > (WARN_RANK[tokLevel(left)] || 0)) out[out.length - 1].lvl = old.lvl;   // HUB728: an old reading warns
   }
   const c = usageCredits(u);
   if(c){   // HUB281: what is really left under the cap (spent only) and the budget still free (less what running runs hold)
@@ -8601,6 +8644,17 @@ function usageFigures(){
       rising: !!x.rising, value: (x.left != null ? "$" + x.left.toFixed(2) + " left of $" + x.limit.toFixed(0) : "$" + x.spent.toFixed(2) + " used") + extraAge(x)});
   }
   return out;
+}
+// HUB728 (D13, D118): the usage reading is taken every 30 minutes; over 2 h old it is a warning, over 6 h the
+// number of builds is held at the one calculated then (hub/usage.py READING_OLD_H, READING_HOLD_H); null when fresh
+function readingOld(recorded, now){
+  const t = new Date(recorded || 0).getTime(), h = ((now == null ? Date.now() : now) - t) / 3600000;
+  if(!(t > 0) || h <= 2) return null;
+  const age = h < 48 ? h.toFixed(1) + " h" : Math.round(h / 24) + " days";
+  return h > 6 ? {lvl: "tk-red", short: "reading " + age + " old: builds held",
+                  text: "The usage reading is " + age + " old (over 6 h): the number of builds is held at the one calculated then. A desktop session records a new one."}
+               : {lvl: "tk-yellow", short: "reading " + age + " old",
+                  text: "The usage reading is " + age + " old (over 2 h; it is taken every 30 minutes). A desktop session records a new one."};
 }
 function worstWarn(figs){   // the most severe figure at yellow or lower, else null
   let w = null;
