@@ -6461,6 +6461,7 @@ const GANTT_COORD_PROJECTS = ["primarch"];   // the coordinator's projects; ever
 const REL_GAP_PX = 60;                     // HUB282: release lines closer than this share one line and one label
 const GANTT_DEFAULT_MIN = 240;            // the length of a card with no estimate (and, started, no eta): dashed
 const GANTT_OVERDUE_MIN = 60;             // an in Development card past its eta is taken to need this much more from now
+const GANTT_TICK_MIN = 1, GANTT_TURBO_STARTS = 3;   // HUB570: the core's tick (hub/exarch/core.py EVERY_S) and Turbo's starts a tick (overflowauto TURBO_STARTS)
 const GANTT_COLS = ["prog", "test", "built", "assign", "next", "refined"];   // the rows' order: started first, then the plan
 // ahead: the chart reaches at least this many days past now (HUB219: the Week view draws three weeks, not only to the plan's end)
 const GANTT_SCALES = {day: {pxh: 22, slice: 1, tick: 3, label: "Day", ahead: 1}, week: {pxh: 2, slice: 6, tick: 24, label: "Week", ahead: 21}};
@@ -6581,17 +6582,42 @@ function gWorked(c, now, T){
   return [s, Math.min(e, now)];
 }
 // <<< gantt-order
+// >>> gantt-slot (tests/test_app.py runs this block)
+// HUB570: when a planned card starts: the likely sequence, not every card at now. The first time from o.after at which
+// a card of length o.dur (1) fits under each of its limits (o.pools: [[intervals, most at once]]: its pool's, and on
+// Turbo the machine's ceiling over game streams and hub cards together), (2) overlaps no started or planned card of the
+// same project and area, the part of the system it touches (o.area: [[s, e, id]]: conflicting cards run one after the
+// other), and (3) keeps to the core's start cadence (o.starts: the planned starts so far; at most o.perTick builds
+// start within one o.tick, the core's tick: one a tick, three on Turbo). Returns {s, clash: the id it waited for or ""}.
 function gBusyAt(iv, t){ let n = 0; for(const x of iv) if(x[0] <= t && x[1] > t) n++; return n; }
 function gPeak(iv, s, e){   // the most intervals running at once in [s, e)
   let most = gBusyAt(iv, s);
   for(const x of iv) if(x[0] > s && x[0] < e) most = Math.max(most, gBusyAt(iv, x[0]));
   return most;
 }
-function gEarliest(iv, lim, from, dur){   // the first time from `from` at which a card of length dur fits under the limit
-  const cands = [from, ...iv.map(x => x[1]).filter(t => t > from)].sort((a, b) => a - b);
-  for(const t of cands) if(gPeak(iv, t, t + dur) < lim) return t;
-  return cands[cands.length - 1];
+function gSlot(o){
+  const dur = Math.max(0, o.dur), tick = o.tick > 0 ? o.tick : 0, per = o.perTick > 0 ? o.perTick : Infinity;
+  let t = o.after, clash = "";
+  for(let n = 0; n < 5000; n++){
+    const a = (o.area || []).filter(x => x[0] < t + Math.max(dur, 1) && x[1] > t).sort((x, y) => y[1] - x[1])[0];
+    if(a){ t = a[1]; clash = a[2] || clash; continue; }
+    let moved = false;
+    for(const [iv, lim] of o.pools || []){
+      if(!(gPeak(iv, t, t + dur) >= lim)) continue;
+      const nx = iv.map(x => x[1]).filter(x => x > t).sort((x, y) => x - y)[0];
+      if(nx == null) return {s: t, clash};
+      t = nx; moved = true; break;
+    }
+    if(moved) continue;
+    if(tick){
+      const near = (o.starts || []).filter(x => x > t - tick && x < t + tick);
+      if(near.length >= per){ t = Math.max(...near) + tick; continue; }
+    }
+    return {s: t, clash};
+  }
+  return {s: t, clash};
 }
+// <<< gantt-slot
 // >>> gantt-held (tests/test_app.py runs this block)
 // HUB213: a card blocked on nothing the plan holds: its `blocked` text names no other planned card (has(id)), so it
 // waits on an outside party, a manual action or an answer, and the plan cannot say when it ends (hub/pm/plan.py held)
@@ -6620,6 +6646,12 @@ function ganttPlan(list, now){
   const est = c => Number(c.estimate) > 0 ? Number(c.estimate) : 0;
   const deps = c => [...new Set(String(c.blk || "").match(/\b[A-Z]+\d+[a-z]?\b/g) || [])].filter(id => id !== c.id && byId.has(id));
   const live = gLiveCards();   // HUB487: a Development card no live stream holds is idle, not a working stream
+  // HUB570: Turbo has no stream limit, but the core starts builds only up to the machine's ceiling (usage.turbo_max,
+  // overflow.turbo_max), game streams and hub cards together; an export without it keeps no limit
+  const turbo = usageNow().pace === "turbo", tmax = Number(hubStatus?.usage?.turbo_max), ceil = turbo && tmax > 0 ? tmax : Infinity;
+  // HUB570: a card's area (the part of the system it touches, field cat) in its project: cards of one area run in turn
+  const areaKey = c => c.cat ? cardProject(c) + "/" + c.cat : "", areaIv = new Map(), buildStarts = [];
+  const holdArea = (c, s, e) => { const k = areaKey(c); if(!k) return; if(!areaIv.has(k)) areaIv.set(k, []); areaIv.get(k).push([s, e, c.id]); };
   for(const c of list){   // the started cards and the releases first: they hold their place
     const started = c.col === "prog" || c.col === "test" || c.col === "built";
     if(cardKind(c) === "Release"){
@@ -6658,7 +6690,7 @@ function ganttPlan(list, now){
       if(e <= merged){ e = Math.max(now, merged + GANTT_OVERDUE_MIN * G_MIN); src += "; in testing since the merge"; }
     }
     out.set(c.id, {c, s, e, src, pool: kind === "started" ? pool : null, kind, done, merged, dashed, overdue, waits: []});
-    if(pool && kind === "started") busy[pool].push([s, e]);
+    if(pool && kind === "started"){ busy[pool].push([s, e]); holdArea(c, s, e); }
   }
   const queue = list.filter(c => (c.col === "next" || c.col === "assign" || c.col === "refined") && !out.has(c.id)).sort(gOrder);
   const inQueue = new Set(queue.map(c => c.id)), visiting = new Set();
@@ -6678,10 +6710,15 @@ function ganttPlan(list, now){
     }
     const m = est(c), dur = (m || GANTT_DEFAULT_MIN) * G_MIN, pool = gPool(c), ps = starts.get(c.id);
     if(ps && ps.waits.length) after = Math.max(after, ps.start);   // HUB518: a same-area conflict delays it until that card is estimated to end
-    const s = gEarliest(busy[pool], limit[pool], after, dur);
-    const it = {c, s, e: s + dur, pool, kind: "planned", dashed: !m, overdue: false, waits, order: ps ? ps.order : null, areaWait: ps && ps.waits.length ? ps.reason : "",
-      src: m ? "planned: estimate " + fmtDur(dur) : "planned: default length " + fmtDur(dur) + " (no estimate)"};
-    busy[pool].push([it.s, it.e]); out.set(c.id, it); visiting.delete(c.id);
+    // HUB570: then the first slot under its pool's limit and, on Turbo, the machine's ceiling, clear of its area's cards
+    // (hub cards too) and at the core's cadence
+    const builds = pool === "stream" || pool === "coord", pools = [[busy[pool], limit[pool]]];
+    if(isFinite(ceil) && builds) pools.push([busy.stream.concat(busy.coord), ceil]);
+    const slot = gSlot({pools, after, dur, area: areaIv.get(areaKey(c)) || [], starts: builds ? buildStarts : [], tick: GANTT_TICK_MIN * G_MIN, perTick: turbo ? GANTT_TURBO_STARTS : 1});
+    const s = slot.s, areaWait = ps && ps.waits.length ? ps.reason : "", clash = areaWait ? "" : slot.clash;
+    const it = {c, s, e: s + dur, pool, kind: "planned", dashed: !m, overdue: false, waits, order: ps ? ps.order : null, areaWait, clash,
+      src: (m ? "planned: estimate " + fmtDur(dur) : "planned: default length " + fmtDur(dur) + " (no estimate)") + (clash ? "; after " + clash + ", the same area" : "")};
+    busy[pool].push([it.s, it.e]); holdArea(c, it.s, it.e); if(builds) buildStarts.push(it.s); out.set(c.id, it); visiting.delete(c.id);
     return it;
   };
   // HUB131: every Next up card is planned; a Refined card only while its pool's plan ends inside the next 24 hours
@@ -6862,6 +6899,7 @@ function gTipText(it){
   if(it.kind === "waiting") lines.push("Work done: " + when(it.done != null ? it.done : it.s) + "; waits for the merge since then (no stream slot)");
   if(it.kind === "testing") lines.push((it.done != null && it.merged != null && it.done < it.merged ? "Gate passed: " + when(it.done) + ". " : "") + (it.merged != null ? "Merged: " + when(it.merged) + ". " : "") + "In testing: nobody works on it (no stream slot)");
   if(it.waits && it.waits.length) lines.push("After: " + it.waits.join(", "));
+  if(it.clash) lines.push("After " + it.clash + ": the same area (" + (areas.get(c.cat)?.name || c.cat) + "), so not at the same time");   // HUB570
   if(c.blk) lines.push("Blocked: " + c.blk);
   if(it.kind === "planned" && c.eta) lines.push("Board ETA: " + fmtTime(new Date(gTime(c.eta)).toISOString()));
   return lines.join("\n");
@@ -6911,7 +6949,7 @@ function drawGantt(host){
   const list = ganttCards(), past = ganttPast(now);
   const sig = JSON.stringify([loaded, filt.j, [...gSel], !!gSelOld, gRel, [...gFold], readOnly, scaleKey, hubStatus && hubStatus.usage, streamsNow(), Math.floor(now / (5 * G_MIN)), [...projects.keys()],   // HUB482: a stream starting or ending redraws the Streams count
     [...epics].map(([k, v]) => [k, v.name, v.order, v.theme, v.hue]), [...themes].map(([k, v]) => [k, v.name, v.order, v.hue]),
-    list.map(c => [c.id, c.t, c.col, c.pri, c.rank, c.epic, c.started, c.colSince, c.eta, c.estimate, c.blk, c.type, cardProject(c)]),
+    list.map(c => [c.id, c.t, c.col, c.pri, c.rank, c.epic, c.started, c.colSince, c.eta, c.estimate, c.blk, c.type, c.cat, cardProject(c)]),
     past.map(it => [it.c.id, it.c.t, it.c.epic, it.s, it.e, it.done])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
   host.dataset.sig = sig;
@@ -7285,10 +7323,10 @@ function drawStreams(host){
   const items = [...plan.items.values()].filter(it => it.kind !== "milestone" && inProject(it.c));
   const rows = streamsModel(items, live, now, c => inProject(c), {project: cardProject, cardOf: id => cards.get(id) || null});
   const setScale = k => { filt.gscale = k; ls("kb.filters", filt); renderStreams(); };
-  // HUB492: the bars' legend sits behind an info button beside the heading (the HUB484 pattern of the Exarch tab's Limits)
+  // HUB492: the bars' legend sits behind an info button beside the heading (the HUB484 pattern of the Exarch tab's Limits); HUB519: on its left
   const info = el("details",{class:"gkey liminfo", open:streamsInfoOpen, ontoggle:ev => { streamsInfoOpen = ev.target.open; }},
     el("summary",{title:"About the Streams chart", "aria-label":"About the Streams chart"}, "ⓘ"),
-    el("p",{class:"gkeypop liminfopop", role:"note"}, "Solid: the card a stream works now or has assigned. Dashed outline: planned for the stream named, until it claims the card."));
+    el("p",{class:"gkeypop liminfopop", role:"note"}, "Solid: the card a stream works now or has assigned. Dashed outline: planned for the stream named, until it claims the card. The planned cards are staggered as the core would start them: within the Pace (on Turbo the machine's ceiling of builds), one build a tick (three on Turbo), and a card waits for a card of the same project and area so the two do not run at once. The Gantt uses the same plan."));
   host.append(el("div",{class:"ghead"}, info, el("h2",{}, "Streams")));
   if(!streamsNow().n) host.append(el("p",{class:"note nostreams", role:"status"}, "No streams active" + (rows.length ? ": the rows below are queued cards, not a running plan." : ".")));   // HUB457
   const sessions = () => { graphWin = graphWindow(); try { return sessionsSection(); } finally { graphWin = null; } };   // HUB177: one window for every rate
