@@ -392,6 +392,17 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .pedrow code{min-width:6em; font-size:.75rem; color:var(--muted)}
 .pedrow input{min-width:0; flex:1 1 9em}
 .pedrow input[type=number]{flex:none}
+/* HUB676 (the HUB750 mock-up): the projects' rows are a grid, the Project level box in its own column under a heading */
+.pedproj .pedrow{display:grid; grid-template-columns:6em minmax(6em,1fr) minmax(6em,2fr) auto auto 6.5em}
+.pedproj .pedhead{font-size:.75rem; color:var(--muted)}
+.pedrow .plev{display:flex; align-items:center; gap:4px}
+.pedrow .plev select{width:100%}
+.pedrow .plev .plevtag{display:none; font-size:.75rem; color:var(--muted)}
+@media (max-width:560px){
+  .pedproj .pedrow{display:flex}
+  .pedproj .pedhead{display:none}
+  .pedrow .plev .plevtag{display:inline}
+}
 .ewrap{position:relative; display:grid; min-width:0}
 .eedit{position:absolute; top:4px; right:4px; width:22px; height:22px; padding:0; border:1px solid var(--line); border-radius:4px; background:var(--surface); color:var(--muted); font:inherit; font-size:.8rem; line-height:20px; cursor:pointer; opacity:0}
 .thead > .eedit{right:30px; top:5px}
@@ -877,6 +888,9 @@ svg.burn{display:block; width:100%; height:auto} .ubreak{display:grid; gap:3px; 
 .gbar.held{border-right:3px dotted var(--p1); border-top-right-radius:0; border-bottom-right-radius:0}   /* HUB213: blocked outside the plan: no planned end */
 .gbar.stale{outline:2px dashed #d99a00; outline-offset:-2px}   /* HUB557: held, no update for over 15 min */
 .lab.stale{color:#8a5a00; border:1px dashed #d99a00}
+.lab.pinned{background:transparent}   /* HUB678: a hand-placed Next up card */
+.lab.rework, .lab.leadstop, .lab.batch.failed{color:#a02020; border-color:#a02020; background:transparent}   /* HUB733 */
+.lab.batch, .lab.hold{background:transparent}
 .gbar.idle{opacity:.45; background-image:repeating-linear-gradient(135deg, transparent 0 6px, rgba(127,127,127,.35) 6px 8px)}   /* HUB487: in Development, no live stream */
 .gbar:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .gms{position:absolute; top:calc(var(--grow) / 2 - 7px); width:14px; height:14px; margin-left:-7px; transform:rotate(45deg); background:var(--t-rel); border:1px solid var(--surface); padding:0; cursor:pointer}
@@ -1414,12 +1428,14 @@ function rebuild(){
       c.log_n = (Number(c.log_n) || 0) + 1;
     }
     else if(f === "blocked") c.blk = ch.value || "";   // HUB222: blocked (or unblocked) here
+    else if(f === "release") c.hand_placed = "";   // HUB678: a release on its way: shown unpinned already
     else if(f === "project"){   // HUB350: the epic goes with it; an area of another project is cleared
       c.project = ch.value;
       if(ch.epic !== undefined) c.epic = ch.epic || "";
       const ap = c.cat && areas.get(c.cat)?.project; if(ap && ap !== ch.value) c.cat = "";
     }
     else c[f] = ch.value;   // un, pri, rank, epic, type
+    if(c.col === "next" && (f === "rank" || f === "column") && isMine(ch)) c.hand_placed = c.hand_placed || "the user (App)";   // HUB678: the board pins it too
     c._pending++;
   }
   // HUB376: a new card on its way shows at once as a ghost where it will land, with the syncing swoosh; it goes when the board has it
@@ -1432,6 +1448,38 @@ function rebuild(){
   }
 }
 
+// >>> developed-rules (tests/test_app.py runs this block)
+// HUB733 (CHANGES 5.8, 5.5, 5.3; IMPACT 2.10, 2.3): what a card in Developed waits on, from the board's own fields:
+// needs_rework (flow rule rework, HUB653), the block flow rule twobuilds writes ("Waits on its Lead: built N times",
+// HUB655), the project's open merge batch (the export's batches, hub/exarch/batch.py) and its hold (a snoozed
+// project's status, HUB659; an open question: waiting for sign-off). batches: {project: {id, state, cards}}.
+const LEAD_STOP = "Waits on its Lead: built ";
+function devState(c, project, batches){
+  const out = {rework: "", lead: "", batch: null, hold: ""};
+  if(!c || c.col !== "built") return out;
+  out.rework = String(c.needs_rework || "").trim();
+  if(String(c.blk || "").startsWith(LEAD_STOP)) out.lead = String(c.blk);
+  const b = batches && project && batches[project];
+  if(b && Array.isArray(b.cards) && b.cards.includes(c.id)) out.batch = {id: String(b.id || ""), state: String(b.state || "")};
+  if(/^Project snoozed/.test(String(c.st || ""))) out.hold = "Project snoozed";
+  else if(c.open) out.hold = "Waiting for sign-off";
+  return out;
+}
+// the Developed column's note: its cards against the unmerged limit (flow rule unmerged, HUB654; per project)
+function unmergedNote(list, lim, projectOf){
+  if(!lim || !lim.on || !(lim.max > 0)) return "";
+  const n = {};
+  for(const c of list) if(c.col === "built"){ const k = projectOf(c) || ""; n[k] = (n[k] || 0) + 1; }
+  const full = Object.keys(n).filter(k => n[k] >= lim.max).sort();
+  return " · limit " + lim.max + " a project" + (full.length ? "; at the limit: " + full.join(", ") : "");
+}
+// <<< developed-rules
+// >>> pin-rules (tests/test_app.py runs this block)
+// HUB678: a hand-placed card (card property hand_placed, HUB677) is pinned only while it is in Next up; a change the
+// user made (not an Exarch AI proposal without user_asked) pins the card it places, as pm.py remote-apply does
+function isPinned(c){ return !!(c && c.col === "next" && String(c.hand_placed || "").trim()); }
+function isMine(ch){ return !ch || ch.via !== "exarch" || ch.user_asked === true; }
+// <<< pin-rules
 // ---------- writes: every change is one new file in inbox/phone/ (the inbox's name; it holds the Web UI's changes) of the board data; the desktop applies it through
 // the board's rules (and refuses anything else). Files go up one at a time, in the order the changes were made.
 //
@@ -1471,9 +1519,11 @@ function changeText(ch){
   if(f === "model") return "model: " + String(v || "auto");   // HUB337
   if(f === "blocked") return v ? "blocked: " + String(v).slice(0, 80) : "unblocked";
   if(f === "order") return "new order";
+  if(f === "release") return "released to the rules";   // HUB678
+  if(f === "reapply") return "rules re-applied to Next up" + (v && v.project ? " (" + v.project + ")" : "");   // HUB682
   if(f === "comment") return "comment: " + String(v || "").slice(0, 80);
   if(f === "create") return "new " + String((v && v.kind) || "thing") + ": " + String((v && (v.t || v.name)) || "").slice(0, 80);
-  if(f === "edit") return "details edited: " + Object.keys(v || {}).join(", ");   // HUB188: an epic's or theme's
+  if(f === "edit") return "details edited: " + Object.keys(v || {}).map(k => k === "level" ? "project level P" + v.level : k).join(", ");   // HUB188: an epic's or theme's
   if(f === "item") return "Exarch AI item dismissed";
   if(f === "lead") return "Lead " + String((v && v.state) || v || "").replace(/_/g, " ");   // HUB331
   if(f === "exarch.on") return "Exarch AI turned " + (v ? "on" : "off");
@@ -1576,7 +1626,7 @@ function changeSettled(id, ch, sent, exp){
   if(Array.isArray(exp.applied) && exp.applied.includes(id)) return "applied";
   // a queue order, a new or edited thing (HUB120, HUB188), an Exarch AI chat item or Lead state (HUB331) and what is set
   // on Exarch AI itself (exarch.on, .model, .plan, .chat) have no doc in the export to compare with: only `applied` settles them
-  const named = ["queue", "create", "edit", "item", "lead", "grouping"].includes(f) || f.startsWith("exarch.") || f === "hibernate" || f === "streams.paused" || f.startsWith("streams.paused.");
+  const named = ["queue", "create", "edit", "item", "lead", "grouping", "reapply"].includes(f) || f.startsWith("exarch.") || f === "hibernate" || f === "streams.paused" || f.startsWith("streams.paused.");
   if(!named && at > String(ch.ts || "")){   // an export made after the click that shows the same thing
     if(!doc) return "gone";
     if(f === "reopen"){
@@ -1605,6 +1655,7 @@ function changeSettled(id, ch, sent, exp){
     else if(f === "epic"){ if(sameValue(doc.epic, ch.value)) return "shown"; }
     else if(f === "blocked"){ if(sameValue(doc.blk, ch.value)) return "shown"; }   // HUB222
     else if(f === "rank"){ if(doc.rank === ch.value) return "shown"; }
+    else if(f === "release"){ if(!String(doc.hand_placed || "").trim()) return "shown"; }   // HUB678
     else if(f === "column"){
       if((COL_BY_NAME[doc.column] || doc.col) === (COL_BY_NAME[ch.value] || ch.value) && (ch.rank == null || doc.rank === ch.rank)) return "shown";
     }
@@ -2264,6 +2315,8 @@ function cardEl(c, full=false){
       : kind ? el("span",{class:"kind", title:kind, role:"img", "aria-label":kind, "data-i":KIND_ICON[kind]}, KIND_ICON[kind]) : null,
     el("span",{class:"id"}, c._new ? "NEW" : c.id),
     artTool(c) ? el("span",{class:"lab arttool", title:ART_TOOL[artTool(c)][1]}, ART_TOOL[artTool(c)][0]) : null,
+    ...devMarks(c),   // HUB733
+    isPinned(c) ? el("span",{class:"lab pinned", title:"Pinned: placed by hand (" + String(c.hand_placed) + "); the hub never moves it"}, "📌 Pinned") : null,   // HUB678
     ...(full ? flags : []),
     staleMin(c) ? el("span",{class:"lab stale", title:"No update for "+staleMin(c)+" min"}, "Stale "+PROGRESS_STALE_MIN+"m ("+staleMin(c)+" min)") : null,
     idleMin(c) ? el("span",{class:"lab idle", title:"No activity entry, move, edit or job for "+fmtDur(idleMin(c)*60000)}, idleText(idleMin(c))) : null,
@@ -2491,6 +2544,12 @@ function cardEl(c, full=false){
     more.append(el("div",{class:"row"}, el("span",{class:"lbl"},"Column"), sel,
       el("span",{class:"colwhy", role:"status", hidden:!colWhy}, colWhy),
       el("span",{class:"place", role:"group", "aria-label":"Place in the column"}, ...placeBtns(c))));   // HUB190: the hover bar's set
+    if(c.col === "built" && String(c.needs_rework || "").trim()) more.append(el("div",{class:"row", id:"reworkrow"}, el("span",{class:"lbl"}, "Needs rework"),   // HUB733
+      el("span",{class:"reworkwhy"}, linkify(String(c.needs_rework)))));
+    if(isPinned(c)) more.append(el("div",{class:"row", id:"pinnedrow"}, el("span",{class:"lbl"}, "Pinned"),   // HUB678
+      el("span",{class:"pinnedby", title:String(c.hand_placed)}, "📌 Pinned by you"),
+      readOnly ? null : el("button",{type:"button", class:"rec", title:"Remove the pin: the hub places this card by the rules again (it moves when the rules are re-applied)",
+        onclick:ev=>{ ev.stopPropagation(); releasePin(c); }}, "Release to the rules")));
     more.append(el("div",{class:"row", id:"assignedrow"}, el("span",{class:"lbl"}, "Assigned to"), el("span",{class:"assignedto", title:"The stream working on this card (read only)"}, streamOf(c) || (typeof c.assigned === "string" && c.assigned.trim()) || "Unassigned")));   // HUB412, HUB423: the word, not a dash
     if(typeof c.stream === "string" && c.stream.trim()) more.append(el("div",{class:"row", id:"streamrow"}, el("span",{class:"lbl"}, "Raised on"), el("span",{class:"assignedto", title:"The chat's own stream this card was raised on (read only, HUB396)"}, c.stream.trim())));   // HUB396
     // HUB117: a comment box; each comment becomes a line in the card's activity (the old note is shown if it has one)
@@ -2852,7 +2911,7 @@ function selMove(how){   // per column: the selected cards are gathered into one
 // record, and the board itself moves one with nothing uncertain left to Refined.
 // HUB622: the board's Next up rule, read as data from the export (`rules`, hub/phone.py move_rules) and each card's
 // `nextWhy` (hub/pm/rules.py next_problem): no copy of the logic here, and the desktop refuses it too.
-let MOVE_RULES = {};
+let MOVE_RULES = {}, BATCHES = {};
 function nextProblem(c, k){
   const r = MOVE_RULES && MOVE_RULES.next;
   if(k !== "next" || !r || !c || c.col === "next" || (r.free_from || []).includes(c.col) || !c.nextWhy) return "";
@@ -3130,7 +3189,7 @@ function cardSig(c){
   let j; try{ j = JSON.stringify(c); }catch(e){ return null; }   // null: never reused
   const ep = epics.get(c.epic), eta = etaText(c);
   return [j, readOnly ? 1 : 0, picked.has(c.id) ? 1 : 0, cards.has(c.id) ? 1 : 0, ep ? [ep.name, ep.hue, ep.blurb || ""].join("") : "", cardKind(c), artTool(c),
-    syncIssue(c), refusedNote(c.id), idleMin(c), staleMin(c), eta ? eta.text + eta.late : "", c.col === "prog" ? colTip(c) : ""].join("");
+    syncIssue(c), refusedNote(c.id), idleMin(c), staleMin(c), eta ? eta.text + eta.late : "", c.col === "prog" ? colTip(c) : "", c.col === "built" ? JSON.stringify(BATCHES[cardProject(c)] || null) : ""].join("");   // HUB733: the batch's state
 }
 // puts `want` (nodes) into `parent` in that order with the fewest moves; anything else in `parent` is removed
 function reconcileKids(parent, want){
@@ -3147,6 +3206,7 @@ function pageLimit(k, lanes){ return !lanes && !filt.q && PAGED_COLS.includes(k)
 // HUB622: Next up's count of ready cards (refined, unblocked, no open question: rules.py ready_for_next, each card's
 // `nextWhy` from the export) beside its total, e.g. "75 (66 ready)"; "" in other columns or from an export without the rule
 function readyNote(k, list){
+  if(k === "built") return unmergedNote(list, MOVE_RULES && MOVE_RULES.unmerged, cardProject);   // HUB733
   if(k !== "next" || !(MOVE_RULES && MOVE_RULES.next)) return "";
   return " (" + list.filter(c => !c.nextWhy).length + " ready)";
 }
@@ -3171,9 +3231,9 @@ function buildCol(col, host, inCol, listAll, lane, ctx){
   const rankBtn = lanes ? null : ((col.k === "back" || col.k === "park" || col.k === "refining" || col.k === "refined") && !readOnly && total > 1)
     ? el("button",{type:"button", class:"rankbtn", title:"Rank "+col.name+" by choosing between pairs of cards",
         onclick:ev=>{ ev.stopPropagation(); startRank(col.k); }, onkeydown:ev=>ev.stopPropagation()}, "\u21C5 Rank")
-    : (col.k === "next" && !readOnly && total > 1)   // the user, 2026-11-17: Next up sorted by priority in one click
-    ? el("button",{type:"button", class:"rankbtn", title:"Sort "+col.name+" by priority (P1 first; cards of the same priority keep their order)",
-        onclick:ev=>{ ev.stopPropagation(); sortByPriority(col.k); }, onkeydown:ev=>ev.stopPropagation()}, "\u2193 Priority") : null;
+    : (col.k === "next" && !readOnly && total > 1)   // HUB682 (D65): the hub never re-orders Next up by itself; this button asks it to
+    ? el("button",{type:"button", class:"rankbtn", title:"Re-apply the rules: the cards the hub placed are placed again (P1 first, then the project level); pinned cards keep their places" + (filt.j ? " (this project's cards only)" : ""),
+        onclick:ev=>{ ev.stopPropagation(); reapplyRules(); }, onkeydown:ev=>ev.stopPropagation()}, "\u21BB Re-apply the rules") : null;
   const rdy = readyNote(col.k, inCol);
   const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, col.name, el("span",{class:"n"}, (listAll.length===total?String(total):listAll.length+" ("+(total-listAll.length)+" hidden)") + rdy), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
   const tog = ()=>{ isC?collapsed.delete(col.k):collapsed.add(col.k); ls("kb.collapsed",[...collapsed]); render(); };
@@ -3455,7 +3515,7 @@ function fillProjects(){
   if(!sel.dataset.on){ sel.dataset.on = "1"; sel.addEventListener("change", e=>setProject(e.target.value)); }
   sel.textContent=""; sel.append(el("option",{value:""},"All projects"));
   for(const [k,v] of [...projects.entries()].sort((a,b)=>(a[1].order??99)-(b[1].order??99)))
-    sel.append(el("option",{value:k, selected:k===filt.j}, v.name || k));
+    sel.append(el("option",{value:k, selected:k===filt.j, title: PROJECT_LEVEL_BOX ? "Project level P" + projLevel(v) : null}, v.name || k));
   sel.hidden = projects.size < 2;
   if(!projEditBtn) projEditBtn = el("button",{type:"button", id:"projedit", class:"projedit", title:"Edit the projects and areas", "aria-label":"Edit the projects and areas", onclick:()=>openProjAreaEdit()}, "\u270E");
   projEditBtn.hidden = readOnly || projects.size < 1;   // none when read-only (HUB188 icons)
@@ -3488,19 +3548,11 @@ function rankLeft(sim){   // comparisons still to come, about
   for(let i = sim.i + 1; i < rank.items.length; i++, len++) n += Math.ceil(Math.log2(len + 1));
   return n + (sim.pending ? 1 : 0);
 }
-function priOrder(list){   // P1 first, a card with no priority last; the same priority keeps its place (stable)
-  const p = c => (Number(c.pri) > 0 ? Number(c.pri) : 99);
-  return list.map((c, n) => [c, n]).sort((a, b) => p(a[0]) - p(b[0]) || a[1] - b[1]).map(x => x[0].id);
-}
-function sortByPriority(colKey){
+function reapplyRules(){   // HUB682: one change {card: "hub", field: "reapply", value: true | {project}} (pm.py rank "Next up" --reapply)
   if(readOnly) return;
-  const now = colCards(colKey), ids = priOrder(now);
-  const name = (COLS.find(x=>x.k===colKey)||{}).name || "Column";
-  if(ids.length > 1 && ids.some((id, n)=>id !== now[n].id)){
-    change(raw.get(ids[0]), "order", ids);
-    rebuild();
-    toast(name + " sorted by priority (" + ids.length + " cards).");
-  } else toast(name + " is already in priority order.");
+  change({id: "hub", upd: null}, "reapply", filt.j ? {project: filt.j} : true);
+  render();
+  toast("Sent: the board places the hub-placed Next up cards again within about a minute; pinned cards stay.");
 }
 function startRank(colKey){ const items = colCards(colKey).map(c=>c.id); if(items.length < 2 || readOnly) return; rank = {col: colKey, items, answers: []}; renderRank(); }
 function endRank(){ rank = null; renderRank(); }
@@ -3905,7 +3957,7 @@ document.addEventListener("keydown", ev=>{ if(ev.key === "Escape" && !$("#newm")
 // new thing), the page shows the edit over the exported details (overlayMeta).
 // >>> edit-rules (tests/test_app.py runs this block)
 const META_EDIT = {epic: ["name", "blurb", "hue", "order", "theme"], theme: ["name", "blurb", "hue", "order"],
-  area: ["name", "blurb", "hue", "order"], project: ["name", "blurb", "hue", "order"]};   // HUB306: the projects and areas editor
+  area: ["name", "blurb", "hue", "order"], project: ["name", "blurb", "hue", "order", "level"]};   // HUB306: the projects and areas editor; HUB676: level
 // why this edit would be refused, or "": kind "epic" | "theme", key, v = the fields sent; ctx = {themes, epics} (Maps)
 function metaEditProblem(kind, key, v, ctx){
   if(!META_EDIT[kind]) return "Only an epic or a theme can be edited here.";
@@ -3923,6 +3975,10 @@ function metaEditProblem(kind, key, v, ctx){
   if("blurb" in v && (typeof v.blurb !== "string" || v.blurb.length > 600)) return "The blurb is at most 600 characters.";
   if("hue" in v && !(Number.isInteger(v.hue) && v.hue >= 0 && v.hue <= 359)) return "The colour (hue) is a whole number from 0 to 359.";
   if("order" in v && !(Number.isInteger(v.order) && v.order >= 0 && v.order <= 9999)) return "The order is a whole number from 0 to 9999.";
+  if("level" in v){   // HUB676: a project's level (never a card's priority): the hub (no folder) is always P0, the others P1 to P5
+    if(!own.folder) return "The hub project is always P0.";
+    if(!(Number.isInteger(v.level) && v.level >= 1 && v.level <= 5)) return "A project's level is P1 to P5.";
+  }
   if("theme" in v){
     const t = ctx.themes.get(v.theme);
     if(!t) return "Choose one of the board's themes.";
@@ -4007,7 +4063,7 @@ function openMetaEdit(kind, key){
 function openProjAreaEdit(){
   if(readOnly){ toast("This view is read-only."); return; }
   const err = el("p",{class:"err", role:"alert"});
-  const rows = [];   // {kind, key, cur, hue0, nm, bl, hn, or}
+  const rows = [];   // {kind, key, cur, hue0, nm, bl, hn, or, lv}
   const rowOf = (kind, key, cur) => {
     const hue0 = Number.isInteger(cur.hue) ? cur.hue : 210;
     const sw = el("i",{style:"--h:" + hue0, "aria-hidden":"true"});
@@ -4016,8 +4072,10 @@ function openProjAreaEdit(){
     const hn = el("input",{type:"number", min:"0", max:"359", step:"1", value:String(hue0), inputmode:"numeric", style:"width:5em", "aria-label":"Hue of " + kind + " " + key});
     hn.addEventListener("input", () => { if(hn.value !== "" && Number(hn.value) >= 0 && Number(hn.value) <= 359) sw.style.setProperty("--h", hn.value); });
     const or = el("input",{type:"number", min:"0", max:"9999", step:"1", inputmode:"numeric", style:"width:5em", value: Number.isInteger(cur.order) ? String(cur.order) : "", placeholder:"(none)", "aria-label":"Order of " + kind + " " + key});
-    rows.push({kind, key, cur, hue0, nm, bl, hn, or});
-    return el("div",{class:"pedrow"}, el("code",{title:"The key stays"}, key), nm, bl, el("span",{class:"hue"}, sw, hn), or);
+    const lv = kind === "project" && PROJECT_LEVEL_BOX ? projLevelSel(key, cur) : null;   // HUB676 (HUB750's layout)
+    rows.push({kind, key, cur, hue0, nm, bl, hn, or, lv});
+    return el("div",{class:"pedrow"}, el("code",{title:"The key stays"}, key), nm, bl, el("span",{class:"hue"}, sw, hn), or,
+      lv ? el("span",{class:"plev"}, el("span",{class:"plevtag", "aria-hidden":"true"}, "Project level"), lv) : null);
   };
   const byOrder = m => [...m.entries()].sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99) || String(a[0]).localeCompare(String(b[0])));
   const proj0 = filt.j && projects.has(filt.j) ? filt.j : (byOrder(projects)[0] || [""])[0];
@@ -4031,13 +4089,14 @@ function openProjAreaEdit(){
   const pick = el("select",{id:"pedProj", "aria-label":"Project whose areas are listed"},
     ...byOrder(projects).map(([k, v]) => el("option",{value:k, selected: k === proj0 ? true : null}, v.name || k)));
   pick.addEventListener("change", () => fillAreas(pick.value));
-  const projBox = el("div",{class:"pedlist"}, ...byOrder(projects).map(([k, v]) => rowOf("project", k, v)));
+  const projHead = PROJECT_LEVEL_BOX ? [el("div",{class:"pedrow pedhead", "aria-hidden":"true"}, ...["Key", "Name", "Blurb", "Hue", "Order", "Project level"].map(t => el("span",{}, t)))] : [];   // HUB676: the columns' heading
+  const projBox = el("div",{class:"pedlist" + (PROJECT_LEVEL_BOX ? " pedproj" : "")}, ...projHead, ...byOrder(projects).map(([k, v]) => rowOf("project", k, v)));
   fillAreas(proj0);
   const form = edForm("Edit projects and areas",
     el("h3",{}, "Edit projects and areas"),
     el("h4",{}, "Projects"), projBox,
     el("h4",{}, "Areas of ", pick), areaBox,
-    el("p",{class:"hint"}, "Name, blurb, colour (hue 0-359) and order change; the keys stay. Adding one is in New."),
+    el("p",{class:"hint"}, PROJECT_LEVEL_BOX ? "Name, blurb, colour (hue 0-359), order and project level change; the keys stay. The project level (P1 first) orders the projects' cards in Next up; it is not a card's priority, and the hub is always P0. Adding one is in New." : "Name, blurb, colour (hue 0-359) and order change; the keys stay. Adding one is in New."),
     err,
     el("div",{class:"acts"}, el("button",{type:"button", onclick:closeEd}, "Cancel"), el("button",{type:"submit", class:"prim"}, "Save")));
   form.addEventListener("submit", ev => {
@@ -4046,8 +4105,9 @@ function openProjAreaEdit(){
     for(const r of rows){
       const now = {name: r.nm.value.trim(), blurb: r.bl.value.trim(), hue: Number(r.hn.value)};
       if(r.or.value !== "") now.order = Number(r.or.value);
+      if(r.lv && !r.lv.disabled) now.level = Number(r.lv.value);
       const v = {};   // only what changed, so an edit made on the desktop meanwhile to another field stays
-      for(const [k, x] of Object.entries(now)) if(!sameValue(x, k === "hue" ? r.hue0 : r.cur[k])) v[k] = x;
+      for(const [k, x] of Object.entries(now)) if(!sameValue(x, k === "hue" ? r.hue0 : k === "level" ? projLevel(r.cur) : r.cur[k])) v[k] = x;
       if(!Object.keys(v).length) continue;
       const why = metaEditProblem(r.kind, r.key, v, {themes, epics, areas, projects});
       if(why){ err.textContent = r.kind + " " + r.key + ": " + why; return; }
@@ -4059,6 +4119,22 @@ function openProjAreaEdit(){
     toast("Sent: the board updates " + sends.length + " item" + (sends.length > 1 ? "s" : "") + " within about a minute.");
   });
   const f = form.querySelector("input"); if(f) f.focus({preventScroll:true});
+}
+// HUB676: the "Project level" box, laid out as the HUB750 mock-up (the Pace fix order, 2026-12-02: not held for the
+// sign-off, which stays open for the user's review); false would show none and send none
+const PROJECT_LEVEL_BOX = true;
+// HUB676: a project's level as the board reads it (hub/pm/projects.py _level): the hub (no folder) P0, else 1-5, 3 unset
+function projLevel(p){
+  if(!p || !p.folder) return 0;
+  const n = Number(p.level);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 3;
+}
+// the "Project level" control of a project's row in the editor: P1 to P5, the hub's a locked P0
+function projLevelSel(key, cur){
+  const n = projLevel(cur), hub = !cur.folder;
+  const opts = hub ? [0] : [1, 2, 3, 4, 5];
+  return el("select",{class:"plevel", "aria-label":"Project level of " + key, title: hub ? "Project level: the hub is always P0" : "Project level (P1 first in Next up; not a card's priority)", disabled: hub ? true : null},
+    ...opts.map(x => el("option",{value:String(x), selected: x === n ? true : null}, "P" + x)));
 }
 // one epic's or theme's edit on its way to the board (the editor's; the Gantt's drag of an epic or a theme, HUB163)
 function metaSend(kind, key, v){
@@ -5242,20 +5318,23 @@ function projectState(i){
   if(i.paused) return {k: "paused", reason: "This project's streams are paused" + (i.n ? "; " + pl(i.n, "stream") + " running finish their work" : "")};
   if(i.n > 0) return {k: "active", reason: pl(i.n, "stream") + " running"};
   if(!i.lead) return {k: "issue", reason: "No Lead yet: the project has no Lead to start its work"};
-  if(i.idle > 0) return {k: "issue", reason: pl(i.idle, "card") + " in Development, Developed or Testing idle for over an hour"};
+  if(i.batchFailed) return {k: "issue", reason: "Its merge batch " + i.batchFailed + " failed"};   // HUB733
+  if(i.leadStop > 0) return {k: "issue", reason: pl(i.leadStop, "card") + " stopped for the Lead (built twice and not merged)"};
+  if(i.idle > 0) return {k: "issue", reason: pl(i.idle, "card") + " in Development idle for over an hour"};   // HUB733: built cards wait in Developed by design
   return {k: "ready", reason: "Has a Lead, no stream running; " + (i.ready > 0 ? pl(i.ready, "card") + " ready to start" : "no cards ready yet")};
 }
 // <<< project-state
 const PSTATE_DEF = {ready: "Has a Lead, no stream running (cards ready or not yet)", active: "One or more streams running",
-  paused: "The project's streams are paused", issue: "No Lead, or a card idle for over an hour", error: "The newest Exarch run for the project failed"};
+  paused: "The project's streams are paused", issue: "No Lead, a card in Development idle for over an hour, a failed merge batch or a card stopped for its Lead", error: "The newest Exarch run for the project failed"};
 // every project with its state, in the board's order: [{k, name, n, st: {k, reason}, label}]
 function projectStates(){
   const now = Date.now(), core = leadRows(), by = streamsNow().by, runs = exarchNow().runs, byProj = {};
   for(const c of cards.values()){
     const k = cardProject(c); if(!k) continue;
-    const o = byProj[k] || (byProj[k] = {ready: 0, idle: 0});
+    const o = byProj[k] || (byProj[k] = {ready: 0, idle: 0, leadStop: 0});
     if(c.col === "next" && !c.blk && !openQ(c)) o.ready++;
-    if(idleMin(c)) o.idle++;
+    if(idleMin(c) && c.col === "prog") o.idle++;   // HUB733: a card waiting in Developed or Testing is no issue
+    if(c.col === "built" && String(c.blk || "").startsWith(LEAD_STOP)) o.leadStop++;
   }
   const failed = {}, seenRun = new Set();
   for(const r of runs){   // newest first: a project's first run decides, and only a recent one
@@ -5266,8 +5345,9 @@ function projectStates(){
     if((r.state === "failed" || r.state === "error") && !isNaN(t) && now - t < 6 * 3600000) failed[k] = String(r.kind || "run") + " " + String(r.card || r.lead || "");
   }
   return [...projects].sort((a, b) => (Number(a[1].order) || 0) - (Number(b[1].order) || 0)).map(([k, p0]) => {
-    const pr = leadRow(k, p0, core), o = byProj[k] || {ready: 0, idle: 0}, n = Number(by[k]) || 0;
-    const st = projectState({n, paused: streamsPausedFor(k), lead: isHubProject(k, pr) || leadState(pr, now) !== "none", ready: o.ready, idle: o.idle, failed: failed[k] ? failed[k].trim() || true : false});
+    const pr = leadRow(k, p0, core), o = byProj[k] || {ready: 0, idle: 0, leadStop: 0}, n = Number(by[k]) || 0;
+    const bf = BATCHES[k] && BATCHES[k].state === "failed" ? String(BATCHES[k].id || "") || true : false;   // HUB733
+    const st = projectState({n, paused: streamsPausedFor(k), lead: isHubProject(k, pr) || leadState(pr, now) !== "none", ready: o.ready, idle: o.idle, failed: failed[k] ? failed[k].trim() || true : false, batchFailed: bf, leadStop: o.leadStop});
     return {k, name: String(pr.name || k), n, st, label: PSTATES[st.k], hover: PSTATES[st.k] + ": " + st.reason};
   });
 }
@@ -6533,7 +6613,8 @@ function renderQueues(){
 // A started card (Development, Developed, Testing) runs from `started` (else column_since) to its `eta`
 // (else start + `estimate`); Next up cards are planned forward from now in their column's order, and Refined cards only
 // to fill the next 24 hours (HUB131); Artwork cards have their own art slots (HUB125),
-// as slots free up: the game projects share the stream slots, the coordinator's projects have their own, and a card
+// as slots free up: the game projects share the stream slots, the coordinator's projects have their own (while flow
+// rule onepool is on, HUB720 / HUB686, they share the stream slots too: the export's rules.onepool), and a card
 // whose `blocked` text names another card starts after that card ends. Release cards are milestones at their eta.
 // the pools' limits are the user's, set in the Hub tab (HUB171, hubLimits(): streams 5, drawn 2, coord 2 by default):
 // game development streams across all game projects, art Claude draws apart from them (HUB195; ComfyUI art is
@@ -6556,7 +6637,8 @@ function gTime(s){   // the board's times: UTC; a time without a zone is UTC too
   else if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v)) v += "Z";
   return Date.parse(v);
 }
-function gPool(c){ const t = artTool(c); return t === "comfy" ? "art" : t === "drawn" ? "drawn" : GANTT_COORD_PROJECTS.includes(cardProject(c)) ? "coord" : "stream"; }   // drawn art: its own pool (HUB195)
+function gOnePool(){ return !!(MOVE_RULES && MOVE_RULES.onepool); }   // HUB686 / HUB720: flow rule onepool: hub cards are streams
+function gPool(c){ const t = artTool(c); return t === "comfy" ? "art" : t === "drawn" ? "drawn" : !gOnePool() && GANTT_COORD_PROJECTS.includes(cardProject(c)) ? "coord" : "stream"; }   // drawn art: its own pool (HUB195)
 function gCoordLimit(){ return usageNow().pace === "turbo" ? Infinity : hubLimits().coord; }   // HUB196: none on Turbo
 function gStreamLimit(){   // the pace's allowance (hub/usage.py: Conservative, Moderate), never above the hub's limit; none on Turbo (HUB174)
   if(usageNow().pace === "turbo") return Infinity;
@@ -6777,9 +6859,9 @@ function ganttPlan(list, now){
   }
   const queue = list.filter(c => (c.col === "next" || c.col === "assign" || c.col === "refined") && !out.has(c.id)).sort(gOrder);
   const inQueue = new Set(queue.map(c => c.id)), visiting = new Set();
-  // HUB518: the planned start order and the same-area delay (planStarts): P1, priority, rank; the Pace's slots
+  // HUB518: the planned start order and the same-area delay (planStarts); HUB686: the starter's order (startOrder); the Pace's slots
   const psRunning = [...out.values()].filter(x => x.kind === "started" && x.pool === "stream").map(x => ({id: x.c.id, area: x.c.cat, project: cardProject(x.c), end: x.e}));
-  const psCards = queue.filter(c => (c.col === "next" || c.col === "assign") && gPool(c) === "stream").map(c => ({id: c.id, pri: c.pri, rank: c.rank, estimate: c.estimate, area: c.cat, project: cardProject(c)}));
+  const psCards = queue.filter(c => (c.col === "next" || c.col === "assign") && gPool(c) === "stream").map(c => ({id: c.id, pri: c.pri, rank: c.rank, estimate: c.estimate, area: c.cat, project: cardProject(c), released: c.released === true, hold: !!c.blk}));
   const starts = planStarts(psCards, psRunning, limit.stream, null, {now, defaultMin: GANTT_DEFAULT_MIN});
   const place = c => {
     if(out.has(c.id)) return out.get(c.id);
@@ -7227,7 +7309,7 @@ function ganttStrips(o){
       "Art Claude draws (Artwork cards with art_tool drawn) Development now, apart from the development streams, against its own limit (Hub tab)"],
     coord: [cNow > cLim, "Exarch: " + cNow + (cLim === Infinity ? " now, no limit" : " of " + cLim + " now"),
       "Exarch's cards (" + GANTT_COORD_PROJECTS.join(", ") + ") Development now, against the limit" + (cLim === Infinity ? ": none on Turbo (HUB196)" : "")]};
-  for(const [pool, name] of [["stream", "Streams"], ["drawn", "Art"], ["coord", "Exarch"]]){
+  for(const [pool, name] of [["stream", "Streams"], ["drawn", "Art"], ...(gOnePool() ? [] : [["coord", "Exarch"]])]){   // HUB686: no Exarch strip while onepool is on
     const iv = plan.busy[pool], lim = plan.limit[pool], step = sc.slice * G_H, kids = [];
     let peak = isFinite(lim) ? lim : 1;   // Turbo: no stream limit (HUB174), no coordinator limit (HUB196)
     const limTxt = isFinite(lim) ? String(lim) : "no limit (Turbo)", slices = [];
@@ -7271,12 +7353,19 @@ function ganttStrips(o){
 // end. Two cards of the same project and the same area conflict (a running card counts too): the later-ranked starts no
 // earlier than the end of the one it conflicts with. A card with no area never conflicts.
 // returns Map id -> {order (1-based), start, end, waits: [card ids], reason ("" or "waits for X: same area")}.
+// HUB686 (D53, D117, PIPELINE section 2 "Which card starts"): the order the starter takes the cards: a "do it now" card
+// (released), then a card marked needs rework, then one waiting for its review (review), then the list from the top
+// (rank); a card with a hold (hold: blocked) is skipped, after the others in its own place. No priority sort: the
+// priority rules only placed the card in Next up (HUB679).
+function startOrder(cards){
+  const step = c => c.released === true ? 0 : c.rework ? 1 : c.review ? 2 : 3;
+  return [...cards].sort((a, b) => (a.hold ? 1 : 0) - (b.hold ? 1 : 0) || step(a) - step(b) || (a.rank || 0) - (b.rank || 0) || String(a.id).localeCompare(String(b.id)));
+}
 function planStarts(cards, running, pace, areas, opts){
   const now = opts && opts.now != null ? opts.now : Date.now(), defMin = opts && opts.defaultMin > 0 ? opts.defaultMin : 240;
   const okArea = a => !!a && (!Array.isArray(areas) || areas.includes(a));
   const key = x => okArea(x.area) ? String(x.project || "") + "|" + x.area : "";
-  const pri = c => c.pri === 1 ? 0 : (c.pri || 9);
-  const sorted = [...cards].sort((a, b) => pri(a) - pri(b) || (a.pri || 9) - (b.pri || 9) || (a.rank || 0) - (b.rank || 0) || String(a.id).localeCompare(String(b.id)));
+  const sorted = startOrder(cards);
   const lim = Math.min(pace > 0 ? pace : 1, cards.length + running.length);   // Infinity (Turbo): a slot for every card
   const slots = running.map(r => Math.max(now, r.end)).sort((a, b) => a - b);
   while(slots.length < lim) slots.push(now);   // slots beyond the pace do not exist; a pace below the running count: the extra ones just end late
@@ -7845,6 +7934,18 @@ function sessOpen(doc){
 function cardSteps(c){ return (Array.isArray(c.user_steps) ? c.user_steps : []).filter(s => s && s.id && s.step); }
 function stepDone(c, sid){ return (c.steps_done || {})[sid] === true; }
 function openSteps(c){ return c.col === "done" || c.col === "rej" ? [] : cardSteps(c).filter(s => !stepDone(c, s.id)); }
+function devMarks(c){   // HUB733: a Developed card's state on its face (the card view says what failed)
+  const d = devState(Object.assign({}, c, {open: !!openQ(c)}), cardProject(c), BATCHES);
+  return [d.rework ? el("span",{class:"lab rework", title:"Needs rework: " + d.rework}, "\u21BB Needs rework") : null,
+    d.lead ? el("span",{class:"lab leadstop", title:d.lead}, "\u270B Stopped for its Lead") : null,
+    d.batch ? el("span",{class:"lab batch" + (d.batch.state === "failed" ? " failed" : ""), title:"In merge batch " + d.batch.id + ": " + d.batch.state}, "Batch " + d.batch.state) : null,
+    d.hold ? el("span",{class:"lab hold", title:"Waits: " + d.hold}, "\u23F8 " + d.hold) : null];
+}
+function releasePin(c){   // HUB678: 'Release to the rules': one change {field: "release", value: true}
+  const base = raw.get(c.id); if(!base || readOnly) return;
+  change(base, "release", true); rebuild(); render(); renderModal();
+  toast("Sent: the pin goes within about a minute.");
+}
 function markStep(c, sid, done){
   const base = raw.get(c.id); if(!base) return;
   change(base, "step." + sid, done); rebuild(); render(); renderDecisions();
@@ -8218,6 +8319,7 @@ async function load(sha){
     meta = {exported_at: data.exported_at};
     ansAt = data.ans_at && typeof data.ans_at === "object" ? data.ans_at : {};
     MOVE_RULES = data.rules && typeof data.rules === "object" ? data.rules : {};   // HUB622
+    BATCHES = data.batches && typeof data.batches === "object" ? data.batches : {};   // HUB733
     raw.clear();
     for (const [id, doc] of Object.entries(data.cards || {})) if (doc && typeof doc === "object") raw.set(id, Object.assign({}, doc, {id}));
     sessDocs.clear();
