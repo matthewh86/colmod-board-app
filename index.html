@@ -1396,6 +1396,7 @@ function rebuild(){
     const c = cards.get(ch.card); if(!c) continue;
     const f = ch.field;
     if(f.startsWith("ans.")) c.ans[f.slice(4)] = ch.value;
+    else if(f.startsWith("rule.")) c.answer_rules = Object.assign({}, cardRules(c), {[f.slice(5)]: ch.value});   // HUB716
     else if(f === "reopen"){ delete c.ans[ch.value]; delete c.ans[ch.value + OTHER]; }   // HUB474: Undo
     else if(f.startsWith("step.")) c.steps_done[f.slice(5)] = ch.value === true;   // the user's step marked done
     else if(f === "column"){
@@ -1448,7 +1449,7 @@ function pendTab(ch){
   if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused.") || f === "hibernate")) return "pace";   // HUB492; HUB571: Pause projects is on the Pace tab
   if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model" || f.startsWith("machine."))) return "pace";   // HUB571, HUB726
   if(ch.card === "hub" && f.startsWith("jobs.run.")) return "status";   // HUB506: a machine's Jobs toggle (Machines tab)
-  if(f.startsWith("ans.") || f.startsWith("step.") || sessDocs.has(ch.card)) return "decisions";
+  if(f.startsWith("ans.") || f.startsWith("rule.") || f.startsWith("step.") || sessDocs.has(ch.card)) return "decisions";
   return "board";
 }
 function markSyncTabs(){
@@ -1462,6 +1463,7 @@ function changeText(ch){
   if(f === "delete") return v ? "marked for deletion" : "kept after all";
   if(f.startsWith("ans.")) return "answer: " + (v == null || v === "" ? "cleared" : String(v)).slice(0, 80);
   if(f.startsWith("step.")) return v ? "your step marked done" : "your step reopened";
+  if(f.startsWith("rule.")) return "rule behind the answer: " + String(v || "").slice(0, 80);   // HUB716
   if(f === "column") return "moved to " + (COL_NAME[COL_BY_NAME[v] || v] || v);
   if(f === "pri") return "priority " + (v ? "P" + v : "none");
   if(f === "type") return "type: " + String(v);   // HUB349
@@ -1586,6 +1588,7 @@ function changeSettled(id, ch, sent, exp){
       if(!asked) return "gone";
       if(sameValue((doc.ans || {})[q], ch.value)) return "shown";
     }
+    else if(f.startsWith("rule.")){ if(sameValue(cardRules(doc)[f.slice(5)], ch.value)) return "shown"; }   // HUB716
     else if(f.startsWith("step.")){
       const sid = f.slice(5), steps = Array.isArray(doc.user_steps) ? doc.user_steps : [];
       if(!steps.some(s => s && s.id === sid)) return "gone";
@@ -1780,6 +1783,7 @@ function write(id, patch, quiet){   // returns true when the patch became change
     return false;
   }
   if(patch.ans) for(const [k, v] of Object.entries(patch.ans)) change(base, "ans." + k, v);
+  if(patch.rule) for(const [k, v] of Object.entries(patch.rule)) change(base, "rule." + k, v);   // HUB716
   if(patch.pri !== undefined) change(base, "pri", patch.pri);
   if(patch.model !== undefined) change(base, "model", patch.model);   // HUB337
   if(patch.un !== undefined) change(base, "un", patch.un);
@@ -2369,7 +2373,7 @@ function cardEl(c, full=false){
         });
         const qsrc = mediaImg(o.img);   // e.g. the original, for comparison
         return el("div",{class:"dq"}, el("div",{class:"qt"}, linkify(o.q)), qsrc ? pic(qsrc, {class:"qimg zoom", alt:o.q, loading:"lazy", tabindex:"0", title:"Click to enlarge"}) : null,
-          row, other, o.hint?el("div",{class:"hint"},linkify(o.hint)):null);
+          row, other, ruleBox(c, o), o.hint?el("div",{class:"hint"},linkify(o.hint)):null);
       };
       // open decisions in full; answered ones fold into "Earlier decisions" (question -> answer), with the full
       // controls one more click away under "Change an answer"
@@ -2402,7 +2406,7 @@ function cardEl(c, full=false){
         const ta = el("textarea",{id:tid, placeholder:"Your answer (kept until you Save)", onclick:ev=>ev.stopPropagation()});
         ta.value = ansv(x.id) || "";
         ta.addEventListener("input", ()=>edPut(c, "ans."+x.id, ta.value.trim() || null, ans[x.id]));
-        return el("div",{class:"dq"}, el("label",{class:"qt", for:tid}, linkify(x.q)), ta);
+        return el("div",{class:"dq"}, el("label",{class:"qt", for:tid}, linkify(x.q)), ta, ruleBox(c, x));
       };
       const qDone = pastAtOpen(c, qs.map(x=>"q:"+x.id), k=>!!String(ans[k.slice(2)]||"").trim());
       for(const x of qs) if(!qDone("q:"+x.id)) box.append(qEl(x));
@@ -2646,13 +2650,24 @@ function edBarFill(box, c){   // HUB346: a press on a button leaves the focus in
     el("span",{class:"hint"}, n ? n + (n === 1 ? " unsaved change" : " unsaved changes") : "No unsaved changes"));
 }
 function edBarEl(c){ const box = el("div",{class:"row edbar", id:"edbar"}); edBarFill(box, c); return box; }
+// HUB716 (D72): an optional "the rule behind this answer" box under a card's question: a change `rule.<qid>` sent with
+// Save (the card's answer_rules, logged on the card; a new standing rule goes to the primarch Lead for the register)
+function cardRules(c){ return c.answer_rules && typeof c.answer_rules === "object" ? c.answer_rules : {}; }
+function ruleBox(c, q){
+  if(readOnly) return cardRules(c)[q.id] ? el("div",{class:"hint rule"}, "Rule behind this answer: " + cardRules(c)[q.id]) : null;
+  const rid = "qr-" + c.id + "-" + q.id;
+  const ta = el("textarea",{id:rid, class:"rule", rows:"1", placeholder:"The rule behind this answer (optional): what should always hold, or a rule's number", "aria-label":"The rule behind the answer: " + q.q, onclick:ev=>ev.stopPropagation()});
+  ta.value = edVal(c, "rule." + q.id, cardRules(c)[q.id]) || "";
+  ta.addEventListener("input", () => edPut(c, "rule." + q.id, ta.value.trim().replace(/\s+/g, " ") || null, cardRules(c)[q.id]));
+  return ta;
+}
 function edSave(){   // true when everything was sent (or there was nothing to send)
   const ae = document.activeElement;   // HUB346: render() waits for a text box that has the focus, and it still has it here
   if(ae && ae.tagName === "TEXTAREA") ae.blur();
   const c = openId && cards.get(openId);
   if(!c || !edDirty()) return true;
   const patch = {}, ans = {};
-  for(const [k, x] of EDIT.v){ if(k.startsWith("ans.")) ans[k.slice(4)] = x; else if(k === "model" || k === "pri" || k === "epic" || k === "type" || k === "project" || k === "comment") patch[k] = x; }
+  for(const [k, x] of EDIT.v){ if(k.startsWith("ans.")) ans[k.slice(4)] = x; else if(k.startsWith("rule.")){ if(typeof x === "string" && x) (patch.rule = patch.rule || {})[k.slice(5)] = x; } else if(k === "model" || k === "pri" || k === "epic" || k === "type" || k === "project" || k === "comment") patch[k] = x; }
   if(patch.type !== undefined || patch.project !== undefined){   // HUB349, HUB350: e.g. the epic the card must have is not chosen yet
     const why = cardProblem(c, patch, newCtx());
     if(why){ toast(why); render(); return false; }
@@ -6124,11 +6139,37 @@ function sectionPanels(host, wide){
 }
 // HUB571 (the user, 2026-11-27): the Pace tab, left of Machines: the Pace with its limits and the default stream model,
 // the usage, and the Pause and Hibernate frame (from the Exarch and Streams tabs; HUB606)
+// HUB714 (D71): the flow measures of hub/pm/measures.py (status export `measures`, the same figures as `pm.py
+// measures`): the four targets of D76, the advice, then the weeks, newest first. Nothing here changes the Pace.
+function measuresNow(){ const m = hubStatus && hubStatus.measures; return m && typeof m === "object" && Array.isArray(m.weeks) ? m : null; }
+function measureVal(v, unit){ return v === null || v === undefined ? "-" : String(v) + (unit || ""); }
+function measuresSection(host){
+  const m = measuresNow();
+  host.append(el("h2",{}, "Flow measures"));
+  if(!m){ host.append(el("p",{class:"note"}, "No flow measures in the export yet.")); return; }
+  const cmp = {ge: "at least ", lt: "under ", le: "at most ", eq: ""};
+  host.append(el("p",{class:"note"}, "Targets since " + String(m.start || "").slice(0, 10) + (m.measured ? "" : " (first measured " + String(m.first_measure || "").slice(0, 10) + "; so far)")),
+    el("div",{class:"tblwrap"}, el("table",{class:"st measures"},
+      el("tr",{}, el("th",{}, "Target"), el("th",{}, "Now"), el("th",{}, "Goal"), el("th",{}, "")),
+      ...(Array.isArray(m.targets) ? m.targets : []).map(t => el("tr",{}, el("td",{}, t.label), el("td",{}, measureVal(t.value, t.unit)),
+        el("td",{}, (cmp[t.cmp] || "") + t.target + (t.unit || "")), el("td",{}, t.met === null || t.met === undefined ? "-" : t.met ? "✓ met" : "✗ not met"))))),
+    el("h3",{}, "Advice"), el("ul",{class:"advice"}, ...(Array.isArray(m.advice) ? m.advice : []).map(a => el("li",{}, a))),
+    el("h3",{}, "Week by week"),
+    el("div",{class:"tblwrap"}, el("table",{class:"st measures"},
+      el("tr",{}, ...["Week", "Builds", "Merged", "Builds per merged", "Repeat builds", "Gate first time", "Build to merge", "Refined to Done", "Cost per merged", "Decisions waited", "Builds in use"].map(h => el("th",{}, h))),
+      ...[...m.weeks].reverse().map(w => el("tr",{}, el("td",{}, String(w.from || "").slice(5, 10) + " – " + String(w.to || "").slice(5, 10)),
+        el("td",{}, String(w.builds)), el("td",{}, String(w.merged)), el("td",{}, measureVal(w.builds_per_merged)),
+        el("td",{}, measureVal(w.rework_pct, " %")), el("td",{}, measureVal(w.gate_first_pct, " %") + (w.gates ? " of " + w.gates : "")),
+        el("td",{}, measureVal(w.merge_h, " h")), el("td",{}, measureVal(w.refined_done_h, " h")),
+        el("td",{}, measureVal(w.usd_per_merged, " USD")), el("td",{}, measureVal(w.decision_wait_h, " h")), el("td",{}, measureVal(w.in_use_pct, " %")))))),
+    el("p",{class:"note"}, "The hub only advises: you set the Pace above."));
+}
 function renderPaceTab(){
-  rebuildPanel("pace", ["p", loaded, hubStatus && hubStatus.usage, usageNow().pace, hubLimits(), hubLimits("conservative"), hubLimits("moderate"), hubLimits("turbo"), defaultModel(), readOnly,
+  rebuildPanel("pace", ["p", loaded, hubStatus && hubStatus.usage, hubStatus && hubStatus.measures, usageNow().pace, hubLimits(), hubLimits("conservative"), hubLimits("moderate"), hubLimits("turbo"), defaultModel(), readOnly,
     machineLimits(), streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
     usageSection(host);      // HUB172: the pace first; HUB193: the limits inside it, right under the pace
-    sectionPanels(host, ["Pause and Hibernate"]);
+    measuresSection(host);   // HUB714: the flow measures and the advice, under the pace (the user sets the Pace)
+    sectionPanels(host, ["Pause and Hibernate", "Flow measures"]);
   });
 }
 function renderHubTab(){
@@ -7869,8 +7910,8 @@ function drawDecisions(){
   // The page checks for changes in the background: the tab is only rebuilt when what it shows has changed, never
   // while an answer is being typed in it, and it keeps its place on the page (it used to jump on every refresh).
   const sig = JSON.stringify([filt.j, readOnly, nMan, finds.map(f => [f.id, f.text, f.since]), hubStatus && hubStatus.triage ? [hubStatus.triage.unpushed, hubStatus.triage.privacy, hubStatus.triage.results] : null, sess.map(d => [d.id, d.opts, d.qs, sessAns(d)]), [...sessDocs.values()].map(d => [d.id, sessAns(d)]),
-    all.map(c => [c.id, c.col, c.pri, c.t, openQuestions(c)]), [...cards.values()].filter(c => cardSteps(c).length).map(c => [c.id, c.t, cardSteps(c), c.steps_done]),
-    [...cards.values()].filter(c => c.opts || c.qs).map(c => [c.id, c.ans]), [...changes.keys()].map(k => [k, sentAt.has(k)])]);
+    all.map(c => [c.id, c.col, c.pri, c.t, openQuestions(c)]), [...cards.values()].filter(c => c.blk).map(c => [c.id, c.col, c.blk]), [...cards.values()].filter(c => cardSteps(c).length).map(c => [c.id, c.t, cardSteps(c), c.steps_done]),
+    [...cards.values()].filter(c => c.opts || c.qs).map(c => [c.id, c.ans, c.answer_rules]), [...changes.keys()].map(k => [k, sentAt.has(k)])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
   const ae = document.activeElement;
   if(ae && host.contains(ae) && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT")){
@@ -7942,10 +7983,11 @@ function pastDecisionsEl(){
       if(String(ch.ts || "") > String(at[k] || "")) at[k] = ch.ts;
     }
     const open = () => cardLink(c.id);   // HUB560
+    const rule = id => cardRules(c)[id] ? el("div",{class:"small mu rule"}, "Rule: " + cardRules(c)[id]) : null;   // HUB716
     for(const o of Array.isArray(c.opts) ? c.opts : []) if(o && o.id && a[o.id])
-      add(at[o.id], open(), linkify(o.q || o.id), [el("b",{}, answerText(o, a)), " ", pendNote(c.id, o.id), " ", undoBtn(c, o.id, a[o.id])]);
+      add(at[o.id], open(), linkify(o.q || o.id), [el("b",{}, answerText(o, a)), " ", pendNote(c.id, o.id), " ", undoBtn(c, o.id, a[o.id]), rule(o.id)]);
     for(const x of qList(c)) if(String(a[x.id]||"").trim())
-      add(at[x.id], open(), linkify(x.q), [el("b",{}, String(a[x.id])), " ", pendNote(c.id, x.id), " ", undoBtn(c, x.id, a[x.id])]);
+      add(at[x.id], open(), linkify(x.q), [el("b",{}, String(a[x.id])), " ", pendNote(c.id, x.id), " ", undoBtn(c, x.id, a[x.id]), rule(x.id)]);
     for(const s of cardSteps(c)) if(stepDone(c, s.id))         // a step marked done: it can be reopened (HUB27)
       add(at["step." + s.id] || at[s.id], open(), "🧑 " + s.step, [el("b",{}, "Done"), " ", pendNote(c.id, s.id, "step."), " ",
         readOnly ? null : el("button",{type:"button", title:"Not done after all: back to Decisions", onclick:()=>markStep(c, s.id, false)}, "Reopen")]);
@@ -7958,12 +8000,38 @@ function pastDecisionsEl(){
     el("tr",{}, el("th",{},"When"), el("th",{},"From"), el("th",{},"Decision"), el("th",{},"Your answer")), ...rows.map(r => r.tr))) : el("p",{}, "None yet."));
   return d;
 }
+// HUB716 (D72): what each card's open questions block, and the order of `pm.py decisions` (hub/pm/decisions.py
+// TIERS and blocks()): the card's place, or the highest place of the live cards whose blocked text names the card or
+// "Decisions <qid>" (they wait behind it), then how many wait, then the priority
+const DEC_TIER = {built: [5, "a built card that cannot move on"], test: [5, "a merged card that cannot be done"],
+  prog: [4, "a card in Development"], assign: [4, "an assigned card"], next: [3, "a card in Next up that could start"],
+  refined: [2, "a refined card"], refining: [2, "a card in Refinement"], back: [1, "a Backlog card"], park: [0, "a Parked card"]};
+function decTier(c){ return c.type === "Release" && c.col !== "done" && c.col !== "rej" ? [6, "a release"] : (DEC_TIER[c.col] || DEC_TIER.back); }
+function openQids(c){
+  const a = c.ans || {};
+  return [...(Array.isArray(c.opts) ? c.opts : []).filter(o => o && o.id && !a[o.id]).map(o => o.id),
+          ...(c.col !== "done" ? qList(c).filter(x => !String(a[x.id]||"").trim()).map(x => x.id) : [])];
+}
+function decBlocks(c){
+  const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp("(?<![\\w-])(" + [c.id, ...openQids(c).map(q => "Decisions " + q)].map(esc).join("|") + ")(?![\\w-])");
+  const behind = [...cards.values()].filter(x => x.id !== c.id && x.col !== "done" && x.col !== "rej" && x.blk && re.test(String(x.blk))).map(x => x.id).sort();
+  const [own, what] = decTier(c);
+  const tier = Math.max(own, ...behind.map(id => decTier(cards.get(id))[0]));
+  return {tier, behind, text: what + (behind.length ? "; " + behind.length + " card(s) wait behind it (" + behind.slice(0, 4).join(", ") + (behind.length > 4 ? " ..." : "") + ")" : "")};
+}
+function decisionOrder(list){
+  const b = new Map(list.map(c => [c.id, decBlocks(c)]));
+  return [...list].sort((x, y) => b.get(y.id).tier - b.get(x.id).tier || b.get(y.id).behind.length - b.get(x.id).behind.length
+    || (x.pri||9) - (y.pri||9) || x.id.localeCompare(y.id));
+}
 function cardDecisionsEl(list){
   return (el("div",{class:"tblwrap"}, el("table",{class:"st"},
-    el("tr",{}, el("th",{},"Card"), el("th",{},"Decision"), el("th",{},"Column")),
-    ...list.map(c => el("tr",{},
+    el("tr",{}, el("th",{},"Card"), el("th",{},"Decision"), el("th",{},"Blocks"), el("th",{},"Column")),
+    ...decisionOrder(list).map(c => el("tr",{},
       el("td",{}, el("button",{type:"button", title:"Open "+c.id+" to answer", onclick:()=>openCard(c.id)}, c.id+(c.pri?" · "+PRI[c.pri]:"")), el("br"), el("small",{}, c.t||"")),
       el("td",{}, ...(openQuestions(c).length ? openQuestions(c) : ["(open the card)"]).map(q => el("div",{}, "❓ "+q))),
+      el("td",{class:"blocks"}, decBlocks(c).text),
       el("td",{}, COL_NAME[c.col] || c.col || ""))))));
 }
 function showTab(name, fromHash){
