@@ -6654,6 +6654,7 @@ function gTime(s){   // the board's times: UTC; a time without a zone is UTC too
   else if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v)) v += "Z";
   return Date.parse(v);
 }
+function gTopDown(){ const t = MOVE_RULES && MOVE_RULES.topdown; return !!(t && t.on === true && t.place === true); }   // HUB763: flow rule topdown takes effect (unknown: off)
 function gOnePool(){ return !!(MOVE_RULES && MOVE_RULES.onepool); }   // HUB686 / HUB720: flow rule onepool: hub cards are streams
 function gPool(c){ const t = artTool(c); return t === "comfy" ? "art" : t === "drawn" ? "drawn" : !gOnePool() && GANTT_COORD_PROJECTS.includes(cardProject(c)) ? "coord" : "stream"; }   // drawn art: its own pool (HUB195)
 function gCoordLimit(){ return usageNow().pace === "turbo" ? Infinity : hubLimits().coord; }   // HUB196: none on Turbo
@@ -6879,7 +6880,7 @@ function ganttPlan(list, now){
   // HUB518: the planned start order and the same-area delay (planStarts); HUB686: the starter's order (startOrder); the Pace's slots
   const psRunning = [...out.values()].filter(x => x.kind === "started" && x.pool === "stream").map(x => ({id: x.c.id, area: x.c.cat, project: cardProject(x.c), end: x.e}));
   const psCards = queue.filter(c => (c.col === "next" || c.col === "assign") && gPool(c) === "stream").map(c => ({id: c.id, pri: c.pri, rank: c.rank, estimate: c.estimate, area: c.cat, project: cardProject(c), released: c.released === true, hold: !!c.blk}));
-  const starts = planStarts(psCards, psRunning, limit.stream, null, {now, defaultMin: GANTT_DEFAULT_MIN});
+  const starts = planStarts(psCards, psRunning, limit.stream, null, {now, defaultMin: GANTT_DEFAULT_MIN, topDown: gTopDown()});
   const place = c => {
     if(out.has(c.id)) return out.get(c.id);
     if(visiting.has(c.id)) return null;   // a loop of blocks: planned as if it were free
@@ -7365,8 +7366,7 @@ function ganttStrips(o){
 // returns [{name, live, predicted, pool, free, bars: [{it, role: "now" | "assigned" | "planned", s, e}], idleSince}].
 // HUB518: the planned start order. Pure: cards [{id, pri, rank, estimate (min), area, project}] to plan, running
 // [{id, area, project, end (ms)}] (streams working now), pace (how many start at once; Infinity on Turbo), areas (null: any
-// area conflicts, else the list of area keys that do), opts {now, defaultMin}. Rank: P1 first, then priority, board
-// rank, id. At most `pace` streams run at once: a card starts when a running or earlier-planned stream is estimated to
+// area conflicts, else the list of area keys that do), opts {now, defaultMin, topDown}. The order: startOrder. At most `pace` streams run at once: a card starts when a running or earlier-planned stream is estimated to
 // end. Two cards of the same project and the same area conflict (a running card counts too): the later-ranked starts no
 // earlier than the end of the one it conflicts with. A card with no area never conflicts.
 // returns Map id -> {order (1-based), start, end, waits: [card ids], reason ("" or "waits for X: same area")}.
@@ -7374,15 +7374,18 @@ function ganttStrips(o){
 // (released), then a card marked needs rework, then one waiting for its review (review), then the list from the top
 // (rank); a card with a hold (hold: blocked) is skipped, after the others in its own place. No priority sort: the
 // priority rules only placed the card in Next up (HUB679).
-function startOrder(cards){
-  const step = c => c.released === true ? 0 : c.rework ? 1 : c.review ? 2 : 3;
+// HUB763: that holds only while flow rule topdown takes effect (topDown true: the node's `rules.topdown.on`, its switch
+// and place's both on); otherwise, or unknown, the starter takes the P1 cards before the rest (hub/flow/topdown.py order).
+function startOrder(cards, topDown){
+  const p1 = c => !topDown && Number(String(c.pri == null ? "" : c.pri).replace(/^p/i, "")) === 1;
+  const step = c => c.released === true ? 0 : c.rework ? 1 : c.review ? 2 : p1(c) ? 3 : 4;
   return [...cards].sort((a, b) => (a.hold ? 1 : 0) - (b.hold ? 1 : 0) || step(a) - step(b) || (a.rank || 0) - (b.rank || 0) || String(a.id).localeCompare(String(b.id)));
 }
 function planStarts(cards, running, pace, areas, opts){
   const now = opts && opts.now != null ? opts.now : Date.now(), defMin = opts && opts.defaultMin > 0 ? opts.defaultMin : 240;
   const okArea = a => !!a && (!Array.isArray(areas) || areas.includes(a));
   const key = x => okArea(x.area) ? String(x.project || "") + "|" + x.area : "";
-  const sorted = startOrder(cards);
+  const sorted = startOrder(cards, !!(opts && opts.topDown === true));
   const lim = Math.min(pace > 0 ? pace : 1, cards.length + running.length);   // Infinity (Turbo): a slot for every card
   const slots = running.map(r => Math.max(now, r.end)).sort((a, b) => a - b);
   while(slots.length < lim) slots.push(now);   // slots beyond the pace do not exist; a pace below the running count: the extra ones just end late
