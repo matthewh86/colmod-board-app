@@ -109,7 +109,6 @@ h1.logo{display:flex; align-items:center; gap:14px; align-self:center; line-heig
 .fwrap{position:relative}
 .qwrap{position:relative; flex:1 1 120px; min-width:0; display:flex}
 .bar .qwrap input{flex:1 1 auto; width:100%; padding-left:28px; padding-right:26px}
-.qico{position:absolute; left:8px; top:50%; transform:translateY(-50%); width:14px; height:14px; color:var(--muted); pointer-events:none}
 input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none; display:none}
 .qclr{position:absolute; right:4px; top:50%; transform:translateY(-50%); width:20px; height:20px; padding:0; border:0; border-radius:50%; background:var(--sunk); color:var(--muted); font:600 14px/20px var(--f-body); text-align:center; cursor:pointer}
 .qclr:hover{background:var(--accent-soft); color:var(--accent)}
@@ -146,7 +145,7 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .linkbtn{border:0; background:none; color:var(--accent); cursor:pointer; padding:0; font:inherit; font-size:.8rem; text-decoration:underline}
 .floatbtns{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:1 / -1; grid-row:1 / -1; align-self:start; justify-self:end; margin-right:14px; z-index:4; display:flex; gap:6px}   /* HUB361/HUB408: New and Select float over the board's top right and stay in view when the page scrolls */
 .floatbtns .fbtn{box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.qfloat{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:2; grid-row:1 / -1; align-self:start; justify-self:start; margin-left:8px; z-index:4; display:flex; align-items:center; gap:4px; width:auto; max-width:calc(100% - 16px); flex-wrap:wrap; padding:0 4px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.18)}   /* HUB410: narrow, over the board's top left */
+.qfloat{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:2; grid-row:1 / -1; align-self:start; justify-self:start; margin-left:8px; z-index:4; display:flex; align-items:center; gap:4px; width:auto; max-width:calc(100% - 16px); padding:0 4px 0 3px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.18)}   /* HUB410: narrow, over the board's top left */
 .qfloat[hidden],.fsrch[hidden]{display:none}
 .qfloat{box-sizing:border-box; height:var(--tbh)}   /* HUB500: as high as the Search button */
 /* HUB442/HUB443: Search is a square icon button (top left, where the bar opens), New the one filled accent button, Select an
@@ -158,12 +157,18 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .floatbtns .fbtn.fnew,.floatbtns .fbtn.fnew:not(:disabled):hover{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600}
 .floatbtns .fbtn.fnew:not(:disabled):hover{filter:brightness(1.1)}
 .floatbtns .fbtn.fsel{font-weight:400}
-.qfloat .qwrap{flex:0 1 calc(1.5 * 260px + 5px)}   /* HUB562: the text field is 1.5 columns wide */
-.qfloat .qchk{display:flex; gap:10px; flex:1 0 100%; font-size:.8rem; padding:0 0 4px}
-.qfloat .qchk label{display:inline-flex; gap:4px; align-items:center; cursor:pointer}
-.qfloat{height:auto; min-height:var(--tbh)}
-.qfloat .qwrap input{padding-left:28px; padding-right:26px; width:100%}
-.qfloat input{height:calc(var(--tbh) - 8px); box-sizing:border-box; font:inherit; font-size:.85rem; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; flex:1 1 auto; min-width:0}
+.qfloat .qwrap{flex:0 1 auto; width:calc(1.5 * 260px + 5px); min-width:120px}   /* HUB562: the text field is 1.5 columns wide */
+/* HUB758: the magnifier inside the field hides the box; its centre is the closed Search button's: margin 8 + border 1 +
+   padding 3 + half of 22 = 23 = margin 8 + half of 30. The funnel opens the search filters under it. */
+.qfloat .qwrap input{height:calc(var(--tbh) - 8px); box-sizing:border-box; width:100%; font:inherit; font-size:.85rem; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:0 26px 0 24px; flex:1 1 auto; min-width:0}
+.qhide{position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:1; display:flex; align-items:center; justify-content:center; width:22px; height:22px; padding:0; border:0; border-radius:6px; background:none; color:var(--muted); cursor:pointer}
+.qhide:hover{color:var(--accent); background:var(--accent-soft)}
+.qhide .bi,.qfbtn .bi{width:14px; height:14px; flex:none}
+.qfilt{position:relative; flex:none; display:flex}
+.qfbtn{position:relative; display:flex; align-items:center; justify-content:center}
+.qfbtn[aria-expanded="true"]{border-color:var(--accent); color:var(--accent)}
+.qfbtn .fcount{position:absolute; top:-5px; right:-6px; line-height:14px; padding:0 4px}
+.qfpop{left:auto; right:0; top:calc(100% + 6px)}
 .qnav{flex:none; width:26px; height:26px; padding:0; line-height:1}
 .qnav:hover{color:var(--accent); border-color:var(--accent)}
 .qcount{flex:none; font-size:.75rem; color:var(--muted); font-variant-numeric:tabular-nums; min-width:2.2em; text-align:right}
@@ -171,12 +176,7 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .main.ecol .qfloat{grid-column:2}
 .ffbox{display:grid; gap:6px; padding:6px 0}
 .ffbox select{width:100%; font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 8px}
-.ffbox label{display:flex; gap:8px; align-items:center; line-height:1.2; font-size:.85rem; cursor:pointer}
-.ffbox .frow{display:flex; align-items:center; justify-content:space-between; gap:6px}   /* HUB494: a filter, its count, then the arrows that cycle to its cards */
-.ffbox .farr{display:inline-flex; gap:2px; flex:none}
-.ffbox .fstep{font:inherit; font-size:.7rem; line-height:1; min-height:0; min-width:24px; padding:4px 6px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; cursor:pointer}
-.ffbox .fstep:hover{border-color:var(--accent)}
-.ffbox input[type=checkbox]{margin:0; flex:none; width:15px; height:15px; accent-color:var(--accent)}
+.qfpop .frow{display:flex; align-items:center; gap:6px}   /* HUB494: a filter and its count */
 .epics h2 .fwrap{margin-left:auto; text-transform:none; letter-spacing:0}
 .epics h2 .fpop{left:auto; right:0}
 .epics h2 .fcount{text-transform:none; letter-spacing:0}
@@ -208,6 +208,9 @@ body.autoscrolling, body.autoscrolling *{cursor:all-scroll !important}
 .fsrch,.floatbtns .fbtn,.epics h2 .fbtn,.epics h2 .ecbtn{box-sizing:border-box; height:var(--tbh); min-height:var(--tbh)}
 .epics h2{min-height:var(--tbh)}
 @media (max-width:720px){ .main > .board{grid-column:1; grid-row:2} .main > .epics{grid-row:1} .main{grid-template-rows:auto auto} .qfloat{grid-column:1} .main{grid-template-columns:1fr} .eresize{display:none} .board{grid-template-columns:1fr; overflow:visible; cursor:auto; min-height:0} }
+/* HUB758: narrow: the open box starts where the Search button sits (one spot opens and hides it), panel folded or open */
+@media (max-width:720px){ .main > .fsrch, .main.ecol > .fsrch, .main > .qfloat, .main.ecol > .qfloat{grid-column:1; margin-left:100px}
+  .main > .qfloat{width:calc(100% - 108px); min-width:0; gap:2px} .qfloat .qwrap{flex:1 1 0; width:auto; min-width:0} .qfloat .qnav{width:22px} .qfloat .qcount{min-width:0} }
 /* HUB302: swimlanes: a band per lane, the columns repeating inside it (docs/mockups/swimlanes.html, option A) */
 .board.lanes{display:block; cursor:auto}
 .lane{background:var(--surface); border:1px solid var(--line); border-radius:8px; margin-bottom:10px; overflow:hidden; min-width:calc(var(--ncol,8) * 270px)}
@@ -1201,9 +1204,6 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
         <div id="ffpop" class="ffbox" role="group" aria-label="Filters">
           <select id="fp" aria-label="Priority filter"><option value="">All priorities</option><option value="1">P1 Critical</option><option value="2">P2 High</option><option value="3">P3 Normal</option><option value="4">P4 Low</option><option value="0">No priority</option></select>
           <select id="fy" aria-label="Issue type filter"><option value="">All types</option></select>
-          <div class="frow"><label><input type="checkbox" id="fq"> Open questions <b id="fqcount" class="fcount"></b></label></div>
-          <div class="frow"><label title="Cards with a blocker"><input type="checkbox" id="fbl"> Blocked <b id="fblcount" class="fcount"></b></label></div>
-          <div class="frow"><label title="Cards not synced, refused by the board, or idle"><input type="checkbox" id="fx"> Issue <b id="fxcount" class="fcount"></b></label></div>
         </div>
       <span class="fwrap">
         <button type="button" id="fcols" class="fbtn" aria-haspopup="true" aria-expanded="false" title="View settings: swimlanes and which columns show">
@@ -1235,12 +1235,19 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
       </div>
       <button type="button" id="qbtn" class="fbtn fsrch" aria-label="Search" title="Search the cards (Ctrl+F)"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
       <div class="qfloat" id="qfloat" role="search" hidden>   <!-- HUB410: Ctrl+F reveals it; Enter / Shift+Enter step through the results -->
-        <span class="qwrap"><svg class="qico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Search id, title, note…" aria-label="Search"><button type="button" class="qclr" id="qclr" aria-label="Clear search" title="Clear search" hidden>×</button></span>
+        <span class="qwrap"><button type="button" class="qhide" id="qhide" aria-label="Hide search" title="Hide search"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><input id="q" type="search" placeholder="Search id, title, note…" aria-label="Search"><button type="button" class="qclr" id="qclr" aria-label="Clear search" title="Clear search" hidden>×</button></span>
+        <span class="qfilt">
+          <button type="button" class="qnav qfbtn" id="qffbtn" aria-label="Search filters" aria-haspopup="true" aria-expanded="false" title="Filter: open questions, blocked, issue"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><b id="qffcount" class="fcount" hidden></b></button>
+          <div id="qffpop" class="fpop qfpop" role="group" aria-label="Search filters" hidden>
+            <div class="frow"><label><input type="checkbox" id="fq"> Open questions <b id="fqcount" class="fcount"></b></label></div>
+            <div class="frow"><label title="Cards with a blocker"><input type="checkbox" id="fbl"> Blocked <b id="fblcount" class="fcount"></b></label></div>
+            <div class="frow"><label title="Cards not synced, refused by the board, or idle"><input type="checkbox" id="fx"> Issue <b id="fxcount" class="fcount"></b></label></div>
+          </div>
+        </span>
         <span class="qcount" id="qcount" aria-live="polite"></span>
         <button type="button" class="qnav" id="qprev" aria-label="Previous result" title="Previous result (Shift+Enter)">&#9650;</button>
         <button type="button" class="qnav" id="qnext" aria-label="Next result" title="Next result (Enter)">&#9660;</button>
         <button type="button" class="qnav" id="qclose" aria-label="Close search" title="Close search (Esc)">&#10005;</button>
-        <div class="qchk"><label><input type="checkbox" id="qfq"> Open questions</label><label><input type="checkbox" id="qfbl"> Blocked</label><label><input type="checkbox" id="qfx"> Issue</label></div>
       </div>
       <nav class="epics" id="epics" aria-label="Projects, themes and epics"></nav>
       <div class="eresize" id="eresize" role="separator" aria-orientation="vertical" aria-label="Width of the projects panel" tabindex="0" title="Drag to resize the projects panel (arrow keys too; double-click resets it)"></div>
@@ -3426,9 +3433,11 @@ function renderEpics(all){
   box.scrollTop = x; box.scrollLeft = xl;
 }
 // filters
-$("#q").value = filt.q||""; $("#fp").value = filt.p||""; $("#fq").checked = !!filt.qo;
+$("#q").value = filt.q||""; $("#fp").value = filt.p||"";
 // HUB410: the search bar is hidden until Ctrl+F (or Cmd+F); it floats over the board's top left. Enter / Shift+Enter (and the
-// buttons) step through the cards that match, scrolling each into view; closing it clears the search.
+// buttons) step through the cards that match, scrolling each into view; closing it clears the search text.
+// HUB758: the funnel in the box opens the Open questions / Blocked / Issue filters; the magnifier in the box hides it and
+// keeps the text and the ticks (the Search button shows them as on).
 let qIdx = -1;
 function qHits(){ return (filt.q || filt.qo || filt.bl || filt.x) ? [...document.querySelectorAll("#board .card")] : []; }
 function qUpdate(mark){
@@ -3438,17 +3447,29 @@ function qUpdate(mark){
   $("#qcount").textContent = !(filt.q || filt.qo || filt.bl || filt.x) ? "" : h.length ? (qIdx >= 0 ? (qIdx + 1) + "/" : "") + h.length : "0";
 }
 function qStep(d){ const n = qHits().length; if(!n) return qUpdate(false); qIdx = qIdx < 0 ? (d > 0 ? 0 : n - 1) : ((qIdx + d) % n + n) % n; qUpdate(true); }
-function qOpen(){ const f = $("#qfloat"); f.hidden = false; $("#qbtn").hidden = true; $("#qbtn").classList.remove("on"); const q = $("#q"); q.focus(); q.select(); }
-function qCollapse(){ if($("#q").value) return; $("#qfloat").hidden = true; $("#qbtn").hidden = false; $("#qbtn").classList.toggle("on", !!filt.q); }   // HUB500: a click outside folds the box back to its button; a search text stays applied (the button shows it)
-document.addEventListener("mousedown", ev=>{ if($("#qfloat").hidden || ev.target.closest("#qfloat, #qbtn")) return; qCollapse(); });
-function qClose(){ const q = $("#q"); $("#qfloat").hidden = true; $("#qbtn").hidden = false; $("#qbtn").classList.remove("on"); if(q.value){ q.value = ""; q.dispatchEvent(new Event("input")); } }
+function qDrop(open){ $("#qffpop").hidden = !open; $("#qffbtn").setAttribute("aria-expanded", String(open)); }
+function qBtnState(){ $("#qbtn").classList.toggle("on", !!(filt.q || filt.qo || filt.bl || filt.x)); }
+function qFold(){ qDrop(false); $("#qfloat").hidden = true; $("#qbtn").hidden = false; qBtnState(); }
+function qOpen(){ const f = $("#qfloat"); f.hidden = false; $("#qbtn").hidden = true; $("#qbtn").classList.remove("on"); const q = $("#q"); q.focus(); q.select(); qUpdate(false); }
+function qCollapse(){ if($("#q").value) return; qFold(); }   // HUB500: a click outside folds the box back to its button; with a search text it stays open (HUB562)
+document.addEventListener("mousedown", ev=>{
+  if($("#qfloat").hidden) return;
+  if(!ev.target.closest(".qfilt, #qprev, #qnext")) qDrop(false);   // the up / down arrows step through the ticked filters' cards
+  if(!ev.target.closest("#qfloat, #qbtn")) qCollapse();
+});
+function qClose(){ const q = $("#q"); if(q.value){ q.value = ""; q.dispatchEvent(new Event("input")); } qFold(); }
 $("#q").addEventListener("input", e=>{ filt.q=e.target.value; qIdx = -1; $("#qclr").hidden = !filt.q; ls("kb.filters",filt); render(); qUpdate(false); });
 $("#qclr").hidden = !filt.q; $("#qfloat").hidden = !filt.q; $("#qbtn").hidden = !!filt.q;   // HUB442: the magnifier button shows until the bar is open
+qBtnState();
 $("#qbtn").addEventListener("click", qOpen);
 $("#q").addEventListener("keydown", ev=>{
   if(ev.key === "Enter"){ ev.preventDefault(); qStep(ev.shiftKey ? -1 : 1); }
-  else if(ev.key === "Escape"){ ev.preventDefault(); ev.stopPropagation(); qClose(); }
 });
+// Esc: an open filter dropdown closes first (wherever the focus is), the next Esc closes the search.
+document.addEventListener("keydown", ev=>{ if(ev.key === "Escape" && !$("#qffpop").hidden){ ev.preventDefault(); ev.stopImmediatePropagation(); qDrop(false); $("#qffbtn").focus(); } }, true);
+$("#qfloat").addEventListener("keydown", ev=>{ if(ev.key === "Escape"){ ev.preventDefault(); ev.stopPropagation(); qClose(); } });
+$("#qffbtn").addEventListener("click", ()=>qDrop($("#qffpop").hidden));
+$("#qhide").addEventListener("click", ()=>{ qFold(); $("#qbtn").focus(); });
 $("#qprev").addEventListener("click", ()=>qStep(-1));
 $("#qnext").addEventListener("click", ()=>qStep(1));
 $("#qclose").addEventListener("click", qClose);
@@ -3468,10 +3489,11 @@ $("#fl").addEventListener("change", e=>{ filt.l=e.target.value; ls("kb.filters",
 renderLaneOpts();   // HUB563
 $("#fcols").addEventListener("click", () => { if(!$("#fpop").hidden) renderLaneOpts(); });   // the stream and area lanes as they are now
 $("#fy").addEventListener("change", e=>{ filt.y=e.target.value; ls("kb.filters",filt); render(); });
-$("#fq").addEventListener("change", e=>{ filt.qo=e.target.checked; ls("kb.filters",filt); render(); });
-$("#fbl").checked = !!filt.bl; $("#fbl").addEventListener("change", e=>{ filt.bl=e.target.checked; ls("kb.filters",filt); render(); });
-$("#fx").checked = !!filt.x;
-$("#fx").addEventListener("change", e=>{ filt.x=e.target.checked; ls("kb.filters",filt); render(); });
+// HUB494/HUB758: the search filters (the funnel dropdown): checkbox id -> saved key
+for(const [id, key] of [["fq", "qo"], ["fbl", "bl"], ["fx", "x"]]){
+  $("#" + id).checked = !!filt[key];
+  $("#" + id).addEventListener("change", e => { filt[key] = e.target.checked; ls("kb.filters", filt); qIdx = -1; render(); qUpdate(false); ffcount(); });
+}
 function fcount(){ const n = COLS.filter(c => filt.hide[c.k]).length; const b = $("#fcount"); b.hidden = !n; b.textContent = n ? n + " hidden" : ""; }
 $("#fpop").append(el("div",{class:"fh"}, "Show columns"));
 for(const col of COLS){   // which columns show
@@ -3486,20 +3508,12 @@ function closeFMenus(except){ for(const [b,p] of FMENUS) if(p!==except && !$(p).
 for(const [b,p] of FMENUS) $(b).addEventListener("click", ev=>{ ev.stopPropagation(); closeFMenus(p); $(p).hidden = !$(p).hidden; $(b).setAttribute("aria-expanded", String(!$(p).hidden)); });
 document.addEventListener("click", ev=>{ if(!ev.target.closest(".fwrap")) closeFMenus(); });
 document.addEventListener("keydown", ev=>{ if(ev.key === "Escape") for(const [b,p] of FMENUS) if(!$(p).hidden){ $(p).hidden = true; $(b).setAttribute("aria-expanded","false"); $(b).focus(); } });
-// HUB494: the filters that count their cards and cycle the view to them: key -> [checkbox id, test]
+// HUB494: the filters that count their cards: checkbox id -> [name, test]
 const FSTEP = {fq: ["Open questions", openQ], fbl: ["Blocked", cardBlocked], fx: ["Issue", cardIssue]};
 function fstepCards(k){ return [...cards.values()].filter(c => inProject(c) && FSTEP[k][1](c)); }
-// HUB562: the search box's Open questions / Blocked / Issue checkboxes and the Filters panel's are one setting; ticking one opens the search box
-const QSYNC = {qfq: ["fq", "qo"], qfbl: ["fbl", "bl"], qfx: ["fx", "x"]};
-function qsyncFill(){ for(const [q, [f, key]] of Object.entries(QSYNC)){ $("#" + q).checked = !!filt[key]; $("#" + f).checked = !!filt[key]; } }
-for(const [q, [f, key]] of Object.entries(QSYNC)){
-  $("#" + q).addEventListener("change", e => { filt[key] = e.target.checked; $("#" + f).checked = filt[key]; ls("kb.filters", filt); qIdx = -1; render(); qUpdate(false); ffcount(); });
-  $("#" + f).addEventListener("change", () => { qsyncFill(); qIdx = -1; qUpdate(false); });
-  $("#" + q).addEventListener("click", () => { if($("#qfloat").hidden) qOpen(); });
-}
-qsyncFill();
 function ffcount(){   // HUB500: the counts leave out Parked and Done cards
-   const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0) + (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.x ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); const b = $("#ffcount"); b.hidden = !n; b.textContent = n ? String(n) : ""; }
+   const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); const b = $("#ffcount"); b.hidden = !n; b.textContent = n ? String(n) : "";
+   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.x ? 1 : 0), s = $("#qffcount"); s.hidden = !m; s.textContent = m ? String(m) : ""; }
 $("#ffpop").addEventListener("change", ffcount); ffcount();
 function setProject(j){   // the project switcher; an epic or a theme of another project is dropped
   filt.j = j;
