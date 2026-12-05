@@ -419,13 +419,19 @@ body:not(.ro) .thead > .epic.theme{padding-right:56px}   /* room for the edit ic
 .newf .hue{display:flex; gap:8px; align-items:center}
 .newf .hue input[type=range]{flex:1; padding:0}
 .newf .hue i{width:28px; height:20px; border-radius:4px; flex:none; background:hsl(var(--h) 55% 50%); border:1px solid var(--line)}
+/* HUB760: themes under their project's heading; the Add Theme and Add Epic buttons */
+.pgroup{display:grid; gap:6px}
+.pname{font-size:.75rem; font-weight:600; color:var(--muted); padding:4px 2px 0; overflow-wrap:anywhere}
+.eadd{justify-self:start; font:inherit; font-size:.75rem; color:var(--muted); background:transparent; border:1px solid var(--line); border-radius:6px; padding:3px 9px; cursor:pointer}
+.eadd:hover,.eadd:focus-visible{color:var(--accent); border-color:var(--accent)}
+.ro .eadd{display:none}
 .tepics{display:grid; gap:6px; margin-left:8px; padding-left:8px; border-left:2px solid hsl(var(--h) 55% 50% / .45)}
 .tgroup.collapsed .tepics{display:none}
 .card .tpath{font-size:.8rem; color:var(--muted); margin-right:4px}
 @media (max-width:720px){   /* the epics column becomes a strip that scrolls sideways inside itself: each theme chip, then its epic chips (after the base rules, so it wins) */
   .epics{position:relative; padding-top:calc(var(--tbh) + 10px); flex-direction:row; align-items:stretch; overflow-x:auto; overflow-y:visible; max-height:none; height:auto} .epics h2{position:absolute; top:0; left:0} .main .epics h2 > span{display:none}   /* HUB455/HUB456: the band above the strip holds Filters beside Search, New and Select */ .epics h2{flex:none; align-self:center; padding:0 2px} .projsel{width:auto; max-width:46vw; align-self:center}
   .epic{min-width:150px} .epic.theme{min-width:170px}
-  .tgroup,.tepics{display:flex; flex-direction:row; flex:none; align-items:stretch} .tepics{margin-left:0; padding-left:6px} .thead{flex:none} .tnone{align-self:center; padding:0 30px 0 2px}
+  .pgroup,.tgroup,.tepics{display:flex; flex-direction:row; flex:none; align-items:stretch} .pname,.eadd{flex:none; align-self:center; white-space:nowrap} .tepics{margin-left:0; padding-left:6px} .thead{flex:none} .tnone{align-self:center; padding:0 30px 0 2px}
 }
 .tline{display:flex; flex-wrap:wrap; gap:2px 10px; align-items:baseline}
 .eta{font-size:.7rem; font-family:var(--f-mono); color:var(--c-prog)}
@@ -3386,10 +3392,31 @@ function syncFilters(){ ls("kb.filters",filt); render(); }
 const FF_BOX = $("#ffpop"), FF_COUNT = $("#ffcount"), FF_SETTINGS = $("#fcols").closest(".fwrap");   // HUB409: kept here, put into the panel by renderEpics
 function FILTER_ICON(){ const n = document.createElementNS("http://www.w3.org/2000/svg", "svg"); n.setAttribute("viewBox","0 0 16 16"); n.setAttribute("width","15"); n.setAttribute("height","15"); n.setAttribute("aria-hidden","true");
   const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d","M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z"); p.setAttribute("fill","none"); p.setAttribute("stroke","currentColor"); p.setAttribute("stroke-width","1.5"); p.setAttribute("stroke-linejoin","round"); n.append(p); return n; }
+// >>> panel-rules (tests/test_app.py runs this block)
+// HUB760: a theme's project: its own `project`, else that of its live epics (the HUB378 rule; with a project chosen
+// only its epics and those with none are looked at); "" = none known. `eps` = sortedEpics().
+function themeProject(k, eps){
+  const own = themes.get(k)?.project;
+  if(own) return projects.has(own) ? own : "";
+  for(const [ek, e] of eps) if(epicTheme(ek) === k && projects.has(e.project)) return e.project;
+  return "";
+}
+// the panel's groups: each project (the chosen one only) with its themes, also when empty; then `rest`: the themes with
+// no project and the epics with no theme; `plain`: the epics when there are no themes at all
+function panelGroups(noep){
+  const eps = sortedEpics();
+  const all = sortedThemes().map(([k, v]) => ({k, v, p: themeProject(k, eps), eps: eps.filter(([ek]) => epicTheme(ek) === k)}));
+  const groups = projList().filter(([p]) => !filt.j || p === filt.j).map(([p, v]) => ({p, name: v.name || p, themes: all.filter(g => g.p === p)}));
+  const rest = all.filter(g => !g.p && (!filt.j || g.eps.length || noep.get(g.k)));
+  const loose = eps.filter(([ek]) => !epicTheme(ek));
+  if(loose.length && themes.size) rest.push({k:"", v:null, eps:loose});
+  return {groups, rest, plain: themes.size ? [] : loose};
+}
+// <<< panel-rules
 function renderEpics(all){
   const tally = epicTallies(all);
   const box = $("#epics"); const x = box.scrollTop, xl = box.scrollLeft; box.textContent = "";
-  box.hidden = !epics.size && projects.size < 2;
+  box.hidden = !epics.size && !themes.size && !projects.size;
   const folded = !!filt.ecol;
   box.closest(".main").classList.toggle("ecol", folded);
   box.append(el("h2",{}, el("button",{type:"button", class:"ecbtn", "aria-expanded":String(!folded),
@@ -3410,13 +3437,12 @@ function renderEpics(all){
       title:"Cards of this theme's project with no epic (ad hoc, release and others). Click to filter.", onclick:()=>setNoEpic(g.k)},
       el("span",{class:"en"}, "No Epic"), el("span",{class:"ec"}, n+" card"+(n===1?"":"s"))));
   };
-  // epics grouped under their theme; epics with no or an unknown theme last, under "(no theme)"
-  const groups = sortedThemes().map(([k,v])=>({k, v, eps: sortedEpics().filter(([ek])=>epicTheme(ek)===k)}))
-    .filter(g => !filt.j || g.eps.length || tally.noep.get(g.k));   // with one project chosen: only the themes that hold its epics
-  const loose = sortedEpics().filter(([ek])=>!epicTheme(ek));
-  if(loose.length && themes.size) groups.push({k:"", v:null, eps:loose});
-  for(const g of groups){
-    const ck = g.k || "-", isC = tcollapsed.has(ck), hue = g.v ? g.v.hue : 210, nm = g.v ? g.v.name : "(no theme)";
+  // HUB760: project, its themes, each theme's epics and No Epic; the Add buttons open the New window with the
+  // project or theme preselected (none when read-only)
+  const addBtn = (text, kind, preset, title) => readOnly ? null
+    : el("button",{type:"button", class:"eadd", title, onclick:()=>openNew(kind, preset)}, text);
+  const themeGroup = g => {
+    const ck = g.k || "-", isC = !!g.eps.length && tcollapsed.has(ck), hue = g.v ? g.v.hue : 210, nm = g.v ? g.v.name : "(no theme)";   // no epics, no fold arrow: never folded
     const tog = el("button",{type:"button", class:"ttw", "aria-expanded":String(!isC), "aria-label":(isC?"Show":"Hide")+" the epics of "+nm,
       title:isC?"Show its epics":"Hide its epics", onclick:()=>{ isC ? tcollapsed.delete(ck) : tcollapsed.add(ck); ls("kb.tcollapsed",[...tcollapsed]); render(); }}, isC?"▸":"▾");
     const head = g.v
@@ -3424,12 +3450,19 @@ function renderEpics(all){
           onclick:()=>setTheme(filt.t===g.k ? "" : g.k)},
           el("span",{class:"tn"}, g.v.name), ...statKids(tally.get(tally.th, g.k)))
       : el("div",{class:"tnone"}, nm);
-    const tkids = [...g.eps.map(([k,v])=>epicBtn(k,v)), noEpicBtn(g)].filter(Boolean);
-    box.append(el("div",{class:"tgroup"+(isC?" collapsed":""), style:"--h:"+hue, role:"group", "aria-label":g.v ? "Theme "+nm : "Epics with no theme"},
+    const tkids = [...g.eps.map(([k,v])=>epicBtn(k,v)), noEpicBtn(g),
+      g.v ? addBtn("Add Epic", "epic", {nTheme: g.k}, "Add an epic to the theme " + nm) : null].filter(Boolean);
+    return el("div",{class:"tgroup"+(isC?" collapsed":""), style:"--h:"+hue, role:"group", "aria-label":g.v ? "Theme "+nm : "Epics with no theme"},
       el("div",{class:"thead"}, head, g.v ? editBtn("theme", g.k, g.v) : null, g.eps.length ? tog : null),
-      tkids.length ? el("div",{class:"tepics"}, ...tkids) : null));   // HUB382: no empty .tepics (an empty grid row still took the 6px gap)
-  }
-  if(!themes.size) for(const [k,v] of sortedEpics()) box.append(epicBtn(k,v));   // no themes: the plain list
+      tkids.length ? el("div",{class:"tepics"}, ...tkids) : null);   // HUB382: no empty .tepics (an empty grid row still took the 6px gap)
+  };
+  const panel = panelGroups(tally.noep);
+  for(const pg of panel.groups)
+    box.append(el("div",{class:"pgroup", role:"group", "aria-label":"Project " + pg.name},
+      ...[el("div",{class:"pname"}, pg.name), ...pg.themes.map(themeGroup),
+        addBtn("Add Theme", "theme", {nProj: pg.p}, "Add a theme to the project " + pg.name)].filter(Boolean)));
+  for(const g of panel.rest) box.append(themeGroup(g));
+  for(const [k,v] of panel.plain) box.append(epicBtn(k,v));   // no themes: the plain list
   box.scrollTop = x; box.scrollLeft = xl;
 }
 // filters
@@ -3791,9 +3824,11 @@ const newDraft = ls(NEW_DRAFT_KEY) || {};
 function saveNewDraft(){ ls(NEW_DRAFT_KEY, newDraft); }
 function dropNewDraft(kind){ delete newDraft[kind]; saveNewDraft(); }
 function newCtx(){ return {projects, themes, epics, kinds: KINDS, rules: MOVE_RULES}; }
-function openNew(kind){
+// preset (HUB760): field values by id, put into the kind's draft, so they win over what it kept; the rest of it stays
+function openNew(kind, preset){
   if(readOnly){ toast("This view is read-only."); return; }
   if(kind) newKind = kind;
+  if(preset){ newDraft[newKind] = Object.assign({}, newDraft[newKind], preset); saveNewDraft(); }
   newWin.min = false; ls("hub.newWin", newWin);
   renderNew();
 }
