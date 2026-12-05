@@ -431,6 +431,7 @@ body:not(.ro) .thead > .epic.theme{padding-right:56px}   /* room for the edit ic
 @media (max-width:720px){   /* the epics column becomes a strip that scrolls sideways inside itself: each theme chip, then its epic chips (after the base rules, so it wins) */
   .epics{position:relative; padding-top:calc(var(--tbh) + 10px); flex-direction:row; align-items:stretch; overflow-x:auto; overflow-y:visible; max-height:none; height:auto} .epics h2{position:absolute; top:0; left:0} .main .epics h2 > span{display:none}   /* HUB455/HUB456: the band above the strip holds Filters beside Search, New and Select */ .epics h2{flex:none; align-self:center; padding:0 2px} .projsel{width:auto; max-width:46vw; align-self:center}
   .epic{min-width:150px} .epic.theme{min-width:170px}
+  .epics .ffbox{flex:none; width:150px; align-self:center}   /* HUB799: the filter box keeps its width in the strip */
   .pgroup,.tgroup,.tepics{display:flex; flex-direction:row; flex:none; align-items:stretch} .pname,.eadd{flex:none; align-self:center; white-space:nowrap} .tepics{margin-left:0; padding-left:6px} .thead{flex:none} .tnone{align-self:center; padding:0 30px 0 2px}
 }
 .tline{display:flex; flex-wrap:wrap; gap:2px 10px; align-items:baseline}
