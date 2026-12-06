@@ -6694,17 +6694,16 @@ function gTopDown(){ const t = MOVE_RULES && MOVE_RULES.topdown; return !!(t && 
 function gOnePool(){ return !!(MOVE_RULES && MOVE_RULES.onepool); }   // HUB686 / HUB720: flow rule onepool: hub cards are streams
 function gPool(c){ const t = artTool(c); return t === "comfy" ? "art" : t === "drawn" ? "drawn" : !gOnePool() && GANTT_COORD_PROJECTS.includes(cardProject(c)) ? "coord" : "stream"; }   // drawn art: its own pool (HUB195)
 function gCoordLimit(){ return usageNow().pace === "turbo" ? Infinity : hubLimits().coord; }   // HUB196: none on Turbo
-function gStreamLimit(){   // the pace's allowance (hub/usage.py: Conservative, Moderate), never above the hub's limit; none on Turbo (HUB174)
-  if(usageNow().pace === "turbo") return Infinity;
-  const cap = hubLimits().streams, a = Number(hubStatus?.usage?.allowed_streams);
-  return a > 0 ? Math.min(cap, a) : cap;
+function gStreamLimit(){   // what the plan ahead fills: streamsAllowed(), at least 1 (a 0 now still plans in turn); Infinity on Turbo
+  return Math.max(1, streamsAllowed());
 }
-// HUB482: the "of M" beside streamsNow() wherever it is shown: the Pace's allowance now (0 while it starts none),
-// never above the hub's limit; Infinity on Turbo
+// HUB482: the "of M" beside streamsNow() wherever it is shown: the export's allowed_streams as it is (0 while the Pace
+// starts none), the number the core uses (HUB784: hub/usage.py already caps it where a limit applies, flow rule
+// calcpace off); the hub's `streams` limit only when the export has none; Infinity on Turbo
 function streamsAllowed(){
   if(usageNow().pace === "turbo") return Infinity;
-  const cap = hubLimits().streams, a = hubStatus && hubStatus.usage ? hubStatus.usage.allowed_streams : null;
-  return a != null && Number(a) >= 0 ? Math.min(cap, Number(a)) : cap;
+  const a = hubStatus && hubStatus.usage ? hubStatus.usage.allowed_streams : null;
+  return a != null && Number(a) >= 0 ? Number(a) : hubLimits().streams;
 }
 function gOrder(a, b){
   // HUB131: the Next up column's own order is the plan (its rank, top first); elsewhere priority, then rank
@@ -7358,7 +7357,7 @@ function ganttStrips(o){
   // HUB217: each strip's label entry counts its pool in Development now against the limit (the header's pills, before)
   const poolHead = {
     stream: [isFinite(sAll) && sPace > sAll, "Streams: " + sNow + (sAll === Infinity ? " now, no limit" : " of " + sAll + " now"),   // HUB482: the Sync popup's figures; over: the Pace's own count, as there
-      "Streams now: live sessions and agents holding a card in Development, all projects (hub cards too), the same count as the Sync popup's Streams in use, against the development stream limit" + (sLim === Infinity ? ": none on Turbo (HUB174)" : sLim < hubLimits().streams ? " the pace allows (the hub's own is " + hubLimits().streams + ")" : "")],
+      "Streams now: live sessions and agents holding a card in Development, all projects (hub cards too), the same count as the Sync popup's Streams in use, against the development stream limit" + (sLim === Infinity ? ": none on Turbo (HUB174)" : hubStatus?.usage?.allowed_streams != null ? " the pace allows" : "")],
     drawn: [dNow > dLim, "Art: " + dNow + " of " + dLim + " now",   // HUB399: the drawn art is simply Art; ComfyUI art is jobs, no stream, no strip
       "Art Claude draws (Artwork cards with art_tool drawn) Development now, apart from the development streams, against its own limit (Hub tab)"],
     coord: [cNow > cLim, "Exarch: " + cNow + (cLim === Infinity ? " now, no limit" : " of " + cLim + " now"),
