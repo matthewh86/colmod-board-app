@@ -5325,7 +5325,7 @@ function drawMachines(host){
       add("Running job", m.running_job || "none");
       add("Queued for it", m.queued);
       if(m.hub_version) add("Hub version", m.hub_version);
-      if(m.code) add("Hub code", m.code + (m.update ? " (update " + m.update + (m.update_note ? ": " + m.update_note : "") + ")" : ""));
+      if(m.code) add("Hub code", m.code + (m.update ? " (update " + m.update + (m.update_note ? ": " + m.update_note : "") + ")" : "") + (m.run_checkout ? "; run checkout: " + m.run_checkout : ""));
       const wt = workTable(work.filter(w => w.machine === m.machine));
       mach.append(el("div",{class:"mcard"}, el("div",{class:"mh"}, el("h3",{class:"mn"}, m.machine), stateEl(st),
         st === "online" ? stateEl(local.length || m.running_job ? "working" : "idle") : null), dl,
@@ -5749,22 +5749,37 @@ function budgetInput(u, wins, cr, ex, now){
     exLeft: ex ? Math.max(0, ex.limit > 0 ? (ex.left != null ? ex.left : ex.limit - ex.spent) : exCap - ex.spent) : exCap,
     c: Math.max(2, Math.min(25, wkPct / (weeks * .5))), apiRate: rate, assumed: {rate: rate == null}};
 }
+// HUB797: the number of development streams a pace is forecast with: the core's own (the export's allowed_streams for its
+// current pace, holds included; allowed_by_pace for every other), under `limit` (the hub's streams limit) unless flow rule
+// calcpace is on. Turbo, or no number in the export (an older hub): `limit`.
+function budgetAllowed(u, pace, limit){
+  if(!u || pace === "turbo") return limit;
+  const n = pace === u.pace ? u.allowed_streams : (u.allowed_by_pace || {})[pace];
+  if(typeof n !== "number" || !isFinite(n)) return limit;
+  return u.calcpace === true ? n : Math.min(n, limit);
+}
+function budgetPaceLabel(pace, curPace, n){   // a pace button's text; `n` is budgetAllowed's number for it
+  const name = (BG_PACES.find(p => p[0] === pace) || [0, pace])[1];
+  return name + (pace === "turbo" ? " (what if: no stream limit)" : pace === curPace ? "" : " (what if: " + n + (n === 1 ? " stream)" : " streams)"));
+}
 // a pace's use. HUB457 (the user): no plan is guessed. `demand` = the development streams actually running or queued (null: a what-if,
-// the pace's own stream limit as if that many ran). The plan is min(limit, demand): with none active, no development use at all
-// (Turbo included: "every window used up" is only the what-if).
+// the pace's own number as if that many ran). The plan is min(number, demand): with none active, no development use at all
+// (Turbo included: "every window used up" is only the what-if). `lim.streams` is budgetAllowed's number; 0 uses nothing.
 function budgetPace(base, pace, lim, demand){
   const turbo = pace === "turbo", limit = Number(lim && lim.streams) || 0, drawn = Number(lim && lim.drawn) || 0, rate = base.apiRate || 7.5;
   const name = (BG_PACES.find(p => p[0] === pace) || [0, pace])[1], whatIf = demand == null || isNaN(Number(demand)), dn = whatIf ? 0 : Math.max(0, Math.floor(Number(demand)));
   const streams = whatIf ? limit : turbo ? dn : Math.min(limit, dn), idle = !whatIf && streams === 0;
-  return Object.assign({}, base, {pace, name, streams, limit, drawn: whatIf ? drawn : 0, turbo, whatIf, idle,
+  const held = idle && !turbo && dn > 0, none = idle || (!turbo && streams === 0);   // held: streams wait, the pace allows none
+  return Object.assign({}, base, {pace, name, streams, limit, drawn: whatIf ? drawn : 0, turbo, whatIf, idle, held,
     fF: whatIf ? (turbo ? 1 : Math.max(0, Math.min(1, streams * BG_STREAM_USE))) : Math.max(0, Math.min(1, streams * BG_STREAM_USE)),
-    rAf: idle ? 0 : turbo && whatIf ? rate * 1.6 : rate, rUf: turbo && whatIf ? 2 : 0});
+    rAf: none ? 0 : turbo && whatIf ? rate * 1.6 : rate, rUf: turbo && whatIf ? 2 : 0});
 }
 function budgetCaption(S){
+  if(S.held) return "Forecast (dashed): " + S.name + ", the pace allows none now, so no development use is forecast; the curve stays flat. Pick another pace to see a what-if.";
   if(S.idle) return "Forecast (dashed): No streams active, so no development use is forecast; the curve stays flat. Pick another pace to see a what-if.";
   const rates = "; a stream is assumed to use " + (BG_STREAM_USE * 100).toFixed(1) + " % of a window, a full window " + S.c.toFixed(1) + " % of the week, API credits "
     + S.rAf.toFixed(1) + " USD an hour" + (S.turbo && S.whatIf ? ", usage credits " + S.rUf + " USD an hour" : "") + (S.assumed.rate ? " (assumed)" : "") + ".";
-  if(S.whatIf) return "What if (dashed, not the plan): " + S.name + ", " + (S.turbo ? "no stream limit, every window used up" : S.streams + " development streams + " + S.drawn + " drawn art") + rates;
+  if(S.whatIf) return "What if (dashed, not the plan): " + S.name + ", " + (S.turbo ? "no stream limit, every window used up" : S.streams + " development " + (S.streams === 1 ? "stream" : "streams") + " + " + S.drawn + " drawn art") + rates;
   return "Forecast (dashed): " + S.name + ", " + S.streams + " development " + (S.streams === 1 ? "stream" : "streams") + " running or queued now" + (S.turbo ? "" : " (the pace allows " + S.limit + ")") + rates;
 }
 function budgetModel(S){
@@ -5828,7 +5843,7 @@ function budgetFacts(S, m){
   const nr = m.rowAt(S.now), out = ["Plan: " + Math.round(nr.P) + " % left, refreshes " + fmtTime(S.R1),
     "API credits: $" + Math.round(nr.A) + " left of $" + Math.round(S.apiCap), "Usage credits: $" + Math.round(nr.U) + " left of $" + Math.round(S.exCap)];
   if(S.five) out.push("5-hour window: " + (S.p5 >= 99.5 ? "used up" : Math.round(S.p5) + " % used") + ", next window " + fmtTime(S.W0));
-  out.push((S.whatIf ? "What if on " : "Forecast on ") + S.name + (S.idle ? " (no streams active)" : "") + ": " + (m.cutover ? "the plan reaches its last " + BG_KEEP + " % about " + fmtTime(m.cutover) + ", then the API credits carry the work" : "the plan lasts to its refresh")
+  out.push((S.whatIf ? "What if on " : "Forecast on ") + S.name + (S.held ? " (the pace allows none now)" : S.idle ? " (no streams active)" : "") + ": " + (m.cutover ? "the plan reaches its last " + BG_KEEP + " % about " + fmtTime(m.cutover) + ", then the API credits carry the work" : "the plan lasts to its refresh")
     + "; at the refresh " + Math.round(m.end.P) + " % of the plan, $" + Math.round(m.end.A) + " API credits and $" + Math.round(m.end.U) + " usage credits are left");
   return out;
 }
@@ -5944,13 +5959,13 @@ function budgetPanel(u, wins, cr, ex, curPace){
   const base = budgetInput(u, wins, cr, ex, Date.now());
   if(!base) return el("p",{class:"note"}, "No usage reading yet.");
   const host = el("div",{class:"bgraph bug"}), cache = new Map();
-  const model = pace => { if(!cache.has(pace)){ const S = budgetPace(base, pace, hubLimits(pace), pace === curPace ? streamDemand() : null), m = budgetModel(S); cache.set(pace, {S, m}); } return cache.get(pace); };
+  const allowed = k => budgetAllowed(u, k, hubLimits(k).streams);   // HUB797: one number a pace, for its label and its forecast
+  const model = pace => { if(!cache.has(pace)){ const S = budgetPace(base, pace, {streams: allowed(pace), drawn: hubLimits(pace).drawn}, pace === curPace ? streamDemand() : null), m = budgetModel(S); cache.set(pace, {S, m}); } return cache.get(pace); };
   const paint = () => {
     const pace = budgetUI.pace && PACE_LIMIT_DEFS[budgetUI.pace] ? budgetUI.pace : curPace, {S, m} = model(pace);
     budgetUI.off = budgetViewOff(S, m, budgetUI.zoom, budgetUI.off);
-    const lab = k => { const l = hubLimits(k), n = (BG_PACES.find(p => p[0] === k) || [0, k])[1]; return n + (k === "turbo" ? " (what if: no stream limit)" : k === curPace ? "" : " (what if: " + l.streams + " streams)"); };
     host.replaceChildren(el("div",{class:"bzoom", role:"group", "aria-label":"Pace to forecast"}, el("span",{class:"bsmall"}, "Pace:"),
-      ...BG_PACES.map(([k]) => el("button",{type:"button", class:k === pace ? "on" : "", "data-bpace":k}, lab(k)))), ...budgetGraph(S, m, budgetUI));
+      ...BG_PACES.map(([k]) => el("button",{type:"button", class:k === pace ? "on" : "", "data-bpace":k}, budgetPaceLabel(k, curPace, allowed(k))))), ...budgetGraph(S, m, budgetUI));
   };
   const msPerPx = () => { const s = host.querySelector("svg.burn"); return s ? Number(s.dataset.span) / Number(s.dataset.pw) * (560 / s.getBoundingClientRect().width) : 0; };
   host.addEventListener("click", ev => {
@@ -6653,7 +6668,7 @@ function renderQueues(){
       el("td",{}, ranked.has(j.id) ? "placed" : "automatic")));
     host.append(el("h2",{}, "Queued"), el("p",{class:"note"},
       "Jobs start top first: the ones placed here go first, in this order, on whichever machine offers what each needs; "
-      + "the rest follow in the automatic order (a release's tests first, then the projects take turns). Drag a row by its grip, or use the arrows. "
+      + "the rest follow in the automatic order (a release's jobs first, then the jobs of P1 cards, then the projects take turns). Drag a row by its grip, or use the arrows. "
       + "A move reaches the board within about a minute."),
       list.length ? stTable(["#", "Move", "Job", "Target", "Card", "Needs", "Order"], rows, [0]) : el("p",{class:"note"}, "Nothing is queued."));
     if(list.length && ranked.size) host.append(el("div",{class:"qbar"}, el("button",{type:"button", class:"linkbtn", disabled:!can,
