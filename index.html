@@ -5322,6 +5322,7 @@ function drawMachines(host){
       if(m.comfy !== "-") add("ComfyUI", m.comfy);
       if(m.llm !== "-") add("Local LLM", m.llm);
       if(m.app_control) add("App control", m.app_control);   // blocks freshly built test programs (HUB71)
+      if(m.maintenance) add("Maintenance", m.maintenance);   // the board's git maintenance, last run: state, forced, at, seconds (HUB846)
       add("Running job", m.running_job || "none");
       add("Queued for it", m.queued);
       if(m.hub_version) add("Hub version", m.hub_version);
