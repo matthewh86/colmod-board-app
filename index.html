@@ -226,6 +226,7 @@ body.autoscrolling, body.autoscrolling *{cursor:all-scroll !important}
 @media (max-width:720px){ .board.lanes{overflow:visible} .lane{min-width:0} .lcols{grid-template-columns:1fr} .lcols .col.emptycol{display:none} .lane > .lh .mini{display:none} }
 .col{background:var(--sunk); border:1px solid var(--line); border-top:3px solid var(--cc); border-radius:8px; display:flex; flex-direction:column; min-width:0}
 .col > h2{margin:0; padding:8px 10px; font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; display:flex; gap:8px; align-items:center; cursor:pointer; user-select:none}
+.col > h2 .hd{display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; text-wrap:balance}   /* HUB840: the count on its own line under the name */
 .col > h2 .n{font-family:var(--f-mono); color:var(--muted); font-weight:400}
 .col > h2 .tw{margin-left:auto; color:var(--muted); font-size:.9rem}
 .col .hint{font-size:.75rem; color:var(--muted); padding:0 10px 6px; margin:0}
@@ -3252,7 +3253,7 @@ function buildCol(col, host, inCol, listAll, lane, ctx){
     ? el("button",{type:"button", class:"rankbtn", title:"Auto: re-apply the rules: the cards the hub placed are placed again (P1 first, then the project level); pinned cards keep their places" + (filt.j ? " (this project's cards only)" : ""),
         onclick:ev=>{ ev.stopPropagation(); reapplyRules(); }, onkeydown:ev=>ev.stopPropagation()}, "Auto") : null;   // HUB764: the label
   const rdy = readyNote(col.k, inCol);
-  const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, col.name, el("span",{class:"n"}, (listAll.length===total?String(total):listAll.length+" ("+(total-listAll.length)+" hidden)") + rdy), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
+  const h = el("h2",{tabindex:"0", "aria-expanded":String(!isC)}, el("span",{class:"hd"}, col.name, el("span",{class:"n"}, (listAll.length===total?String(total):listAll.length+" ("+(total-listAll.length)+" hidden)") + rdy)), rankBtn, el("span",{class:"tw"}, isC?"\u25B8":"\u25BE"));
   const tog = ()=>{ isC?collapsed.delete(col.k):collapsed.add(col.k); ls("kb.collapsed",[...collapsed]); render(); };
   h.addEventListener("click", tog); h.addEventListener("keydown", ev=>{ if(ev.target===h && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); tog(); } });
   sec.append(h);
