@@ -178,6 +178,7 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .main.ecol .qfloat{grid-column:2}
 .ffbox{display:grid; gap:6px; padding:6px 0}
 .ffbox select{width:100%; font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 8px}
+.ffbox .ffclr{justify-content:center}   /* HUB759: the last item of the filter box */
 .qfpop .frow{display:flex; align-items:center; gap:6px}   /* HUB494: a filter and its count */
 .epics h2 .fwrap{margin-left:auto; text-transform:none; letter-spacing:0}
 .epics h2 .fpop{left:auto; right:0}
@@ -1224,6 +1225,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
         <div id="ffpop" class="ffbox" role="group" aria-label="Filters">
           <select id="fp" aria-label="Priority filter"><option value="">All priorities</option><option value="P0">P0 Urgent</option><option value="1">P1 Critical</option><option value="2">P2 High</option><option value="3">P3 Normal</option><option value="4">P4 Low</option><option value="0">No priority</option></select>
           <select id="fy" aria-label="Issue type filter"><option value="">All types</option></select>
+          <button type="button" id="ffclr" class="fbtn ffclr" title="Clear priority, type, theme, epic and the search box's ticked filters; the search text stays" disabled>Clear Filters</button>
         </div>
       <span class="fwrap">
         <button type="button" id="fcols" class="fbtn" aria-haspopup="true" aria-expanded="false" title="View settings: swimlanes and which columns show">
@@ -3567,8 +3569,16 @@ const FSTEP = {fq: ["Open questions", openQ], fbl: ["Blocked", cardBlocked], fx:
 function fstepCards(k){ return [...cards.values()].filter(c => inProject(c) && FSTEP[k][1](c)); }
 function ffcount(){   // HUB500: the counts leave out Parked and Done cards
    const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); const b = $("#ffcount"); b.hidden = !n; b.textContent = n ? String(n) : "";
-   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.x ? 1 : 0), s = $("#qffcount"); s.hidden = !m; s.textContent = m ? String(m) : ""; }
+   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.x ? 1 : 0), s = $("#qffcount"); s.hidden = !m; s.textContent = m ? String(m) : "";
+   $("#ffclr").disabled = !(n || m || filt.t || filt.e); }   // HUB759: nothing to clear
 $("#ffpop").addEventListener("change", ffcount); ffcount();
+// HUB759: Clear Filters: every filter but the search text, the project and the view settings
+$("#ffclr").addEventListener("click", ()=>{
+  Object.assign(filt, {p:"", y:"", t:"", e:"", qo:false, bl:false, x:false});
+  for(const id of ["fp", "fy"]) $("#" + id).value = "";
+  for(const id of ["fq", "fbl", "fx"]) $("#" + id).checked = false;
+  qIdx = -1; syncFilters(); qUpdate(false); qBtnState();
+});
 function setProject(j){   // the project switcher; an epic or a theme of another project is dropped
   filt.j = j;
   if(filt.e && !epicInProject(filt.e)) filt.e = "";
