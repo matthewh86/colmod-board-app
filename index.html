@@ -1534,7 +1534,7 @@ function pendTab(ch){
   if(artDocs.has(ch.card)) return "artifacts";
   const f = String(ch.field);
   if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused.") || f === "hibernate")) return "pace";   // HUB492; HUB571: Pause projects is on the Pace tab
-  if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model" || f.startsWith("machine."))) return "pace";   // HUB571, HUB726
+  if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model" || f.startsWith("exarch.kind_models.") || f.startsWith("machine."))) return "pace";   // HUB571, HUB726, HUB883
   if(ch.card === "hub" && f.startsWith("jobs.run.")) return "status";   // HUB506: a machine's Jobs toggle (Machines tab)
   if(f.startsWith("ans.") || f.startsWith("rule.") || f.startsWith("step.") || sessDocs.has(ch.card)) return "decisions";
   return "board";
@@ -1571,6 +1571,7 @@ function changeText(ch){
   if(f.startsWith("streams.paused.")) return f.slice(15) + " streams " + (v ? "paused" : "resumed");   // HUB488
   if(f.startsWith("jobs.run.")) return f.slice(9) + " jobs " + (v ? "on" : "off");   // HUB506
   if(f === "exarch.model") return "default model: " + String(v);
+  if(f.startsWith("exarch.kind_models.")) return f.slice(19) + " runs model: " + String(v);   // HUB883
   if(f.startsWith("machine.")) return ((MACHINE_LIMITS.find(L => "machine." + L.k === f) || {}).name || f.slice(8)) + ": " + String(v);   // HUB726
   if(f === "exarch.plan") return "plan " + (v && v.act === "approve" ? "approved" : "discarded");
   if(f === "exarch.triage") return "triage request: " + (v && v.kind) + " " + (v && String(v.act).replace(/_/g, " "));
@@ -2660,6 +2661,29 @@ function defaultModelSec(){   // the Hub tab, under the pace
   seg.addEventListener("pointerleave", () => { const f = document.activeElement; say(seg.contains(f) && f.dataset ? MODELS[[...seg.children].indexOf(f)] || cur : cur); });
   say(cur);
   return [el("h3",{}, "Default stream model"), el("div",{}, seg), help];
+}
+// HUB883: the model each kind of Exarch AI run starts on (exarch.kind_models.<kind> on card hub, hub/exarch/packet.py
+// model_of); Default is the kind's own model. Every worker kind but the merger; card builds keep the default model above
+const KIND_MODEL_DEFAULTS = {desk: "haiku", answer: "haiku", suggest: "haiku", plan: "sonnet", draft: "haiku", refine: "sonnet",
+  check: "sonnet", detail: "sonnet", lead: "sonnet", leadchat: "sonnet"};
+const KIND_MODEL_CHOICES = ["default", "haiku", "sonnet", "opus", "fable"];
+function kindModel(k){   // the change on its way, else the node's setting in the export, else the kind's own
+  let m = hubStatus && hubStatus.exarch && hubStatus.exarch.kind_models && hubStatus.exarch.kind_models[k];
+  for(const ch of changes.values()) if(ch.card === "hub" && ch.field === "exarch.kind_models." + k) m = ch.value;
+  m = String(m || "default").toLowerCase();
+  return KIND_MODEL_CHOICES.includes(m) ? m : "default";
+}
+function kindModelsSec(){   // the Hub tab, under the default stream model
+  const cap = m => m[0].toUpperCase() + m.slice(1);
+  const rows = Object.keys(KIND_MODEL_DEFAULTS).map(k => {
+    const cur = kindModel(k);
+    return el("div",{class:"row kmrow"}, el("span",{class:"lbl"}, k),
+      el("span",{class:"seg mdl", role:"group", "aria-label":"Model of " + k + " runs"}, ...KIND_MODEL_CHOICES.map(m => el("button",{type:"button",
+        "aria-pressed":String(m === cur), disabled:readOnly ? true : null,
+        onclick:ev => { ev.stopPropagation(); if(m !== cur){ change({id: "hub", upd: null}, "exarch.kind_models." + k, m); renderPaceTab(); } }},
+        m === "default" ? "Default (" + cap(KIND_MODEL_DEFAULTS[k]) + ")" : cap(m)))));
+  });
+  return [el("h3",{}, "Run models"), el("p",{class:"note"}, "The model each kind of Exarch AI run starts on. Default is the kind's own; card builds and merges keep their own rule."), ...rows];
 }
 let lastFocus = null;
 // >>> comment-drafts (tests/test_app.py runs this block)
@@ -6277,7 +6301,7 @@ function usageSection(host){
   const {u, pace, wins} = usageNow();
   const rw = usageRunway(u), cr = usageCredits(u), ex = usageExtra(u);
   addKids(host, el("h2",{}, "Pace"),
-    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection(), machineSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
+    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection(), machineSection()), el("div",{class:"modelcol"}, ...defaultModelSec(), ...kindModelsSec())),   // HUB395: the limits and the default model under the pace
     el("h2",{}, "Usage"),
     fableOffText(u) ? el("p",{class:"note fableoff", role:"status"}, "⚠️ " + fableOffText(u)) : null,   // HUB877
     ex ? el("div",{class:"row small"}, extraBudgetInput(u)) : null,   // HUB602: the Budget value selector right under the Usage heading
