@@ -2424,6 +2424,7 @@ function cardEl(c, full=false){
   const opts = Array.isArray(c.opts) ? c.opts.filter(o=>o && o.id) : [];
   const ans = (c.ans && typeof c.ans === "object") ? c.ans : {};
   const ansv = k => edVal(c, "ans." + k, ans[k]);   // HUB293: the answer as edited (not yet saved), else the board's
+  const decBoxes = [];   // HUB422: the card window's Decisions and Questions sit under the Save bar, directly above Activity
   if(opts.length){
     const done = opts.filter(o=>hasAns(ans[o.id])).length;
     if(!full){
@@ -2484,7 +2485,7 @@ function cardEl(c, full=false){
           ...past.map(o => el("div",{class:"pd"}, el("span",{class:"pdq"}, didTag(o), linkify(o.q)), el("span",{class:"pda"}, answerOf(o), viaEl(o, ans)))),
           foldEl("edit:"+c.id, "Change an answer", "pedit", ...past.map(optEl))));
       }
-      e.append(box);
+      decBoxes.push(box);
     }
   } else if(c.q && !qList(c).length) e.append(full ? el("div",{class:"qb"}, linkify(c.q)) : el("div",{class:"labs"}, el("span",{class:"lab"}, "Question")));
   const qs = qList(c);
@@ -2505,7 +2506,7 @@ function cardEl(c, full=false){
       for(const x of qs) if(!qDone("q:"+x.id)) box.append(qEl(x));
       const pastQ = qs.filter(x=>qDone("q:"+x.id));
       if(pastQ.length) box.append(foldEl("pastq:"+c.id, "Earlier answers ("+pastQ.length+")", "past", ...pastQ.map(qEl)));
-      e.append(box);
+      decBoxes.push(box);
     }
   }
   // activity log = [{ts, t, img?: ["media/..png", ...]}] appended as work goes on (newest shown first, like Jira).
@@ -2605,6 +2606,7 @@ function cardEl(c, full=false){
       el("span",{class:"cspin", id:"cmtspin", role:"status", "data-card":c.id, hidden:!cmtSending(c.id), title:"Your comment is on its way to the board"}, "Saving")));
     more.append(ta);
     if(!readOnly && cards.has(c.id)) more.append(edBarEl(c));   // HUB293
+    more.append(...decBoxes);   // HUB422: under Save, above Activity
     if(actBox) more.append(actBox);   // HUB401
     e.append(more); return e;
   }
