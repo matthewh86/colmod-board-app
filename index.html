@@ -5973,6 +5973,12 @@ function nowRunoutRows(u, rw, when, wins, c){
     changes: "An overflow run starts or ends; the month turns (" + c.month + ")"});
   return rows;
 }
+// HUB877: the usage panel's Fable off line, the export's usage.fable_off ("Fable off: weekly Fable limit at N %, until ...", null while
+// Fable is on), with what it means; null while Fable is on
+function fableOffText(u){
+  const f = u && typeof u.fable_off === "string" ? u.fable_off.trim() : "";
+  return f ? f + ". Nothing the hub starts runs on Fable (its Fable picks run on Opus); name another model for the agents you start." : null;
+}
 // <<< hub-tab
 function nowRunoutTable(u, rw, wins, c){
   const rows = nowRunoutRows(u, rw, fmtTime, wins, c);
@@ -6273,6 +6279,7 @@ function usageSection(host){
   addKids(host, el("h2",{}, "Pace"),
     el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection(), machineSection()), el("div",{class:"modelcol"}, ...defaultModelSec())),   // HUB395: the limits and the default model under the pace
     el("h2",{}, "Usage"),
+    fableOffText(u) ? el("p",{class:"note fableoff", role:"status"}, "⚠️ " + fableOffText(u)) : null,   // HUB877
     ex ? el("div",{class:"row small"}, extraBudgetInput(u)) : null,   // HUB602: the Budget value selector right under the Usage heading
     el("h3",{}, "Budget"),
     budgetPanel(u, wins, cr, ex, pace),   // HUB437: one curve of the whole budget, then the Sync popup's breakdown
