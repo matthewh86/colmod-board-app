@@ -590,7 +590,7 @@ body.noconn .bar, body.noconn .main, body.noconn #empty{display:none}
 .mcard h3.mn{margin:0; font:600 1.05rem/1.3 var(--f-body); text-transform:capitalize; letter-spacing:0; color:var(--ink)}   /* HUB480: a real h3 under the tab's h2; a class, so .status h3 does not restyle it */   /* HUB478: a machine's title is a section heading (HUB438), not the display font */
 .mach.rows{grid-template-columns:1fr}
 /* HUB263: the Decisions tab's headings step down in size, weight and colour: the page's title, then each section
-   (Manual actions, Past manual actions, Decisions), then its parts (Active, Snoozed, Your steps), then a project's
+   (Manual actions, Past manual actions, Decisions), then its parts (Active, Snoozed), then a project's
    group; a rule between the sections */
 #decisions h3.inactive{margin:10px 0 0}
 /* HUB777: a decision's id (DEC-<n>), to name it by in chat; how an answer came (from chat, withdrawn) */
@@ -8198,13 +8198,18 @@ function tabBadge(id, label, n){   // a tab's count: a red circle with the numbe
   tab.replaceChildren(label, n ? el("span",{class:"badge", "aria-label":n + " open"}, n > 99 ? "99+" : String(n)) : "");
 }
 // HUB220 (the user, 2026-11-19): the manual actions are a section of the Decisions page, after its questions and
-// before the past decisions; the Manual actions tab is gone. The cards' steps for the user (HUB139 listed them here
-// too) are on the same page under "Your steps", so this section holds the manual actions alone. Its open count is
-// part of the Decisions tab's badge.
+// before the past decisions; the Manual actions tab is gone. Its open count is part of the Decisions tab's badge.
+// HUB933 (the user, 2026-12-14): a card's open step for the user (HUB27) is a manual action too: it is listed here with
+// the others (the same Done, linked to its card, counted with them) and has no block of its own; the card still
+// waits on it. A Parked card's step stays folded with the Parked cards' decisions, not counted.
 // HUB238 (the user, 2026-11-19): the page's order is Manual actions (Active, Snoozed), Decisions (Active, Past decisions),
 // Past manual actions: two hosts, the last one kept apart from the first
 const manHost = el("section",{id:"manual", class:"mansec", "aria-label":"Manual actions"});
-function manOpen(){ return [...manDocs.values()].filter(d => !manDone(d) && !manSnoozed(d)).length; }
+function manSteps(){   // HUB933: the open steps of the live, unparked cards in the project shown, as manual-action rows
+  return [...cards.values()].filter(c => c.col !== "park" && inProject(c)).flatMap(c => openSteps(c).map(s =>
+    ({id: c.id + " · " + s.id, t: s.step, card: c.id, project: cardProject(c), added: s.asked || "", step: s.id, c})));
+}
+function manOpen(){ return [...manDocs.values()].filter(d => !manDone(d) && !manSnoozed(d)).length + manSteps().length; }
 function renderManual(){   // a fault in this section must never stop the board from drawing
   if(filt.tab !== "decisions") return;
   try { drawManual(manHost); }
@@ -8226,13 +8231,14 @@ function cardLink(id){
 }
 function manCardBtn(id){ return cardLink(id); }
 function drawManual(host){   // Active, then INACTIVE: Snoozed and Past manual actions (HUB435)
-  const all = [...manDocs.values()];
-  const sig = JSON.stringify([readOnly, loaded, all.map(d => [d.id, d.t, d.d, d.project, d.card, d.machine, d.added, d.done_at, d.note, manDone(d), manSnoozed(d)])]);
+  const all = [...manDocs.values()], steps = manSteps();
+  const sig = JSON.stringify([readOnly, loaded, all.map(d => [d.id, d.t, d.d, d.project, d.card, d.machine, d.added, d.done_at, d.note, manDone(d), manSnoozed(d)]),
+    steps.map(d => [d.id, d.t, d.project, d.added])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
   host.dataset.sig = sig;
   host.replaceChildren();
-  if(!all.length) return;   // nothing recorded: no section
-  const open = all.filter(d => !manDone(d) && !manSnoozed(d)).sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")) || String(a.id).localeCompare(String(b.id)));
+  if(!all.length && !steps.length) return;   // nothing recorded: no section
+  const open = all.filter(d => !manDone(d) && !manSnoozed(d)).concat(steps).sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")) || String(a.id).localeCompare(String(b.id)));
   const snoozed = all.filter(manSnoozed).sort((a, b) => String(b.snoozed_at || "").localeCompare(String(a.snoozed_at || "")) || String(a.id).localeCompare(String(b.id)));
   const done = all.filter(manDone).sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")));
   host.append(el("h2",{}, "Manual actions"), el("h3",{}, "Active"));
@@ -8246,6 +8252,11 @@ function drawManual(host){   // Active, then INACTIVE: Snoozed and Past manual a
     const rows = groups.get(k).map(d => {
       const btn = el("button",{type:"button", class:"artbtn"}, "Done");
       btn.disabled = readOnly;
+      if(d.step){   // HUB933: a card's step: Done marks the step done (change step.<id>), the card stops waiting on it
+        btn.addEventListener("click", () => { markStep(d.c, d.step, true); renderManual(); });
+        return el("tr",{}, el("td",{}, el("span",{}, d.t), el("div",{class:"note"}, "A step " + d.card + " waits on")),
+          el("td",{}, manCardBtn(d.card)), el("td",{}, ""), el("td",{}, manDay(d.added)), el("td",{}, btn, " ", pendNote(d.card, d.step, "step.")));
+      }
       btn.addEventListener("click", () => { change(d, "done", true); renderManual(); renderDecisions(); });
       const zz = el("button",{type:"button", class:"artbtn", title:"Put it aside: it moves to Snoozed and gives no notification"}, "Snooze");
       zz.disabled = readOnly;
@@ -8394,12 +8405,11 @@ function drawDecisions(){
   const sess = [...sessDocs.values()].filter(d => { const o = sessOpen(d); return (!filt.j || !d.project || d.project === filt.j) && o.opts.length + o.qs.length; });
   const n = list.reduce((s,c) => s + Math.max(1, openQuestions(c).length), 0)
           + sess.reduce((s,d) => { const o = sessOpen(d); return s + o.opts.length + o.qs.length; }, 0);
-  // Decisions: the user's steps count too, so the tab never says nothing waits while a step is open (HUB27)
-  const allSteps = [...cards.values()].filter(c => openSteps(c).length && inProject(c)).sort((a,b) => priKey(a.pri)-priKey(b.pri) || a.id.localeCompare(b.id));
-  const stepCards = allSteps.filter(c => c.col !== "park"), parkedSteps = allSteps.filter(c => c.col === "park");
+  // HUB933: the user's open steps are counted and listed with the Manual actions (manOpen); a Parked card's stay folded below
+  const parkedSteps = [...cards.values()].filter(c => c.col === "park" && openSteps(c).length && inProject(c)).sort((a,b) => priKey(a.pri)-priKey(b.pri) || a.id.localeCompare(b.id));
   const nParked = parkedQs.reduce((s,c) => s + Math.max(1, openQuestions(c).length), 0) + parkedSteps.reduce((s,c) => s + openSteps(c).length, 0);
   const finds = hubFindings(), nFind = finds.length;   // HUB609
-  const nSteps = stepCards.reduce((s,c) => s + openSteps(c).length, 0), nMan = manOpen(), total = n + nSteps + nMan + nFind;   // HUB220
+  const nMan = manOpen(), total = n + nMan + nFind;   // HUB220, HUB933 (nMan holds the steps)
   tabBadge("tab-decisions", "Decisions", total);
   const host = document.getElementById("decisions");
   if(!host || host.hidden) return;
@@ -8421,19 +8431,17 @@ function drawDecisions(){
   host.dataset.sig = sig;
   if(host.offsetHeight) host.style.minHeight = host.offsetHeight + "px";      // the page keeps its height while the tab is rebuilt
   window.requestAnimationFrame(() => { host.style.minHeight = ""; if(!host.hidden) window.scrollTo(keepX, keepY); });
-  host.replaceChildren(el("h2",{}, total ? "Decisions: " + [nFind ? nFind+(nFind===1?" triage item":" triage items") : "", nSteps ? nSteps+(nSteps===1?" step":" steps") : "", n ? n+(n===1?" decision":" decisions") : "", nMan ? nMan+(nMan===1?" manual action":" manual actions") : ""].filter(Boolean).join(", ")
+  host.replaceChildren(el("h2",{}, total ? "Decisions: " + [nFind ? nFind+(nFind===1?" triage item":" triage items") : "", n ? n+(n===1?" decision":" decisions") : "", nMan ? nMan+(nMan===1?" manual action":" manual actions") : ""].filter(Boolean).join(", ")
     : "Nothing is waiting for you"));
   if(nFind) host.append(el("h2",{id:"triagesec"}, "Triage"), el("h3",{}, "Active"),   // HUB628: Triage is a section of its own, first
     el("p",{class:"note"}, readOnly ? "This view is read-only: act on the desktop." : "The Hub's own findings, open while they last: the same detail and actions as the Exarch tab."), findingsEl(finds), el("hr",{class:"secrule"}));
   host.append(manHost, el("hr",{class:"secrule"}));   // HUB238: 1. Manual actions (Active, INACTIVE: Snoozed + Past manual actions, HUB435), kept between redraws (renderManual fills it); HUB263: a rule after it
   host.append(el("h2",{id:"decsec"}, "Decisions"), el("h3",{}, "Active"));
-  if(!nSteps && !sess.length && !list.length && !nParked) host.append(el("p",{class:"note"}, "No decision is waiting on you."));
-  if(nSteps) host.append(el("h3",{}, "Your steps"),
-    el("p",{}, readOnly ? "This view is read-only: mark a step done on the desktop." : "Something only you can do; a card waits on it. Press Done when it is done."), stepsEl(stepCards));
+  if(!sess.length && !list.length && !nParked) host.append(el("p",{class:"note"}, "No decision is waiting on you."));
   for(const d of sess) host.append(el("h3",{}, "Claude session " + (d.session || d.id)),
     el("p",{}, readOnly ? "This view is read-only: answer on the desktop." : "Your answer is sent to this session."), sessEl(d));
   if(list.length){
-    if(sess.length || nSteps) host.append(el("h3",{}, "Questions on cards"));
+    if(sess.length) host.append(el("h3",{}, "Questions on cards"));
     host.append(cardDecisionsEl(list));
   }
   host.append(el("h3",{class:"inactive"}, "INACTIVE"));   // HUB435: Parked and Past decisions
