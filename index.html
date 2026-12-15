@@ -515,14 +515,13 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .assignedto{font-weight:600}
 .edbar{position:sticky; bottom:-16px; background:var(--surface); padding:8px 0; border-top:1px solid var(--line); align-items:center; gap:8px}   /* HUB293: Save at the bottom of the card editor */
 .eddiff{margin:8px 0; padding-left:18px; max-height:50vh; overflow:auto; overflow-wrap:anywhere}
-.mpanel{width:min(680px,100%); max-height:calc(100dvh - 48px); overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.35); padding:14px 16px 16px; display:grid; gap:10px}
+.mpanel{width:min(1100px,100%); max-height:calc(100dvh - 48px); overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.35); padding:14px 16px 16px; display:grid; gap:10px}
 .mhead{display:flex; align-items:center; gap:8px}
 .mcol{font-size:.75rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); border-left:3px solid var(--cc); padding-left:6px}
 .mclose{margin-left:auto}
 .card.full{cursor:auto; border:0; border-left:4px solid var(--pc,var(--line)); padding:2px 0 2px 12px; font-size:15px}
 .card.full .t{margin:0; font-size:1.1rem; text-wrap:balance}
 .card.full .st,.card.full .d,.card.full .meta{font-size:.9rem}
-.card.full .d{max-width:70ch}
 .card.full .dq .qt{font-size:.9rem}
 .card.full .dq button{font-size:.85rem; padding:5px 9px}
 .card.full textarea{min-height:5em; font-size:.9rem}
@@ -2608,7 +2607,6 @@ function cardEl(c, full=false){
       for(const t of c.tasks) if(t) ul.append(el("li",{class:t.done?"done":""}, el("span",{class:"tick","aria-hidden":"true"}, t.done?"☑":"☐"), el("span",{}, t.t||"")));
       more.append(el("div",{class:"tlist"}, el("div",{class:"th"}, "Tasks", el("span",{}, tdone+"/"+ttotal+" done")), ul));
     }
-    if(c.d) more.append(descEl(String(c.d)));
     more.append(el("div",{class:"meta"}, ...[c.g&&("Group: "+c.g), c.cat&&("Area: "+(areas.get(c.cat)?.name || c.cat)), c.imp&&("Impact: "+c.imp), c.dif&&("Effort: "+c.dif), c.tri&&("Triage: "+c.tri)].filter(Boolean).map(s=>el("span",{},s))));
     const pr = el("div",{class:"row"}, el("span",{class:"lbl"},"Priority"));
     const priV = edVal(c, "pri", c.pri || 0);
@@ -2635,6 +2633,7 @@ function cardEl(c, full=false){
     if(typeof c.stream === "string" && c.stream.trim()) more.append(el("div",{class:"row", id:"streamrow"}, el("span",{class:"lbl"}, "Raised on"), el("span",{class:"assignedto", title:"The chat's own stream this card was raised on (read only, HUB396)"}, c.stream.trim())));   // HUB396
     // HUB117: a comment box; each comment becomes a line in the card's activity (the old note is shown if it has one)
     if(c.un) more.append(el("div",{class:"meta"}, el("span",{}, "Your note: " + c.un)));
+    if(c.d) more.append(descEl(String(c.d)));   // HUB946: below the fields, above the comment box
     // HUB211: the typed text is kept per card (a redraw of the card brings it back). HUB309: it is an unsaved change
     // like the others: nothing is posted on Enter or on leaving the box, only by the card view's Save; Discard drops it
     const ta = el("textarea",{id:"cmtbox", "data-card":c.id, placeholder:"Add a comment to the activity", "aria-label":"Comment", maxlength:"4000",
