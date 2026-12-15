@@ -101,7 +101,7 @@ h1.logo{display:flex; align-items:center; gap:14px; align-self:center; line-heig
 .projsel{width:100%; flex:none; margin:2px 0 4px; font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 8px; cursor:pointer}
 .tabs{display:flex; gap:4px; border-bottom:1px solid var(--line); margin:2px 0 0; position:sticky; top:env(safe-area-inset-top,0px); z-index:6; background:var(--bg); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; max-width:100%}   /* the tabs scroll sideways on a narrow screen; the page never widens (Manual actions was off-screen, 2026-11-17) */
 .tabs::-webkit-scrollbar{display:none}
-.tab .badge{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:6px; border-radius:10px; background:#d93025; color:#fff; font-size:.7rem; font-weight:700; line-height:1; vertical-align:2px; box-sizing:border-box}   /* the open count, a red circle (Decisions, Manual actions) */
+.tab .badge, #decisions h2 .badge{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:6px; border-radius:10px; background:#d93025; color:#fff; font-size:.7rem; font-weight:700; line-height:1; vertical-align:2px; box-sizing:border-box}   /* the open count, a red circle (Decisions, Manual actions) */
 .tab{flex:none; white-space:nowrap; font:inherit; border:0; background:none; padding:8px 14px; cursor:pointer; color:var(--muted); font-weight:600; border-bottom:3px solid transparent; margin-bottom:-1px; min-height:40px}
 .tab[aria-selected=true]{color:var(--accent); border-bottom-color:var(--accent)}
 .bar[hidden]{display:none}
@@ -8236,13 +8236,15 @@ function manSnoozed(doc){   // HUB137: put aside by the user: still open, on the
   }
   return v && !manDone(doc);
 }
+function countBadge(n){ return n ? el("span",{class:"badge", "aria-label":n + " open"}, n > 99 ? "99+" : String(n)) : ""; }
+function countHead(id, label, n){ return el("h2", id ? {id} : {}, label, countBadge(n)); }   // HUB958: a section's own count
 function tabBadge(id, label, n){   // a tab's count: a red circle with the number, none at 0 (the user, 2026-11-17)
   const tab = document.getElementById(id);
   if(!tab) return;
   const sig = label + "|" + n;
   if(tab.dataset.badge === sig) return;
   tab.dataset.badge = sig;
-  tab.replaceChildren(label, n ? el("span",{class:"badge", "aria-label":n + " open"}, n > 99 ? "99+" : String(n)) : "");
+  tab.replaceChildren(label, countBadge(n));
 }
 // HUB220 (the user, 2026-11-19): the manual actions are a section of the Decisions page, after its questions and
 // before the past decisions; the Manual actions tab is gone. Its open count is part of the Decisions tab's badge.
@@ -8288,8 +8290,8 @@ function drawManual(host){   // Active, then INACTIVE: Snoozed and Past manual a
   const open = all.filter(d => !manDone(d) && !manSnoozed(d)).concat(steps).sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")) || String(a.id).localeCompare(String(b.id)));
   const snoozed = all.filter(manSnoozed).sort((a, b) => String(b.snoozed_at || "").localeCompare(String(a.snoozed_at || "")) || String(a.id).localeCompare(String(b.id)));
   const done = all.filter(manDone).sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")));
-  host.append(el("h2",{}, "Manual actions"), el("h3",{}, "Active"));
-  host.append(el("p",{class:"note"}, (open.length ? `${open.length} manual action${open.length === 1 ? "" : "s"} only you can do. Tick one off with Done once it is done, or Snooze it to put it aside without a notification.`
+  host.append(countHead("", "Manual actions", open.length), el("h3",{}, "Active"));
+  host.append(el("p",{class:"note"}, (open.length ? `Only you can do these. Tick one off with Done once it is done, or Snooze it to put it aside without a notification.`
     : "No manual action is waiting on you.") + (snoozed.length ? ` ${snoozed.length} snoozed.` : "")));
   const groups = new Map();
   for(const d of open){ const k = String(d.project || ""); if(!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
@@ -8478,12 +8480,12 @@ function drawDecisions(){
   host.dataset.sig = sig;
   if(host.offsetHeight) host.style.minHeight = host.offsetHeight + "px";      // the page keeps its height while the tab is rebuilt
   window.requestAnimationFrame(() => { host.style.minHeight = ""; if(!host.hidden) window.scrollTo(keepX, keepY); });
-  host.replaceChildren(el("h2",{}, total ? "Decisions: " + [nFind ? nFind+(nFind===1?" triage item":" triage items") : "", n ? n+(n===1?" decision":" decisions") : "", nMan ? nMan+(nMan===1?" manual action":" manual actions") : ""].filter(Boolean).join(", ")
-    : "Nothing is waiting for you"));
-  if(nFind) host.append(el("h2",{id:"triagesec"}, "Triage"), el("h3",{}, "Active"),   // HUB628: Triage is a section of its own, first
+  host.replaceChildren();
+  if(!total) host.append(el("h2",{}, "Nothing is waiting for you"));   // HUB958: the counts sit beside each section's heading
+  if(nFind) host.append(countHead("triagesec", "Triage", nFind), el("h3",{}, "Active"),   // HUB628: Triage is a section of its own, first
     el("p",{class:"note"}, readOnly ? "This view is read-only: act on the desktop." : "The Hub's own findings, open while they last: the same detail and actions as the Exarch tab."), findingsEl(finds), el("hr",{class:"secrule"}));
   host.append(manHost, el("hr",{class:"secrule"}));   // HUB238: 1. Manual actions (Active, INACTIVE: Snoozed + Past manual actions, HUB435), kept between redraws (renderManual fills it); HUB263: a rule after it
-  host.append(el("h2",{id:"decsec"}, "Decisions"), el("h3",{}, "Active"));
+  host.append(countHead("decsec", "Decisions", n), el("h3",{}, "Active"));
   if(!sess.length && !list.length && !nParked) host.append(el("p",{class:"note"}, "No decision is waiting on you."));
   for(const d of sess) host.append(el("h3",{}, "Claude session " + (d.session || d.id)),
     el("p",{}, readOnly ? "This view is read-only: answer on the desktop." : "Your answer is sent to this session."), sessEl(d));
