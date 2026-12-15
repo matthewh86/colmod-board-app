@@ -369,7 +369,6 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .dq button[aria-pressed="true"]::selection,.dq button[aria-pressed="true"] *::selection{background:var(--surface); color:var(--q)}
 .dq .hint{font-size:.7rem; color:var(--muted)}
 .chip{display:inline-flex; align-items:center; gap:4px; font-size:.7rem; font-weight:500; padding:1px 7px; border-radius:999px; background:hsl(var(--h) var(--chip-s) var(--chip-l)); color:var(--chip-ink); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis}
-.eedit.epicedit{position:static; display:inline-block; opacity:.7; vertical-align:middle}   /* HUB311: beside the card's epic */
 .epedit select{font:inherit; max-width:60vw}
 .chipedit{position:relative; cursor:pointer; padding-right:8px}
 .chipedit:hover,.chipedit:focus-within{outline:2px solid hsl(var(--h) 60% 45%); outline-offset:1px}
@@ -498,6 +497,8 @@ img.zoom:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .card .more{display:none; gap:8px; border-top:1px dashed var(--line); padding-top:6px; margin-top:2px; cursor:auto}
 .card.open .more{display:grid}
 .card .d{font-size:.8rem; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; display:grid; gap:6px}
+.card .d.md{white-space:normal; display:block} .card .d.md > *{margin:0 0 6px} .card .d.md ul, .card .d.md ol{padding-left:1.4em} .card .d.md h3, .card .d.md h4, .card .d.md h5, .card .d.md h6{font-size:.9rem}   /* HUB947: the description is Markdown */
+.card .d.md pre{white-space:pre-wrap} .chip.epchip{cursor:pointer; border:0; font:inherit}
 .card .meta{font-size:.75rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:2px 10px}
 .row{display:flex; flex-wrap:wrap; gap:4px; align-items:center}
 .row .lbl{font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); min-width:52px}
@@ -1475,6 +1476,7 @@ function rebuild(){
       c.log_n = (Number(c.log_n) || 0) + 1;
     }
     else if(f === "blocked") c.blk = ch.value || "";   // HUB222: blocked (or unblocked) here
+    else if(f === "triage") c.tri = ch.value || "";   // HUB947: the board's short name
     else if(f === "release") c.hand_placed = "";   // HUB678: a release on its way: shown unpinned already
     else if(f === "project"){   // HUB350: the epic goes with it; an area of another project is cleared
       c.project = ch.value;
@@ -1561,6 +1563,7 @@ function changeText(ch){
   if(f.startsWith("rule.")) return "rule behind the answer: " + String(v || "").slice(0, 80);   // HUB716
   if(f === "column") return "moved to " + (COL_NAME[COL_BY_NAME[v] || v] || v);
   if(f === "pri") return "priority " + (v ? PRI[v] || v : "none");
+  if(f === "triage") return "triage " + (v || "none");   // HUB947
   if(f === "type") return "type: " + String(v);   // HUB349
   if(f === "project") return "project: " + (projects.get(v)?.name || String(v));   // HUB350
   if(f === "model") return "model: " + String(v || "auto");   // HUB337
@@ -1884,6 +1887,7 @@ function write(id, patch, quiet){   // returns true when the patch became change
   if(patch.ans) for(const [k, v] of Object.entries(patch.ans)) change(base, "ans." + k, v);
   if(patch.rule) for(const [k, v] of Object.entries(patch.rule)) change(base, "rule." + k, v);   // HUB716
   if(patch.pri !== undefined) change(base, "pri", patch.pri);
+  if(patch.tri !== undefined) change(base, "triage", patch.tri);   // HUB947
   if(patch.model !== undefined) change(base, "model", patch.model);   // HUB337
   if(patch.un !== undefined) change(base, "un", patch.un);
   if(patch.comment) change(base, "comment", patch.comment);
@@ -2121,9 +2125,22 @@ function mdInline(raw){
   s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer" class="tlink">' + t + "</a>");
   s = s.replace(/\*\*([^*\n]+)\*\*|__([^_\n]+)__/g, (_, a, b) => "<strong>" + (a || b) + "</strong>");
   s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)|(^|[^_\w])_([^_\n]+)_(?![_\w])/g, (_, p1, a, p2, b) => (p1 || p2 || "") + "<em>" + (a || b) + "</em>");
-  s = s.split(/(<a [^>]*>.*?<\/a>|<[^>]+>|\u0001\d+\u0001)/).map((seg, k) => k % 2 || typeof CARD_LINK_OK !== "function" ? seg   // HUB419: card ids outside links and code
-    : seg.replace(/\b[A-Z]{2,}\d+\b/g, id => CARD_LINK_OK(id) ? '<a href="#" class="tlink cardlink" data-card="' + id + '">' + id + "</a>" : id)).join("");
+  s = s.split(/(<a [^>]*>.*?<\/a>|<[^>]+>|\u0001\d+\u0001)/).map((seg, k) => k % 2 ? seg : mdBare(seg)).join("");   // HUB419: card ids outside links and code
   return s.replace(/\u0001(\d+)\u0001/g, (_, i) => codes[+i]);
+}
+// HUB947: a bare http(s) address in escaped text becomes a link (its trailing punctuation stays text); card ids elsewhere
+const MD_URL = /https?:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s<>])+/g;
+function mdIds(s){ return typeof CARD_LINK_OK !== "function" ? s : s.replace(/\b[A-Z]{2,}\d+\b/g, id => CARD_LINK_OK(id) ? '<a href="#" class="tlink cardlink" data-card="' + id + '">' + id + "</a>" : id); }
+function mdBare(seg){
+  let out = "", j = 0, m;
+  const rx = new RegExp(MD_URL.source, "g");
+  while((m = rx.exec(seg))){
+    let u = m[0];
+    while(/[.,;:!?)\]}]$/.test(u) && !(u.endsWith(")") && u.includes("("))) u = u.slice(0, -1);
+    out += mdIds(seg.slice(j, m.index)) + '<a href="' + u + '" target="_blank" rel="noopener noreferrer" class="tlink">' + u + "</a>";
+    j = m.index + u.length; rx.lastIndex = j;
+  }
+  return out + mdIds(seg.slice(j));
 }
 function mdRender(text){
   const lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n"), out = [];
@@ -2140,7 +2157,11 @@ function mdRender(text){
     if((m = /^(#{1,6})\s+(.*)$/.exec(ln))){ const n = Math.min(6, m[1].length + 2); out.push("<h" + n + ">" + mdInline(m[2]) + "</h" + n + ">"); i++; continue; }
     if((m = LI.exec(ln))){
       const ord = /\d/.test(m[1]), tag = ord ? "ol" : "ul", items = [];
-      while(i < lines.length && (m = LI.exec(lines[i])) && /\d/.test(m[1]) === ord){ items.push("<li>" + mdInline(m[2]) + "</li>"); i++; }
+      while(i < lines.length && (m = LI.exec(lines[i])) && /\d/.test(m[1]) === ord){
+        const parts = [m[2]]; i++;
+        while(i < lines.length && /^\s+\S/.test(lines[i]) && !LI.test(lines[i])) parts.push(lines[i++].trim());   // HUB947: an indented line continues the item
+        items.push("<li>" + parts.map(mdInline).join("<br>") + "</li>");
+      }
       out.push("<" + tag + ">" + items.join("") + "</" + tag + ">"); continue;
     }
     if(/^>\s?/.test(ln)){
@@ -2155,6 +2176,12 @@ function mdRender(text){
   return out.join("");
 }
 function mdEl(text){ const d = el("div",{class:"md"}); d.innerHTML = mdRender(text); return d; }
+// HUB947: a card's description is Markdown; its picture embeds (![[media/...|320]]) become empty slots that descEl fills
+function descHtml(d){
+  const pics = [], rx = /!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g;
+  const text = String(d == null ? "" : d).replace(/\u0002/g, "").replace(rx, (_, name) => { pics.push(name.trim()); return "\u0002" + (pics.length - 1) + "\u0002"; });
+  return {html: mdRender(text).replace(/\u0002(\d+)\u0002/g, (_, n) => '<span class="dpic" data-pic="' + n + '"></span>'), pics};
+}
 // <<< markdown
 
 function linkify(text){
@@ -2222,17 +2249,15 @@ document.addEventListener("click", ev => {
   const a = ev.target && ev.target.closest ? ev.target.closest("a.cardlink[data-card]") : null;
   if(a){ ev.preventDefault(); ev.stopPropagation(); openCard(a.dataset.card); }
 });
-// the description: text, with the vault's picture embeds (![[media/...|320]]) shown as pictures
+// the description: Markdown (HUB947), with the vault's picture embeds (![[media/...|320]]) shown as pictures
 function descEl(d){
-  const p = el("div",{class:"d"}), rx = /!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g;
-  let i = 0, m;
-  const text = s => { s = s.replace(/^\s+|\s+$/g, ""); if(s) p.append(el("span",{}, linkify(s))); };
-  while((m = rx.exec(d))){
-    text(d.slice(i, m.index)); i = rx.lastIndex;
-    const src = mediaImg(m[1].trim());
-    if(src) p.append(pic(src, {alt:"Picture in the description", loading:"lazy", class:"zoom", tabindex:"0", title:"Click to enlarge"}));
+  const {html, pics} = descHtml(d), p = el("div",{class:"d md"});
+  p.innerHTML = html;
+  for(const slot of [...p.querySelectorAll("span.dpic")]){
+    const src = mediaImg(pics[+slot.dataset.pic] || "");
+    if(src) slot.replaceWith(pic(src, {alt:"Picture in the description", loading:"lazy", class:"zoom", tabindex:"0", title:"Click to enlarge"}));
+    else slot.remove();
   }
-  text(d.slice(i));
   return p;
 }
 
@@ -2447,8 +2472,7 @@ function cardEl(c, full=false){
       ? el("span",{class:"epedit", onclick:ev=>ev.stopPropagation()}, es, " ",
           el("button",{type:"button", class:"prim epsave", title:"Send this epic change to the board", onclick:ev=>{ ev.stopPropagation(); if(es.value){ edPut(c, "epic", es.value, c.epic); EPIC_EDIT = null; edSave(); renderModal(); } else { EPIC_EDIT = null; renderModal(); } }}, "Save"), " ",
           el("button",{type:"button", class:"epcancel", onclick:ev=>{ ev.stopPropagation(); EPIC_EDIT = null; if(EDIT.id === c.id) EDIT.v.delete("epic"); renderModal(); }}, "Cancel"))
-      : el("span",{class:"epshow"}, el("span",{class:"chip", style:"--h:"+epHue, title:epP ? epP.blurb||"" : ""}, epP ? epP.name : noEp), " ",
-          el("button",{type:"button", class:"eedit epicedit", title:"Edit this card's epic", "aria-label":"Edit the epic of "+c.id, onclick:ev=>{ ev.stopPropagation(); EPIC_EDIT = c.id; renderModal(); }}, "✎"));
+      : el("span",{class:"epshow"}, el("button",{type:"button", class:"chip epchip", style:"--h:"+epHue, title:(epP && epP.blurb ? epP.blurb + " " : "") + "(click to change the epic)", "aria-label":"Change the epic of "+c.id, onclick:ev=>{ ev.stopPropagation(); EPIC_EDIT = c.id; renderModal(); }}, epP ? epP.name : noEp));   // HUB947: the pill itself opens the select (the edit icon is gone)
     e.append(el("div",{class:"eprow"}, pchip, pchip ? " " : null, tpath2, epPart,
       epP && !editing ? el("button",{type:"button", class:"eplink", title:"Open this epic and its cards", onclick:ev=>{ ev.stopPropagation(); showEpic(epV); }}, "Open epic ›") : null,
       notes.length ? el("div",{class:"projnote", role:"status"}, notes.join(" ")) : null));
@@ -2607,11 +2631,16 @@ function cardEl(c, full=false){
       for(const t of c.tasks) if(t) ul.append(el("li",{class:t.done?"done":""}, el("span",{class:"tick","aria-hidden":"true"}, t.done?"☑":"☐"), el("span",{}, t.t||"")));
       more.append(el("div",{class:"tlist"}, el("div",{class:"th"}, "Tasks", el("span",{}, tdone+"/"+ttotal+" done")), ul));
     }
-    more.append(el("div",{class:"meta"}, ...[c.g&&("Group: "+c.g), c.cat&&("Area: "+(areas.get(c.cat)?.name || c.cat)), c.imp&&("Impact: "+c.imp), c.dif&&("Effort: "+c.dif), c.tri&&("Triage: "+c.tri)].filter(Boolean).map(s=>el("span",{},s))));
+    more.append(el("div",{class:"meta"}, ...[c.g&&("Group: "+c.g), c.cat&&("Area: "+(areas.get(c.cat)?.name || c.cat)), c.imp&&("Impact: "+c.imp), c.dif&&("Effort: "+c.dif)].filter(Boolean).map(s=>el("span",{},s))));
     const pr = el("div",{class:"row"}, el("span",{class:"lbl"},"Priority"));
     const priV = edVal(c, "pri", c.pri || 0);
     for(const p of PRIS) pr.append(el("button",{type:"button", title: p === "P0" ? P0_HINT : null, "aria-pressed":String(priV===p), onclick:ev=>{ev.stopPropagation(); edPut(c, "pri", priV===p?0:p, c.pri || 0); renderModal();}}, PRI[p]));
     more.append(pr);
+    const tr = el("div",{class:"row", id:"trirow", role:"group", "aria-label":"Triage"}, el("span",{class:"lbl"},"Triage"));   // HUB947: kept until Save, like the priority
+    const triV = edVal(c, "tri", c.tri || "");
+    if(readOnly) tr.append(el("span",{}, triV || "(none)"));
+    else for(const t of TRIAGES) tr.append(el("button",{type:"button", class:"tribtn", "aria-pressed":String(triV===t), onclick:ev=>{ev.stopPropagation(); edPut(c, "tri", triV===t ? "" : t, c.tri || ""); renderModal();}}, t));
+    more.append(tr);
     if(c.col !== "done") more.append(modelRow(c));   // HUB337
     const sel = el("select",{"aria-label":"Column", onclick:ev=>ev.stopPropagation(), onchange:ev=>{
       const why = nextProblem(c, ev.target.value);   // HUB622: the old value stays, the reason beside it
@@ -2765,7 +2794,8 @@ function draftBack(ch, doc){
 // HUB293: the card editor holds its changes (EDIT) until the Save button; closing, opening another card or switching
 // tab with changes asks Save or Discard, with a summary of each changed field.
 let EPIC_EDIT = null;   // HUB311: the card whose epic select is open in the card window
-let EDIT = {id: null, v: new Map()};   // the open card's unsaved changes: "epic", "pri", "col", "ans.<id>" -> new value
+let EDIT = {id: null, v: new Map()};   // the open card's unsaved changes: "epic", "pri", "tri", "col", "ans.<id>" -> new value
+const TRIAGES = ["Must", "Should", "Want", "Could", "Later"];   // HUB947: hub/pm/rules.py TRIAGE
 let COL_WHY = null;   // HUB622: {id, why}: the card window's column change just refused, shown beside the field
 function edVal(c, key, cur){ return EDIT.id === c.id && EDIT.v.has(key) ? EDIT.v.get(key) : cur; }
 function edDirty(){ return !!openId && EDIT.id === openId && EDIT.v.size > 0; }
@@ -2784,7 +2814,7 @@ function edDiff(c){   // [{field, was, now}] for each unsaved change
     if(v == null || v === "" || (Array.isArray(v) && !v.length)) return "(none)";
     if(key === "epic") return epics.get(v)?.name || v;
     if(key === "project") return projects.get(v)?.name || v;
-    if(key === "type") return v;
+    if(key === "type" || key === "tri") return v;
     if(key === "comment") return edShort(v);
     if(key === "pri") return v ? (PRI[v] || v) : "(none)";
     if(key === "model") return modelName(v);
@@ -2800,6 +2830,7 @@ function edDiff(c){   // [{field, was, now}] for each unsaved change
     else if(key === "project"){ field = "Project"; was = cardProject(c); }   // HUB350
     else if(key === "type"){ field = "Type"; was = cardKind(c); }   // HUB349
     else if(key === "pri"){ field = "Priority"; was = c.pri || 0; }
+    else if(key === "tri"){ field = "Triage"; was = c.tri || ""; }   // HUB947
     else if(key === "col"){ field = "Column"; was = c.col; }
     else if(key === "model"){ field = "Model"; was = c.model || "auto"; }
     else if(key === "comment"){ field = "Comment"; was = ""; }
@@ -2814,10 +2845,15 @@ function edDiff(c){   // [{field, was, now}] for each unsaved change
   return out;
 }
 function edBarFill(box, c){   // HUB346: a press on a button leaves the focus in the text box: the redraw held back until then would replace the button before its click
-  const n = EDIT.id === c.id ? EDIT.v.size : 0;
+  const n = EDIT.id === c.id ? EDIT.v.size : 0, btn = (cls, title, label, act, always) =>
+    el("button",{type:"button", class:cls, disabled:!n && !always, title, onmousedown:ev=>ev.preventDefault(), onclick:ev=>{ ev.stopPropagation(); act(); }}, label);
+  // HUB947 (the mock-up signed on HUB964): Save and close, Save (the card stays open), Revert (asks, then the card stays
+  // open) and Close (asks when changes are unsaved, then closes); with nothing unsaved only Close can be pressed
   box.replaceChildren(
-    el("button",{type:"button", class:"prim edsave", disabled:!n, title:"Send every change to the board", onmousedown:ev=>ev.preventDefault(), onclick:ev=>{ ev.stopPropagation(); if(edSave()) closeCard(); }}, "Save"),   // HUB401: Save closes the card too
-    el("button",{type:"button", class:"eddiscard", disabled:!n, title:"Throw the changes away", onmousedown:ev=>ev.preventDefault(), onclick:ev=>{ ev.stopPropagation(); edReset(); closeCard(); }}, "Discard"),   // HUB401
+    btn("prim edsaveclose", "Send every change to the board and close the card", "Save and close", () => { if(edSave()) closeCard(); }),
+    btn("edsave", "Send every change to the board; the card stays open", "Save", () => { if(edSave()){ EPIC_EDIT = null; renderModal(); } }),
+    btn("edrevert", "Throw the changes away (asks first); the card stays open", "Revert", () => edGuard(() => { EPIC_EDIT = null; renderModal(); })),
+    btn("edclose", "Close the card (asks first when changes are unsaved)", "Close", () => closeCard(), true),
     el("span",{class:"hint"}, n ? n + (n === 1 ? " unsaved change" : " unsaved changes") : "No unsaved changes"));
 }
 function edBarEl(c){ const box = el("div",{class:"row edbar", id:"edbar"}); edBarFill(box, c); return box; }
@@ -2838,7 +2874,7 @@ function edSave(){   // true when everything was sent (or there was nothing to s
   const c = openId && cards.get(openId);
   if(!c || !edDirty()) return true;
   const patch = {}, ans = {};
-  for(const [k, x] of EDIT.v){ if(k.startsWith("ans.")) ans[k.slice(4)] = x; else if(k.startsWith("rule.")){ if(typeof x === "string" && x) (patch.rule = patch.rule || {})[k.slice(5)] = x; } else if(k === "model" || k === "pri" || k === "epic" || k === "type" || k === "project" || k === "comment") patch[k] = x; }
+  for(const [k, x] of EDIT.v){ if(k.startsWith("ans.")) ans[k.slice(4)] = x; else if(k.startsWith("rule.")){ if(typeof x === "string" && x) (patch.rule = patch.rule || {})[k.slice(5)] = x; } else if(k === "model" || k === "pri" || k === "tri" || k === "epic" || k === "type" || k === "project" || k === "comment") patch[k] = x; }
   if(patch.type !== undefined || patch.project !== undefined){   // HUB349, HUB350: e.g. the epic the card must have is not chosen yet
     const why = cardProblem(c, patch, newCtx());
     if(why){ toast(why); render(); return false; }
@@ -2854,7 +2890,7 @@ function edSave(){   // true when everything was sent (or there was nothing to s
   edReset(); render();
   return true;
 }
-function edPrompt(then){   // unsaved changes: summary, then Save, Discard or Cancel (keep editing)
+function edPrompt(then){   // unsaved changes: summary, then Save, Revert (HUB947: was Discard) or Cancel (keep editing)
   const c = cards.get(openId); if(!c){ then(); return; }
   const rows = edDiff(c);
   const form = edForm("Unsaved changes to " + c.id,
@@ -2862,7 +2898,7 @@ function edPrompt(then){   // unsaved changes: summary, then Save, Discard or Ca
     el("ul",{class:"eddiff"}, ...rows.map(r => el("li",{}, el("b",{}, r.field + ": "), r.was + " → " + r.now))),
     el("div",{class:"acts"},
       el("button",{type:"button", onclick:closeEd}, "Cancel"),
-      el("button",{type:"button", class:"eddiscard", onclick:()=>{ edReset(); closeEd(); then(); }}, "Discard"),
+      el("button",{type:"button", class:"eddiscard", onclick:()=>{ edReset(); closeEd(); then(); }}, "Revert"),
       el("button",{type:"button", class:"prim edsave", onclick:()=>{ if(edSave()){ closeEd(); then(); } }}, "Save")));
   const b = form.querySelector(".edsave"); if(b) b.focus({preventScroll:true});
 }
