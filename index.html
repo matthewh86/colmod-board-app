@@ -354,6 +354,13 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .dq{display:grid; gap:4px}
 .dq .qt{font-size:.8rem; font-weight:600}
 .dq .ch{display:flex; flex-wrap:wrap; gap:4px}
+.dq .chopt{display:flex; flex-direction:column; align-items:center; gap:3px; max-width:100%}   /* HUB945: a picture choice and its enlarge button */
+.dq button.chzoom{font-size:.8rem; padding:2px 10px}
+.decban{font:inherit; font-size:.75rem; font-weight:600; letter-spacing:.03em; justify-self:stretch; text-align:left; cursor:pointer; padding:4px 10px; border-radius:6px; background:var(--q-soft); color:var(--q); border:1px solid var(--q)}   /* HUB945 */
+.decban:hover,.decban:focus-visible{background:var(--q); color:var(--surface)}
+.ctabrow{display:flex; gap:4px; border-bottom:1px solid var(--line)}   /* HUB945: Card | Decisions */
+.ctabrow button{font:inherit; font-weight:600; background:transparent; color:var(--muted); border:0; border-bottom:3px solid transparent; padding:6px 12px; cursor:pointer}
+.ctabrow button[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--accent)}
 .dq button{text-align:left; max-width:100%}
 .dq button.rec{border-style:dashed; border-color:var(--q)}
 .dq button[aria-pressed="true"]{background:var(--q); border-color:var(--q); color:var(--surface); border-style:solid}
@@ -499,6 +506,7 @@ img.zoom:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .row select{font:inherit; font-size:.8rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:2px 4px; min-width:0}
 .card textarea{font:inherit; font-size:.8rem; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:6px; padding:4px 6px; resize:vertical; min-height:2.4em; width:100%}
 .ro .card .row button,.ro .card .row select,.ro .card textarea,.ro .dq button{pointer-events:none; opacity:.6}
+.ro .dq button.chzoom{pointer-events:auto; opacity:1}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.card:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .empty{color:var(--muted); padding:30px 0; text-align:center}
 .modal{position:fixed; inset:0; z-index:20; background:rgba(10,14,20,.55); display:flex; align-items:flex-start; justify-content:center; padding:calc(24px + env(safe-area-inset-top,0px)) 16px 24px; overflow:auto}
@@ -1393,6 +1401,7 @@ const projects = new Map();     // key -> {name,hue,order,id_prefixes,folder}: t
 let readOnly = true, loaded = false, hubStatus = null, meta = {};
 let ansAt = {};   // {card: {question: when it was answered}} (export ans_at, HUB102): Past decisions newest first
 let dragId = null, openId = null, openEpic = null;   // HUB310: openEpic = the epic view shown over the open card
+let openTab = "card";   // HUB945: the card window's tab, "card" or "decs"
 let selMode = false, dragGroup = null, selAnchor = null;
 let drag = null;                 // the card being pressed or dragged (see "card drag")
 const picked = new Set();          // ids selected in select mode
@@ -2332,6 +2341,33 @@ function projectNotes(c, projV, epV){   // what the project change does to the c
   out.push("The id " + c.id + " stays.");
   return out;
 }
+// HUB945: a card with decisions or questions has a Decisions tab; the open ones are counted in a banner
+function hasDecs(c){ return (Array.isArray(c.opts) && c.opts.some(o=>o && o.id)) || qList(c).length > 0; }
+function openDecCount(c){
+  const a = c.ans || {};
+  return (Array.isArray(c.opts) ? c.opts : []).filter(o=>o && o.id && !hasAns(a[o.id])).length
+    + (c.col === "done" ? 0 : qList(c).filter(x=>!String(a[x.id]||"").trim()).length);
+}
+function decBanner(c, go){
+  const n = openDecCount(c);
+  return n ? el("button",{type:"button", class:"decban", title:"Show the open decisions", onclick:go}, n + (n === 1 ? " open decision" : " open decisions")) : null;
+}
+function setCardTab(k){
+  openTab = k; renderModal();
+  const p = $("#modal .mpanel"); if(p) p.scrollTop = 0;
+  const b = $("#modal .ctabrow [data-tab=" + k + "]"); if(b) b.focus({preventScroll:true});
+}
+function cardTabsEl(){
+  const tab = (k, label) => el("button",{type:"button", role:"tab", "data-tab":k, "aria-selected":String(openTab === k), tabindex:openTab === k ? "0" : "-1",
+    onclick:ev=>{ ev.stopPropagation(); setCardTab(k); },
+    onkeydown:ev=>{ if(ev.key === "ArrowLeft" || ev.key === "ArrowRight"){ ev.preventDefault(); setCardTab(k === "card" ? "decs" : "card"); } }}, label);
+  return el("div",{class:"ctabrow", role:"tablist", "aria-label":"Card window"}, tab("card", "Card"), tab("decs", "Decisions"));
+}
+// a picture choice: the choice as it was, and under it a button that enlarges the picture without choosing it
+function zoomChoice(node, label){
+  return el("div",{class:"chopt"}, node, el("button",{type:"button", class:"chzoom", title:"Enlarge picture", "aria-label":"Enlarge picture: " + label,
+    onclick:ev=>{ ev.preventDefault(); ev.stopPropagation(); const im = node.querySelector("img"); if(im && (im.currentSrc || im.src)) viewImg(im.currentSrc || im.src, label); }}, "\u{1F50D} Zoom"));
+}
 function cardEl(c, full=false){
   const kind = full ? edVal(c, "type", cardKind(c)) : cardKind(c);
   const e = el("div",{class:"card"+priClass(c.pri)+(kind?" t-"+kind.toLowerCase():"")+(c._pending&&!full?" pending":"")+(full?" open full":""), tabindex:"0", "data-id":c.id});
@@ -2376,6 +2412,9 @@ function cardEl(c, full=false){
         try{ navigator.clipboard.writeText(why).then(()=>{ ev.target.textContent = "Copied"; }, ()=>{}); }catch(e){} }}, "Copy"))); }
   if(full && stageText(c)) e.append(el("div",{class:"st"}, el("b",{},"Time in each column: "), stageText(c)));
   e.append(el(full ? "h2" : "div",{class:"t"}, c.t||""));   // HUB480: the open card's title is the dialog's heading
+  const titleEl = e.lastChild;
+  const tabRow = full && hasDecs(c) ? cardTabsEl() : null;   // HUB945
+  if(tabRow){ e.append(tabRow); if(openTab !== "decs"){ const b = decBanner(c, ev=>{ ev.stopPropagation(); setCardTab("decs"); }); if(b) e.append(b); } }
   if(streamOf(c)) e.append(el("div",{class:"strm"}, el("span",{class:"lab stream", title:(c.col === "assign" ? "Assigned to " : "Worked on by ") + streamOf(c)}, "▸ " + streamOf(c))));   // HUB379
   if(full){ const rl = releaseLinksEl(c); if(rl) e.append(rl); }   // HUB231
   if(full){ const al = cardArtifactsEl(c); if(al) e.append(al); }   // HUB299
@@ -2428,7 +2467,7 @@ function cardEl(c, full=false){
   if(opts.length){
     const done = opts.filter(o=>hasAns(ans[o.id])).length;
     if(!full){
-      if(done < opts.length) e.append(el("div",{class:"labs"}, el("span",{class:"lab"}, (opts.length-done)+(opts.length-done===1?" decision open":" decisions open"))));   // answered decisions stay in the card window only
+      // answered decisions stay in the card window only; the open ones are the banner below (HUB945)
     } else {
       const box = el("div",{class:"decs", onclick:ev=>ev.stopPropagation()}, el("div",{class:"dh"}, "Decisions", el("span",{}, done+"/"+opts.length+" answered")));
       const optEl = o => {
@@ -2442,16 +2481,18 @@ function cardEl(c, full=false){
               onchange:ev=>{ const on = ev.target.checked, now = cur().filter(x=>x!==ch.v).concat(on ? [ch.v] : []);
                 const want = now.length ? now : (ansv(o.id+OTHER) ? "__other" : []);
                 edPut(c, "ans."+o.id, want, ans[o.id]); renderModal(); }});
-            row.append(el("label",{class:"mch"+(ch.rec?" rec":"")}, cb, src ? pic(src, {alt:label, loading:"lazy"}) : null, " ", label));
+            const lab = el("label",{class:"mch"+(ch.rec?" rec":"")}, cb, src ? pic(src, {alt:label, loading:"lazy"}) : null, " ", label);
+            row.append(src ? zoomChoice(lab, label) : lab);
           }
         } else
         for(const ch of (o.choices||[])){
           const sel = ansv(o.id)===ch.v;
           const src = mediaImg(ch.img);   // choice picture: a media file of the card
           const label = (ch.t || String(ch.v)) + (ch.rec?" (recommended)":"");
-          row.append(el("button",{type:"button", class:(ch.rec?"rec ":"")+(src?"pic":""), "aria-pressed":String(sel), title:ch.rec?"Recommended":"",
+          const btn = el("button",{type:"button", class:(ch.rec?"rec ":"")+(src?"pic":""), "aria-pressed":String(sel), title:ch.rec?"Recommended":"",
             onclick:()=>{ edPut(c, "ans."+o.id, sel ? (ansv(o.id+OTHER) ? "__other" : null) : ch.v, ans[o.id]); renderModal(); }},   // typed text is kept
-            src ? pic(src, {alt:label, loading:"lazy"}) : null, src ? el("span",{}, label) : label));
+            src ? pic(src, {alt:label, loading:"lazy"}) : null, src ? el("span",{}, label) : label);
+          row.append(src ? zoomChoice(btn, label) : btn);
         }
         // typed text (ans[id + OTHER]) sits beside the chosen button as a note; with no button chosen it is the answer
         // (ans[id] = "__other"). Choosing or unchoosing a button never clears it.
@@ -2491,9 +2532,7 @@ function cardEl(c, full=false){
   const qs = qList(c);
   if(qs.length){   // free-text questions: a text field under each, saved when you leave it
     const qdone = qs.filter(x=>String(ans[x.id]||"").trim()).length;
-    if(!full){
-      if(qdone < qs.length) e.append(el("div",{class:"labs"}, el("span",{class:"lab"}, (qs.length-qdone)+(qs.length-qdone===1?" question open":" questions open"))));
-    } else {
+    if(full){
       const box = el("div",{class:"decs", onclick:ev=>ev.stopPropagation()}, el("div",{class:"dh"}, "Questions", el("span",{}, qdone+"/"+qs.length+" answered")));
       const qEl = x => {
         const tid = "qa-"+c.id+"-"+x.id;
@@ -2509,6 +2548,7 @@ function cardEl(c, full=false){
       decBoxes.push(box);
     }
   }
+  if(!full){ const b = decBanner(c, ev=>{ ev.stopPropagation(); if(selMode) toggleSel(c.id, ev.shiftKey); else openCard(c.id, "decs"); }); if(b) e.append(b); }
   // activity log = [{ts, t, img?: ["media/..png", ...]}] appended as work goes on (newest shown first, like Jira).
   // The export carries the latest entries and log_n, how many there are in all.
   let acts = (Array.isArray(c.log) ? c.log : []).filter(a => a && (a.t || a.img));
@@ -2608,7 +2648,15 @@ function cardEl(c, full=false){
     if(!readOnly && cards.has(c.id)) more.append(edBarEl(c));   // HUB293
     more.append(...decBoxes);   // HUB422: under Save, above Activity
     if(actBox) more.append(actBox);   // HUB401
-    e.append(more); return e;
+    e.append(more);
+    if(tabRow){   // HUB945: everything is built either way (drafts and unsaved answers stay); the other tab's parts are hidden
+      if(openTab === "decs"){
+        const top = e.querySelector(".top"), bar = more.querySelector("#edbar");
+        for(const k of e.children) if(k !== top && k !== titleEl && k !== tabRow && k !== more && !(k.className || "").includes("rsel")) k.hidden = true;
+        for(const k of more.children) if(k !== bar && !decBoxes.includes(k)) k.hidden = true;
+      } else for(const k of decBoxes) k.hidden = true;
+    }
+    return e;
   }
   if(c._new){ e.removeAttribute("tabindex"); e.title = "Your new card: the board gives it its id when it has it"; e.append(el("span",{class:"lab pend corner"}, "Syncing")); return e; }   // HUB376: a ghost has no controls
   if(!readOnly) e.append(el("div",{class:"hov place"}, ...placeBtns(c)));   // hover controls: rank within the column
@@ -2821,8 +2869,8 @@ function edPrompt(then){   // unsaved changes: summary, then Save, Discard or Ca
 }
 function edGuard(then){ if(edDirty()) edPrompt(then); else then(); }
 // <<< card-editor
-function openCard(id){
-  const go = () => { EPIC_EDIT = null; if(EDIT.id !== id) edReset(); lastFocus = document.activeElement; openId = id; openEpic = null; renderModal(); const m=$("#modal .mclose"); if(m) m.focus({preventScroll:true}); };
+function openCard(id, tab){
+  const go = () => { EPIC_EDIT = null; if(EDIT.id !== id) edReset(); lastFocus = document.activeElement; openId = id; openEpic = null; openTab = tab === "decs" ? "decs" : "card"; renderModal(); const m=$("#modal .mclose"); if(m) m.focus({preventScroll:true}); };
   if(openId && openId !== id) edGuard(go); else go();
 }
 function showEpic(k){ if(!epics.has(k)) return; openEpic = k; renderModal(); const b = $("#modal .epback"); if(b) b.focus({preventScroll:true}); }   // HUB310
@@ -8533,7 +8581,7 @@ function cardDecisionsEl(list){
   return (el("div",{class:"tblwrap"}, el("table",{class:"st"},
     el("tr",{}, el("th",{},"Card"), el("th",{},"Decision"), el("th",{},"Blocks"), el("th",{},"Column")),
     ...decisionOrder(list).map(c => el("tr",{},
-      el("td",{}, el("button",{type:"button", title:"Open "+c.id+" to answer", onclick:()=>openCard(c.id)}, c.id+(c.pri?" · "+PRI[c.pri]:"")), el("br"), el("small",{}, c.t||"")),
+      el("td",{}, el("button",{type:"button", title:"Open "+c.id+" to answer", onclick:()=>openCard(c.id, "decs")}, c.id+(c.pri?" · "+PRI[c.pri]:"")), el("br"), el("small",{}, c.t||"")),
       el("td",{}, ...(openQuestions(c).length ? openQuestions(c) : ["(open the card)"]).map(q => el("div",{}, "❓ ", ...didSplit(q)))),
       el("td",{class:"blocks"}, decBlocks(c).text),
       el("td",{}, COL_NAME[c.col] || c.col || ""))))));
