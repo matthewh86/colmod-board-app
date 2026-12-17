@@ -994,6 +994,8 @@ table.st td small{color:var(--muted)}
 .mach.ov > .mcard > div > svg{max-width:100%; height:auto}   /* HUB291: a graph never spills into the next */
 .mach.ov > .mcard > .ubox, .mach.ov > .mcard > .rbox, .mach.ov > .mcard > .cbox, .mach.ov > .mcard > .hbox{overflow:hidden}
 .hgraph h4{margin:6px 0 0; font-size:.8rem} .hgraph .uleg .wr{color:var(--warn-r)}   /* HUB794: the health graphs and the last 10 gate runs */
+.ghhead{display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; justify-content:space-between; margin-top:6px} .ghhead h4{margin:0}   /* HUB805: the gate history */
+.ghbody{overflow-x:auto} .ghbody .morebtn{margin:6px 0} .ghbody td{white-space:nowrap}
 .tbox{margin-top:10px}
 table.arts tr.doomed td:first-child a, table.arts tr.doomed td:first-child span{text-decoration:line-through; color:var(--muted)}
 table.arts td:last-child{white-space:nowrap; text-align:right}
@@ -1017,6 +1019,7 @@ table.arts td:last-child{white-space:nowrap; text-align:right}
 .usage .ukey{display:inline-block; width:12px; height:2px; border-radius:1px; vertical-align:middle; margin-right:5px}
 .usage .ukey.box{height:8px; opacity:.55}
 .usage .ukey.thin{height:1px}
+.usage .ukey.ring{width:6px; height:6px; border:2px solid; border-radius:50%; box-sizing:content-box}   /* HUB805: a release run */
 .rbox.srate, .cbox{margin-top:10px}   /* HUB233: the sessions' tokens per hour; HUB234: a machine's context graph, under its token graph */
 .usage .tleg .tmach{font-weight:600; color:var(--ink)}
 .usage .uplot{position:relative; line-height:0; border-radius:4px}
@@ -5453,7 +5456,11 @@ const HEALTH_SEEN_MIN = 30;                     // a machine unseen for longer r
 // the thresholds, as hub/node/health.py (tests/test_app.py checks they match): the tips and a warning without a limit
 const HEALTH_LIMIT = {commit: 0.80, pool: 8, tokens: 1000000, files: 3000000, gate: 2};
 const HEALTH_GATE_MIN = 5;                      // passing hub suite runs needed for a baseline
-const HEALTH_TYPE = {hub: "Hub suite", gate: "Gate job", suite: "Suite job"};
+// HUB805: a run's type is its kind (release runs apart) and, after a colon, its card's project ("gate:CPM")
+const HEALTH_TYPE = {hub: "Hub suite", gate: "Card gate", suite: "Suite", "release-gate": "Release gate", "release-suite": "Release suite"};
+const HEALTH_PAGE = 20;                         // HUB805: gate history rows shown at first and added by Show more
+function healthTypeName(t){ const [k, p] = String(t || "hub").split(":"); return (HEALTH_TYPE[k] || k + " job") + (p ? " (" + p + ")" : ""); }
+function healthTypeKind(t){ return String(t || "hub").split(":")[0]; }
 function hNum(v){ return typeof v === "number" && isFinite(v) ? v : null; }
 function hCount(v){ return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 function hGb(v){ return hNum(v) == null ? "-" : v.toFixed(1) + " GB"; }
@@ -5513,8 +5520,10 @@ function healthFigures(h, now){
   const latest = h.latest && typeof h.latest === "object" ? h.latest : {}, run = r => r && hNum(r.seconds) != null ? hMin(r.seconds) + (r.passed === false ? ", failed" : ", passed") : "none recorded";
   add("Latest hub suite", run(latest.hub), "gate", "Warning at twice the baseline, for a run since this boot");
   add("Hub suite baseline", hNum(h.baseline_s) == null ? `not yet (${HEALTH_GATE_MIN} passing runs needed)` : hMin(h.baseline_s), "", "The lower quartile of the kept passing hub suite runs");
-  for(const k of Object.keys(latest).sort()) if(k !== "hub")
-    add("Latest " + (HEALTH_TYPE[k] || k + " job").toLowerCase(), run(latest[k]), "", "Shown, never warned on: its time varies with what it selects");
+  for(const k of Object.keys(latest).sort()) if(k !== "hub"){
+    const name = healthTypeName(k);
+    add("Latest " + name.charAt(0).toLowerCase() + name.slice(1), run(latest[k]), "", "Shown, never warned on: its time varies with what it selects");
+  }
   return out;
 }
 // a load file's health series: {step, end, len, series: {key: [..]}} for the keys asked, or null when none has a value
@@ -5532,15 +5541,31 @@ function healthSeries(d, keys){
 }
 const HEALTH_MEM = [["commit", "Commit", "--u-cpu"], ["limit", "Commit limit", "--muted"], ["paged", "Paged pool", "--u-mem"], ["nonpaged", "Nonpaged pool", "--u-games"]];
 const HEALTH_OBJ = [["tokens", "Toke", "--u-cpu"], ["files", "File", "--u-mem"]];
-// the load file's gate runs, newest first: [{type, start (ms), seconds, passed}]; null for a file without the list
+// the load file's gate runs, newest first: [{type, start (ms), seconds, passed, job, name, cards, tests, red}]; null for
+// a file without the list. HUB805: job, name (a release), cards and tests ({passed, total, unit, reused} or null) are
+// empty in a file from before them
 function healthGateRuns(d){
   if(!d || !Array.isArray(d.gates)) return null;
+  const str = v => typeof v === "string" ? v : "";
   return d.gates.filter(r => r && typeof r === "object" && hNum(r.start) != null && hNum(r.seconds) != null && r.seconds > 0)
-    .map(r => ({type: String(r.type || "hub"), start: r.start * 1000, seconds: r.seconds, passed: r.passed !== false}))
+    .map(r => ({type: String(r.type || "hub"), start: r.start * 1000, seconds: r.seconds, passed: r.passed !== false, job: str(r.job), name: str(r.name),
+      cards: Array.isArray(r.cards) ? r.cards.filter(c => typeof c === "string" && c) : [],
+      tests: hNum(r.tests_total) != null && hNum(r.tests_passed) != null ? {passed: r.tests_passed, total: r.tests_total, unit: r.unit === "files" ? "files" : "", reused: hNum(r.reused)} : null,
+      red: r.red === true}))
     .sort((a, b) => b.start - a.start);
 }
-function healthGateRows(runs){   // the table under the gate graph: the last 10 runs, newest first
-  return (runs || []).slice(0, 10).map(r => ({start: r.start, type: HEALTH_TYPE[r.type] || r.type + " job", took: hMin(r.seconds), result: r.passed ? "passed" : "failed"}));
+function healthGateTypes(runs){ return [...new Set((runs || []).map(r => r.type))].sort(); }
+function healthTests(t){   // "312 of 313", "300 of 300 files", ", 4 reused" only when the run states it; "-" when it states none
+  if(!t) return "-";
+  return `${hCount(t.passed)} of ${hCount(t.total)}${t.unit ? " " + t.unit : ""}` + (t.reused != null ? `, ${hCount(t.reused)} reused` : "");
+}
+// HUB805: the gate history under the gate graph: the runs of one type ("all": every type), newest first, the first n
+// (HEALTH_PAGE when not given): {total, rows: [{start, type, ref, result, note, took, tests, job}]}
+function healthGateRows(runs, type, n){
+  const pick = (runs || []).filter(r => !type || type === "all" || r.type === type);
+  return {total: pick.length, rows: pick.slice(0, n == null ? HEALTH_PAGE : n).map(r => ({start: r.start, type: healthTypeName(r.type),
+    ref: r.name || (r.cards || []).join(", ") || "-", result: r.passed ? "passed" : "failed", note: r.red ? "master red" : "",
+    took: hMin(r.seconds), tests: healthTests(r.tests), job: r.job || ""}))};
 }
 // <<< health-rules
 function renderHealthBanner(){   // HUB794: on every tab, above the panels; nothing closes it: it goes when the warning goes
@@ -5576,7 +5601,7 @@ function renderHealth(box, machine){   // a fault in a graph must never stop the
     if(node) box.replaceChildren(node); else box.replaceChildren();
   } catch(e){ box.hidden = false; box.replaceChildren(el("p",{class:"note"}, "The health graph could not be shown: " + (e && e.message || e))); }
 }
-function hKey(c, kind){ const k = el("i",{class:"ukey" + (kind ? " " + kind : "")}); k.style.background = `var(${c})`; return k; }
+function hKey(c, kind){ const k = el("i",{class:"ukey" + (kind ? " " + kind : "")}); if(kind === "ring") k.style.borderColor = `var(${c})`; else k.style.background = `var(${c})`; return k; }
 function buildHealthLines(d, machine, w, kind){   // the memory (GB) or object count graph, in the usage graph's style
   const spec = kind === "obj" ? HEALTH_OBJ : HEALTH_MEM, s = healthSeries(d, spec.map(x => x[0]));
   if(!s) return null;
@@ -5632,7 +5657,7 @@ function buildHealthLines(d, machine, w, kind){   // the memory (GB) or object c
   return el("div",{class:"usage hgraph", "data-kind":kind}, legend, plot,
     el("p",{class:"note"}, (fresh ? `Up to ${hm(end)}` : `No data since ${day(end)} ${hm(end)}`) + `, ${Math.round(step / 60000)} min per point. ` + words.slice(machine.length + 2)));
 }
-function buildGates(d, machine, w){   // the gate durations: a point per run (a cross for a failed one), the last 10 runs below
+function buildGates(d, machine, w){   // the gate durations: a point per run (a cross for a failed one, a ring for a release run), the gate history below
   const all = healthGateRuns(d);
   if(!all) return null;
   const win = graphWindow(), runs = all.filter(r => r.start >= win.a && r.start <= win.b);
@@ -5641,7 +5666,8 @@ function buildGates(d, machine, w){   // the gate durations: a point per run (a 
   const L = 40, R = 8, pw = w - L - R, T = 6, Hh = 100, H = T + Hh + 16, f = v => v.toFixed(1);
   const most = Math.max(60, ...runs.map(r => r.seconds), base ? base * HEALTH_LIMIT.gate : 0) * 1.1;
   const xt = t => L + pw * (Math.max(win.a, Math.min(win.b, t)) - win.a) / (win.b - win.a), y = v => T + Hh * (1 - Math.min(most, Math.max(0, v)) / most);
-  const col = t => t === "hub" ? "--u-cpu" : t === "gate" ? "--u-mem" : "--u-games";
+  const col = t => { const k = healthTypeKind(t).replace(/^release-/, ""); return k === "hub" ? "--u-cpu" : k === "gate" ? "--u-mem" : "--u-games"; };
+  const rel = t => healthTypeKind(t).startsWith("release-");   // HUB805: a release run is a ring, not a dot
   const hm = t => new Date(t).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}), day = t => new Date(t).toLocaleDateString([], {day:"numeric", month:"short"});
   const hours = Math.round((win.b - win.a) / 360000) / 10, failed = runs.filter(r => !r.passed).length;
   const words = `${machine}, gate runs in the last ${hours} h: ` + (runs.length ? `${runs.length} run${runs.length === 1 ? "" : "s"}, ${failed} failed; longest ${hMin(Math.max(...runs.map(r => r.seconds)))}` : "none")
@@ -5654,7 +5680,8 @@ function buildGates(d, machine, w){   // the gate durations: a point per run (a 
   svg.append(...nowLine(win.a, win.b, 0, xt, L, pw, T, T + Hh));
   const pts = runs.slice().reverse().map(r => ({r, x: xt(r.start), yy: y(r.seconds)}));
   for(const p of pts) svg.append(p.r.passed
-    ? sv("circle",{cx:f(p.x), cy:f(p.yy), r:3.5, fill:`var(${col(p.r.type)})`, stroke:"var(--surface)", "stroke-width":1})
+    ? (rel(p.r.type) ? sv("circle",{cx:f(p.x), cy:f(p.yy), r:3.5, fill:"var(--surface)", stroke:`var(${col(p.r.type)})`, "stroke-width":2})
+                     : sv("circle",{cx:f(p.x), cy:f(p.yy), r:3.5, fill:`var(${col(p.r.type)})`, stroke:"var(--surface)", "stroke-width":1}))
     : sv("path",{d:`M${f(p.x - 4)} ${f(p.yy - 4)}l8 8M${f(p.x - 4)} ${f(p.yy + 4)}l8 -8`, stroke:"var(--warn-r)", "stroke-width":2.2, "stroke-linecap":"round"}));
   const ring = sv("circle",{r:6, fill:"none", stroke:"var(--ink)", "stroke-width":1.5, visibility:"hidden"});
   svg.append(ring);
@@ -5667,7 +5694,7 @@ function buildGates(d, machine, w){   // the gate durations: a point per run (a 
     const p = pts[at];
     ring.setAttribute("cx", f(p.x)); ring.setAttribute("cy", f(p.yy)); ring.setAttribute("visibility", "visible");
     tipEl.replaceChildren(el("div",{class:"ut"}, `${day(p.r.start)} ${hm(p.r.start)}`), el("div",{}, hKey(p.r.passed ? col(p.r.type) : "--warn-r", "box"), el("b",{}, hMin(p.r.seconds)),
-      ` ${HEALTH_TYPE[p.r.type] || p.r.type + " job"}, ${p.r.passed ? "passed" : "failed"}`));
+      ` ${healthTypeName(p.r.type)}${p.r.name ? " " + p.r.name : p.r.cards.length ? " " + p.r.cards.join(", ") : ""}, ${p.r.passed ? "passed" : "failed"}${p.r.tests ? ", " + healthTests(p.r.tests) + " tests" : ""}`));
     tipEl.hidden = false;
     tipEl.style.left = p.x < w / 2 ? (p.x + 10) + "px" : "auto";
     tipEl.style.right = p.x < w / 2 ? "auto" : (w - p.x + 10) + "px";
@@ -5680,14 +5707,41 @@ function buildGates(d, machine, w){   // the gate durations: a point per run (a 
   plot.addEventListener("keydown", ev => { const to = {ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: pts.length - 1}[ev.key];
     if(ev.key === "Escape") hide(); else if(to !== undefined){ ev.preventDefault(); show(at < 0 ? pts.length - 1 : to); } });
   plot.addEventListener("blur", hide);
-  const types = [...new Set(all.map(r => r.type))].sort();
-  const legend = el("div",{class:"uleg"}, el("span",{}, el("b",{}, "Gate time")), ...types.map(t => el("span",{}, hKey(col(t), "box"), HEALTH_TYPE[t] || t + " job")),
+  const types = healthGateTypes(all);
+  const legend = el("div",{class:"uleg"}, el("span",{}, el("b",{}, "Gate time")), ...types.map(t => el("span",{}, hKey(col(t), rel(t) ? "ring" : "box"), healthTypeName(t))),
     el("span",{class:"wr"}, "× failed"), base ? el("span",{}, hKey("--warn-r", "thin"), "warning at twice the baseline") : null);
-  const rows = healthGateRows(all).map(r => el("tr",{class: r.result === "failed" ? "err" : null}, el("td",{}, `${day(r.start)} ${hm(r.start)}`), el("td",{}, r.type), el("td",{class:"num"}, r.took),
-    el("td",{}, r.result === "failed" ? el("span",{class:"row wr"}, ico("alert-triangle", "wr", "Failed"), "failed") : "passed")));
   return el("div",{class:"usage hgraph", "data-kind":"gate"}, legend, plot,
-    el("p",{class:"note"}, words.slice(machine.length + 2) + " A point per run; a cross is a failed run."),
-    el("h4",{}, "Last 10 gate runs"), rows.length ? stTable(["Started", "Type", "Took", "Result"], rows, [2]) : el("p",{class:"note"}, "No gate run recorded yet."));
+    el("p",{class:"note"}, words.slice(machine.length + 2) + " A point per run; a ring is a release run, a cross a failed run."),
+    gateHistoryEl(all, machine));
+}
+// HUB805: the gate history list (replaces HUB794's last 10 runs): a type filter (default All), 20 rows, Show more adds 20.
+// The filter and the rows shown are kept per machine across redraws; changing them redraws the list alone.
+const gateView = new Map();   // machine -> {type, n}
+function gateHistoryEl(all, machine){
+  const types = healthGateTypes(all), v = gateView.get(machine) || {type: "all", n: HEALTH_PAGE};
+  if(v.type !== "all" && !types.includes(v.type)) v.type = "all";
+  gateView.set(machine, v);
+  const hm = t => new Date(t).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}), day = t => new Date(t).toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"});
+  const sel = el("select",{"aria-label":"Gate history of " + machine + ": type"}, el("option",{value:"all", selected: v.type === "all"}, "All types"),
+    ...types.map(t => el("option",{value:t, selected: v.type === t}, healthTypeName(t))));
+  const body = el("div",{class:"ghbody", "aria-live":"polite"});
+  const draw = focusMore => {
+    const {rows, total} = healthGateRows(all, v.type, v.n);
+    const trs = rows.map(r => { const bad = r.result === "failed";
+      return el("tr",{class: bad ? "err" : ""}, el("td",{}, `${day(r.start)} ${hm(r.start)}`), el("td",{}, r.type), el("td",{}, r.ref),
+        el("td",{}, el("span",{class:"row" + (bad ? " wr" : "")}, ico(bad ? "alert-triangle" : "circle-check", bad ? "wr" : ""), r.result + (r.note ? ", " + r.note : ""))),
+        el("td",{class:"num"}, r.took), el("td",{class:"num", title: r.tests === "-" ? "The run states no test count" : ""}, r.tests)); });
+    const left = total - rows.length;
+    const more = left > 0 ? el("button",{type:"button", class:"morebtn"}, `Show more (${Math.min(HEALTH_PAGE, left)} of ${left})`) : null;
+    if(more) more.addEventListener("click", () => { v.n += HEALTH_PAGE; draw(true); });
+    setKids(body, trs.length ? stTable(["Started", "Type", "Release or card", "Result", "Took", "Tests passed"], trs, [4, 5])
+      : el("p",{class:"note"}, all.length ? "No run of this type." : "No gate run recorded yet."), more,
+      el("p",{class:"note"}, `${rows.length} of ${total} run${total === 1 ? "" : "s"} shown.`));
+    if(focusMore && more) more.focus();
+  };
+  sel.addEventListener("change", ev => { v.type = String((ev && ev.target || sel).value || "all"); v.n = HEALTH_PAGE; draw(false); });
+  draw(false);
+  return el("div",{class:"ghist"}, el("div",{class:"ghhead"}, el("h4",{}, "Gate history"), all.length ? el("label",{class:"row"}, "Type ", sel) : null), body);
 }
 function renderMachines(){
   const now = Date.now();
