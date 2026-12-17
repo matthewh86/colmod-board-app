@@ -2361,7 +2361,7 @@ function pickType(k){
 // Esc closes only the list, not the card window under it (capture: before the page's own Esc)
 addEventListener("keydown", ev=>{ if(ev.key === "Escape" && typeFor){ ev.preventDefault(); ev.stopImmediatePropagation(); closeTypes(true); } }, true);
 // HUB350: the live epics a card of project `p` may take (an epic not given a project yet is offered everywhere)
-function projEpics(p){ return [...epics.entries()].filter(([, v]) => !v.retired && (!v.project || v.project === p)).sort((a,b)=>(a[1].order??99)-(b[1].order??99) || String(a[1].name||a[0]).localeCompare(String(b[1].name||b[0]))); }
+function projEpics(p){ return [...epics.entries()].filter(([, v]) => !v.retired && !v.closed && (!v.project || v.project === p)).sort((a,b)=>(a[1].order??99)-(b[1].order??99) || String(a[1].name||a[0]).localeCompare(String(b[1].name||b[0]))); }
 function projList(){ return [...projects.entries()].sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99) || String(a[1].name || a[0]).localeCompare(String(b[1].name || b[0]))); }
 function projName(k){ return projects.get(k)?.name || k || "(no project)"; }
 function pickProject(c, p){   // the card window: a project chosen; an epic of another project is cleared (nothing is sent before Save)
@@ -4088,7 +4088,7 @@ function renderNew(){
     let pick = null;   // the choice before a refill
     const fillEps = () => {
       const p = pj.value; ep.textContent = ""; ar.textContent = "";
-      const inProj = byOrder(epics).filter(([, e]) => (!e.project || e.project === p) && !e.retired);
+      const inProj = byOrder(epics).filter(([, e]) => (!e.project || e.project === p) && !e.retired && !e.closed);   // HUB1002: no card is filed into a closed (long-lived or bucket) epic
       const keep = nth.value; nth.textContent = "";
       nth.append(opt("", "(all themes)"));
       for(const [k, t] of byOrder(themes).filter(([k]) => inProj.some(([, e]) => e.theme === k))) nth.append(opt(k, t.name || k, k === keep));
@@ -4137,7 +4137,7 @@ function renderNew(){
     const li = el("textarea",{id:"nList", rows:"10", spellcheck:"false", placeholder:"One item per line. Nest the lines under another with \"* \", two spaces a level."});
     const pj = projSelect("nProj", defProj);
     const th = el("select",{id:"nTheme"}, ...byOrder(themes).map(([k, t]) => opt(k, (projects.get(t.project)?.name ? projects.get(t.project).name + " · " : "") + (t.name || k), k === filt.t)));
-    const ep = el("select",{id:"nEpic"}, opt(ADHOC_EPIC, "(ad hoc: no epic)"), ...byOrder(epics).filter(([, e]) => !e.retired).map(([k, e]) => opt(k, (projects.get(e.project)?.name ? projects.get(e.project).name + " · " : "") + (e.name || k))));
+    const ep = el("select",{id:"nEpic"}, opt(ADHOC_EPIC, "(ad hoc: no epic)"), ...byOrder(epics).filter(([, e]) => !e.retired && !e.closed).map(([k, e]) => opt(k, (projects.get(e.project)?.name ? projects.get(e.project).name + " · " : "") + (e.name || k))));
     const ty = el("select",{id:"nType"}, ...KINDS.map(k => opt(k, k, k === "Feature")));
     const pr = el("select",{id:"nPri"}, ...PRI_CHOICES.map(([k, t]) => opt(k, t, k === 3)));
     const co = el("select",{id:"nCol"}, ...CREATE_COLS.map(k => opt(k, COL_NAME[k], k === "back")));
