@@ -374,6 +374,7 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .dq button.chzoom{font-size:.8rem; padding:2px 10px}
 .decban{font:inherit; font-size:.75rem; font-weight:600; letter-spacing:.03em; justify-self:stretch; text-align:left; cursor:pointer; padding:4px 10px; border-radius:6px; background:var(--q-soft); color:var(--q); border:1px solid var(--q)}   /* HUB945 */
 .decban:hover,.decban:focus-visible{background:var(--q); color:var(--surface)}
+.ctabrow .badge{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:6px; border-radius:10px; background:#f9ab00; color:#1f1f1f; font-size:.7rem; font-weight:700; line-height:1; vertical-align:2px; box-sizing:border-box}   /* HUB960: the open decisions, a yellow circle (dark text reads in both themes) */
 .ctabrow{display:flex; gap:4px; border-bottom:1px solid var(--line)}   /* HUB945: Card | Decisions */
 .ctabrow button{font:inherit; font-weight:600; background:transparent; color:var(--muted); border:0; border-bottom:3px solid transparent; padding:6px 12px; cursor:pointer}
 .ctabrow button[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--accent)}
@@ -2424,11 +2425,12 @@ function setCardTab(k){
   const p = $("#modal .mpanel"); if(p) p.scrollTop = 0;
   const b = $("#modal .ctabrow [data-tab=" + k + "]"); if(b) b.focus({preventScroll:true});
 }
-function cardTabsEl(){
-  const tab = (k, label) => el("button",{type:"button", role:"tab", "data-tab":k, "aria-selected":String(openTab === k), tabindex:openTab === k ? "0" : "-1",
+function cardTabsEl(c){
+  const tab = (k, label, n=0) => el("button",{type:"button", role:"tab", "data-tab":k, "aria-selected":String(openTab === k), tabindex:openTab === k ? "0" : "-1",
     onclick:ev=>{ ev.stopPropagation(); setCardTab(k); },
-    onkeydown:ev=>{ if(ev.key === "ArrowLeft" || ev.key === "ArrowRight"){ ev.preventDefault(); setCardTab(k === "card" ? "decs" : "card"); } }}, label);
-  return el("div",{class:"ctabrow", role:"tablist", "aria-label":"Card window"}, tab("card", "Card"), tab("decs", "Decisions"));
+    onkeydown:ev=>{ if(ev.key === "ArrowLeft" || ev.key === "ArrowRight"){ ev.preventDefault(); setCardTab(k === "card" ? "decs" : "card"); } }}, label,
+    n ? el("span",{class:"badge", "aria-label":n + " open"}, n > 99 ? "99+" : String(n)) : null);
+  return el("div",{class:"ctabrow", role:"tablist", "aria-label":"Card window"}, tab("card", "Card"), tab("decs", "Decisions", openDecCount(c)));   // HUB960: the open count, a yellow circle, on either tab
 }
 // a picture choice: the choice as it was, and under it a button that enlarges the picture without choosing it
 function zoomChoice(node, label){
@@ -2482,8 +2484,8 @@ function cardEl(c, full=false){
   if(full && stageText(c)) e.append(el("div",{class:"st"}, el("b",{},"Time in each column: "), stageText(c)));
   e.append(el(full ? "h2" : "div",{class:"t"}, c.t||""));   // HUB480: the open card's title is the dialog's heading
   const titleEl = e.lastChild;
-  const tabRow = full && hasDecs(c) ? cardTabsEl() : null;   // HUB945
-  if(tabRow){ e.append(tabRow); if(openTab !== "decs"){ const b = decBanner(c, ev=>{ ev.stopPropagation(); setCardTab("decs"); }); if(b) e.append(b); } }
+  const tabRow = full && hasDecs(c) ? cardTabsEl(c) : null;   // HUB945
+  if(tabRow) e.append(tabRow);   // HUB960: no banner in the window; the open count is on the Decisions tab
   if(streamOf(c)) e.append(el("div",{class:"strm"}, el("span",{class:"lab stream", title:(c.col === "assign" ? "Assigned to " : "Worked on by ") + streamOf(c)}, "▸ " + streamOf(c))));   // HUB379
   if(full){ const rl = releaseLinksEl(c); if(rl) e.append(rl); }   // HUB231
   if(full){ const al = cardArtifactsEl(c); if(al) e.append(al); }   // HUB299
@@ -2718,8 +2720,8 @@ function cardEl(c, full=false){
     more.append(el("div",{class:"row"}, el("label",{class:"lbl", for:"cmtbox"}, "Comment"),   // HUB346: the spinner beside the title until the board has the comment
       el("span",{class:"cspin", id:"cmtspin", role:"status", "data-card":c.id, hidden:!cmtSending(c.id), title:"Your comment is on its way to the board"}, "Saving")));
     more.append(ta);
+    more.append(...decBoxes);   // HUB422, HUB960: the Decisions and Questions boxes come first, the Save bar below them
     if(!readOnly && cards.has(c.id)) more.append(edBarEl(c));   // HUB293
-    more.append(...decBoxes);   // HUB422: under Save, above Activity
     if(actBox) more.append(actBox);   // HUB401
     e.append(more);
     if(tabRow){   // HUB945: everything is built either way (drafts and unsaved answers stay); the other tab's parts are hidden
