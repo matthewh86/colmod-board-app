@@ -341,6 +341,7 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .card .blk{font-size:.7rem; font-weight:600; color:var(--blk-ink); background:var(--blk-bg); border-radius:999px; padding:1px 7px; white-space:nowrap}
 .card .flags{display:grid; justify-items:start; gap:3px}   /* HUB215: one indicator per line, under the title */
 .card .blkb{font-size:.85rem; color:var(--blk-ink); background:var(--blk-bg); border-radius:6px; padding:6px 9px; margin:4px 0}
+.card .blk.wait, .card .blkb.wait{color:var(--accent); background:var(--accent-soft)}   /* HUB951: Waiting on, the quiet accent colour (DEC-827) */
 .card .lnk{font-size:.8rem} .card .lnk a{color:inherit; opacity:.8} .card .lnk a:hover{opacity:1}
 .card .qb{font-size:.75rem; background:var(--q-soft); color:var(--ink); border-left:3px solid var(--q); padding:3px 6px; border-radius:4px}
 .labs{display:flex; flex-wrap:wrap; gap:4px}
@@ -1285,10 +1286,11 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
       <div class="qfloat" id="qfloat" role="search" hidden>   <!-- HUB410: Ctrl+F reveals it; Enter / Shift+Enter step through the results -->
         <span class="qwrap"><button type="button" class="qhide" id="qhide" aria-label="Hide search" title="Hide search"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><input id="q" type="search" placeholder="Search id, title, note…" aria-label="Search"><button type="button" class="qclr" id="qclr" aria-label="Clear search" title="Clear search" hidden>×</button></span>
         <span class="qfilt">
-          <button type="button" class="qnav qfbtn" id="qffbtn" aria-label="Search filters" aria-haspopup="true" aria-expanded="false" title="Filter: open questions, blocked, issue"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><b id="qffcount" class="fcount" hidden></b></button>
+          <button type="button" class="qnav qfbtn" id="qffbtn" aria-label="Search filters" aria-haspopup="true" aria-expanded="false" title="Filter: open questions, blocked, waiting on, issue"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><b id="qffcount" class="fcount" hidden></b></button>
           <div id="qffpop" class="fpop qfpop" role="group" aria-label="Search filters" hidden>
             <div class="frow"><label><input type="checkbox" id="fq"> Open questions <b id="fqcount" class="fcount"></b></label></div>
-            <div class="frow"><label title="Cards with a blocker"><input type="checkbox" id="fbl"> Blocked <b id="fblcount" class="fcount"></b></label></div>
+            <div class="frow"><label title="Cards that cannot move forward"><input type="checkbox" id="fbl"> Blocked <b id="fblcount" class="fcount"></b></label></div>
+            <div class="frow"><label title="Cards only delayed by another card, a decision or a step (HUB951)"><input type="checkbox" id="fwt"> Waiting on <b id="fwtcount" class="fcount"></b></label></div>
             <div class="frow"><label title="Cards not synced, refused by the board, or idle"><input type="checkbox" id="fx"> Issue <b id="fxcount" class="fcount"></b></label></div>
           </div>
         </span>
@@ -1945,6 +1947,7 @@ function matches(c){
   if(filt.t && cardTheme(c)!==filt.t) return false;
   if(filt.qo && !openQ(c)) return false;
   if(filt.bl && !cardBlocked(c)) return false;         // HUB494: the blocker on its own
+  if(filt.wt && !cardWaiting(c)) return false;         // HUB951: Waiting on, apart from Blocked
   if(filt.x && !cardIssue(c)) return false;            // HUB68: not synced, refused, idle (HUB494: blocked is its own filter)
   if(filt.q && !textMatch(c, filt.q)) return false;
   return true;
@@ -1965,7 +1968,28 @@ function qList(c){ return Array.isArray(c.qs) ? c.qs.filter(x=>x && x.id && x.q)
 // HUB379: the stream (agent or session) that holds an Assigned or Development card, from its `assigned` field
 function streamOf(c){ return (c.col === "assign" || c.col === "prog") && typeof c.assigned === "string" ? c.assigned.trim() : ""; }
 function handback(c){ const h = c.handback; return h && typeof h === "object" && h.at ? h : null; }
-function cardBlocked(c){ return !!c.blk; }   // HUB494
+// HUB951 (the user, 2026-12-14): Blocked only when a card cannot move forward; a hold that only waits on a prerequisite
+// (another card, an Artwork card, a Decisions question, a Manual action, the user's step) is Waiting on. The same rule as
+// hub/pm/rules.py hold_kind: the first words of the `blocked` text decide; a wait on a Rejected or Parked card is a block.
+const HOLD_WAIT_RX = /^\s*(?:waits?|waiting|awaits?|awaiting|depends?)\s+(?:on|for|until)\b/i;
+const HOLD_BLOCK_RX = /^\s*(?:waits?|waiting|awaits?|awaiting|depends?)\s+(?:on|for|until)\s+its\s+lead\b/i;
+const HOLD_GONE = ["rej", "park"];
+function holdKind(blk, cols, own){   // "" | "waiting" | "blocked"; cols: {id: column key} or id => column key
+  const t = String(blk || "").split(/\s+/).filter(Boolean).join(" ");
+  if(!t) return "";
+  if(!HOLD_WAIT_RX.test(t) || HOLD_BLOCK_RX.test(t)) return "blocked";
+  const col = typeof cols === "function" ? cols : (x => cols ? cols[x] : undefined);
+  if(cols) for(const m of t.replace(/MAN-/g, "MAN_").matchAll(/\b([A-Z]{1,5}\d{1,5})\b/g))
+    if(m[1] !== own && HOLD_GONE.includes(col(m[1]))) return "blocked";
+  return "waiting";
+}
+function holdWhy(c){   // the reason as shown after "Waiting on:" (its leading wait words dropped) or "Blocked:"
+  const t = String(c.blk || "");
+  return cardWaiting(c) ? t.replace(HOLD_WAIT_RX, "").replace(/^\s*:?\s*/, "") || t : t;
+}
+function cardHold(c){ return holdKind(c && c.blk, x => (typeof cards !== "undefined" ? cards.get(x)?.col : undefined), c && c.id); }
+function cardBlocked(c){ return cardHold(c) === "blocked"; }   // HUB494; HUB951: a true block only
+function cardWaiting(c){ return cardHold(c) === "waiting"; }   // HUB951
 function cardIssue(c){ return !!(syncIssue(c) || refusedNote(c.id) || idleMin(c)); }
 // the board's refusals of changes made here (export/phone-refused.json), kept a day so the card can show it
 const REFUSED_KEY = "cb.refused", REFUSED_KEEP_MS = 24 * 3600 * 1000;
@@ -2246,10 +2270,11 @@ function blockChain(id, getCard){
   walk(id, 0, []);
   return rows;
 }
+function holdLabel(c){ return cardWaiting(c) ? "waiting on" : "blocked:"; }   // HUB951
 function blockChainText(rows){   // the chain as plain text lines (a tooltip)
   return rows.map(r => "  ".repeat(r.depth) + (r.depth ? "waits on " : "") + r.id +
     (r.kind === "missing" ? " (no such card)" : r.kind === "cycle" ? " (already in this chain: a cycle)" :
-      (r.card.t ? " " + r.card.t : "") + (r.why ? " [blocked: " + r.why + "]" : " [not blocked]"))).join("\n");
+      (r.card.t ? " " + r.card.t : "") + (r.why ? " [" + holdLabel(r.card) + " " + holdWhy(r.card) + "]" : " [not blocked]"))).join("\n");
 }
 function blockChainEl(id){   // the chain as a list whose entries open their cards
   const rows = blockChain(id), box = el("div",{class:"blkchain"});
@@ -2258,7 +2283,7 @@ function blockChainEl(id){   // the chain as a list whose entries open their car
       el("a",{href:"#", class:"tlink cardlink", "data-card":r.id, title:"Open " + r.id, onclick:ev=>{ ev.preventDefault(); ev.stopPropagation(); openCard(r.id); }}, r.id);
     box.append(el("div",{style:"margin-left:"+(r.depth*14)+"px"}, r.depth ? "↳ waits on " : "", name,
       r.kind === "missing" ? " (no such card)" : r.kind === "cycle" ? " (already in this chain: a cycle)" :
-      " " + (r.card.t || "") + (r.why ? " - blocked: " + r.why : " - not blocked")));
+      " " + (r.card.t || "") + (r.why ? " - " + holdLabel(r.card) + " " + holdWhy(r.card) : " - not blocked")));
   }
   return box;
 }
@@ -2417,14 +2442,16 @@ function cardEl(c, full=false){
   const tip = c.col === "prog" ? colTip(c) : ""; if(tip && !full) e.title = tip;
   // HUB215: the Blocked and warning indicators: in the card window's top row; on a board card, each on a line of its
   // own under the title
-  const blkWhy = c.blk && full ? el("div",{class:"blkb", id:"blkwhy", hidden:true}, el("b",{},"🚩 Blocked: "), linkify(c.blk), blockChain(c.id).length > 1 ? blockChainEl(c.id) : null) : null;   // HUB401: the reason shows on a click of the flag
-  const flags = [c.blk ? (full ? el("button",{type:"button", class:"blk blkflag", "aria-expanded":"false", "aria-controls":"blkwhy", title:"Blocked: click to show why" + (blockChain(c.id).length > 1 ? "\n" + blockChainText(blockChain(c.id)) : ""),
-      onclick:ev=>{ ev.stopPropagation(); const on = blkWhy.hidden; blkWhy.hidden = !on; ev.currentTarget.setAttribute("aria-expanded", String(on)); }}, "🚩 Blocked")
-    : el("span",{class:"blk blkflag", title:"Blocked: "+c.blk + (blockChain(c.id).length > 1 ? "\n" + blockChainText(blockChain(c.id)) : ""),
+  const hw = cardWaiting(c), hcls = hw ? " wait" : "", hflag = hw ? "⏳ Waiting on" : "🚩 Blocked";   // HUB951
+  const hhead = () => el("b",{}, hflag + ": "), hwhy = hw ? holdWhy(c) : c.blk;
+  const blkWhy = c.blk && full ? el("div",{class:"blkb" + hcls, id:"blkwhy", hidden:true}, hhead(), linkify(hwhy), blockChain(c.id).length > 1 ? blockChainEl(c.id) : null) : null;   // HUB401: the reason shows on a click of the flag
+  const flags = [c.blk ? (full ? el("button",{type:"button", class:"blk blkflag" + hcls, "aria-expanded":"false", "aria-controls":"blkwhy", title:hflag.slice(2) + ": click to show why" + (blockChain(c.id).length > 1 ? "\n" + blockChainText(blockChain(c.id)) : ""),
+      onclick:ev=>{ ev.stopPropagation(); const on = blkWhy.hidden; blkWhy.hidden = !on; ev.currentTarget.setAttribute("aria-expanded", String(on)); }}, hflag)
+    : el("span",{class:"blk blkflag" + hcls, title:hflag.slice(2) + ": " + hwhy + (blockChain(c.id).length > 1 ? "\n" + blockChainText(blockChain(c.id)) : ""),
         onclick:ev=>{ ev.stopPropagation(); const nx = ev.currentTarget.closest(".card").querySelector(".blkchain-pop");
           if(nx){ nx.remove(); return; }
-          const pop = el("div",{class:"blkb blkchain-pop", onclick:ev2=>ev2.stopPropagation()}, el("b",{},"🚩 Blocked: "), linkify(c.blk), blockChainEl(c.id));
-          ev.currentTarget.closest(".card").querySelector(".top").after(pop); }}, "🚩 Blocked")) : null,
+          const pop = el("div",{class:"blkb blkchain-pop" + hcls, onclick:ev2=>ev2.stopPropagation()}, hhead(), linkify(hwhy), blockChainEl(c.id));
+          ev.currentTarget.closest(".card").querySelector(".top").after(pop); }}, hflag)) : null,
     syncIssue(c) ? el("span",{class:"blk", title:syncIssue(c)}, "⚠ Not synced") : null,
     refusedNote(c.id) ? el("span",{class:"blk", title:refusedNote(c.id)}, "⚠ Sync refused") : null,
     handback(c) ? el("span",{class:"lab pend", title:"Handed back to the Lead by "+handback(c).by+": "+handback(c).why}, "⏳ Handed back") : null].filter(Boolean);
@@ -3243,7 +3270,7 @@ function renderSync(){
 // query each, first match wins); the order, the catch-all lane and the custom lanes are kept in this browser's local settings
 const LANE_FIELDS = ["project", "epic", "pri", "area", "status", "stream", "custom"];
 const PRI_LANE = {"P0":"P0 Urgent", "1":"P1 Critical", "2":"P2 High", "3":"P3 Normal", "4":"P4 Low", "0":"No priority"};
-const STATUS_LANE = {blocked:"Blocked", question:"Open question", issue:"Issue", clear:"Clear"};
+const STATUS_LANE = {blocked:"Blocked", waiting:"Waiting on", question:"Open question", issue:"Issue", clear:"Clear"};   // HUB951: waiting
 const LANE_OTHER = "*other";   // the custom lanes' catch-all: "Everything else"
 const laneCfg = Object.assign({order:{}, other:true, custom:[]}, ls("kb.lanes") || {});
 if(!laneCfg.order || typeof laneCfg.order !== "object") laneCfg.order = {};
@@ -3256,7 +3283,7 @@ function laneOf(f, c){
   if(f === "epic") return String(c.epic || "");
   if(f === "area") return String(c.cat || "");
   if(f === "stream") return streamOf(c);
-  if(f === "status") return cardBlocked(c) ? "blocked" : openQ(c) ? "question" : cardIssue(c) ? "issue" : "clear";
+  if(f === "status") return cardBlocked(c) ? "blocked" : cardWaiting(c) ? "waiting" : openQ(c) ? "question" : cardIssue(c) ? "issue" : "clear";
   if(f === "custom"){ const i = laneCfg.custom.findIndex(x => x.q.trim() && textMatch(c, x.q)); return i < 0 ? LANE_OTHER : customKey(i); }
   return String(c.pri || 0);
 }
@@ -3274,7 +3301,7 @@ function laneColour(f, k){
   if(f === "pri") return ({"P0":"var(--p0)", "1":"var(--p1)", "2":"var(--p2)", "3":"var(--p3)", "4":"var(--p4)"})[k] || "var(--muted)";
   if(f === "epic" && k && epics.get(k)) return "hsl(" + epics.get(k).hue + ",55%,50%)";
   if(f === "area" && k && areas.get(k) && areas.get(k).hue != null) return "hsl(" + areas.get(k).hue + ",55%,50%)";
-  if(f === "status") return ({blocked:"var(--p1)", question:"var(--p2)", issue:"var(--p3)"})[k] || "var(--muted)";
+  if(f === "status") return ({blocked:"var(--p1)", waiting:"var(--accent)", question:"var(--p2)", issue:"var(--p3)"})[k] || "var(--muted)";
   let i = -1;
   if(f === "project") i = [...projects.keys()].indexOf(k);
   else if(f === "custom" && k !== LANE_OTHER) i = Number(k.slice(1));
@@ -3287,7 +3314,7 @@ function laneDefault(f){
   if(f === "project") return [...projects.keys(), ""];
   if(f === "area") return [...[...areas.entries()].filter(([, v]) => !filt.j || !v || !v.project || v.project === filt.j).map(([k]) => k), ""];
   if(f === "stream") return [...[...new Set([...cards.values()].map(streamOf).filter(Boolean))].sort(), ""];
-  if(f === "status") return ["blocked", "question", "issue", "clear"];
+  if(f === "status") return ["blocked", "waiting", "question", "issue", "clear"];
   if(f === "custom") return [...laneCfg.custom.map((x, i) => customKey(i)), LANE_OTHER];
   return [...sortedEpics().map(([k]) => k), ""];
 }
@@ -3626,19 +3653,19 @@ function renderEpics(all){
 $("#q").value = filt.q||""; $("#fp").value = filt.p||"";
 // HUB410: the search bar is hidden until Ctrl+F (or Cmd+F); it floats over the board's top left. Enter / Shift+Enter (and the
 // buttons) step through the cards that match, scrolling each into view; closing it clears the search text.
-// HUB758: the funnel in the box opens the Open questions / Blocked / Issue filters; the magnifier in the box hides it and
+// HUB758: the funnel in the box opens the Open questions / Blocked / Waiting on (HUB951) / Issue filters; the magnifier in the box hides it and
 // keeps the text and the ticks (the Search button shows them as on).
 let qIdx = -1;
-function qHits(){ return (filt.q || filt.qo || filt.bl || filt.x) ? [...document.querySelectorAll("#board .card")] : []; }
+function qHits(){ return (filt.q || filt.qo || filt.bl || filt.wt || filt.x) ? [...document.querySelectorAll("#board .card")] : []; }
 function qUpdate(mark){
   const h = qHits(); document.querySelectorAll("#board .card.qhit").forEach(x => x.classList.remove("qhit"));
   if(qIdx >= h.length) qIdx = h.length - 1;
   if(mark && h[qIdx]){ h[qIdx].classList.add("qhit"); h[qIdx].scrollIntoView({block:"center", inline:"center"}); }
-  $("#qcount").textContent = !(filt.q || filt.qo || filt.bl || filt.x) ? "" : h.length ? (qIdx >= 0 ? (qIdx + 1) + "/" : "") + h.length : "0";
+  $("#qcount").textContent = !(filt.q || filt.qo || filt.bl || filt.wt || filt.x) ? "" : h.length ? (qIdx >= 0 ? (qIdx + 1) + "/" : "") + h.length : "0";
 }
 function qStep(d){ const n = qHits().length; if(!n) return qUpdate(false); qIdx = qIdx < 0 ? (d > 0 ? 0 : n - 1) : ((qIdx + d) % n + n) % n; qUpdate(true); }
 function qDrop(open){ $("#qffpop").hidden = !open; $("#qffbtn").setAttribute("aria-expanded", String(open)); }
-function qBtnState(){ $("#qbtn").classList.toggle("on", !!(filt.q || filt.qo || filt.bl || filt.x)); }
+function qBtnState(){ $("#qbtn").classList.toggle("on", !!(filt.q || filt.qo || filt.bl || filt.wt || filt.x)); }
 function qFold(){ qDrop(false); $("#qfloat").hidden = true; $("#qbtn").hidden = false; qBtnState(); }
 function qOpen(){ const f = $("#qfloat"); f.hidden = false; $("#qbtn").hidden = true; $("#qbtn").classList.remove("on"); const q = $("#q"); q.focus(); q.select(); qUpdate(false); }
 function qCollapse(){ if($("#q").value) return; qFold(); }   // HUB500: a click outside folds the box back to its button; with a search text it stays open (HUB562)
@@ -3724,7 +3751,7 @@ renderLaneOpts();   // HUB563
 $("#fcols").addEventListener("click", () => { if(!$("#fpop").hidden) renderLaneOpts(); });   // the stream and area lanes as they are now
 $("#fy").addEventListener("change", e=>{ filt.y=e.target.value; ls("kb.filters",filt); render(); });
 // HUB494/HUB758: the search filters (the funnel dropdown): checkbox id -> saved key
-for(const [id, key] of [["fq", "qo"], ["fbl", "bl"], ["fx", "x"]]){
+for(const [id, key] of [["fq", "qo"], ["fbl", "bl"], ["fwt", "wt"], ["fx", "x"]]){
   $("#" + id).checked = !!filt[key];
   $("#" + id).addEventListener("change", e => { filt[key] = e.target.checked; ls("kb.filters", filt); qIdx = -1; render(); qUpdate(false); ffcount(); });
 }
@@ -3743,18 +3770,18 @@ for(const [b,p] of FMENUS) $(b).addEventListener("click", ev=>{ ev.stopPropagati
 document.addEventListener("click", ev=>{ if(!ev.target.closest(".fwrap")) closeFMenus(); });
 document.addEventListener("keydown", ev=>{ if(ev.key === "Escape") for(const [b,p] of FMENUS) if(!$(p).hidden){ $(p).hidden = true; $(b).setAttribute("aria-expanded","false"); $(b).focus(); } });
 // HUB494: the filters that count their cards: checkbox id -> [name, test]
-const FSTEP = {fq: ["Open questions", openQ], fbl: ["Blocked", cardBlocked], fx: ["Issue", cardIssue]};
+const FSTEP = {fq: ["Open questions", openQ], fbl: ["Blocked", cardBlocked], fwt: ["Waiting on", cardWaiting], fx: ["Issue", cardIssue]};
 function fstepCards(k){ return [...cards.values()].filter(c => inProject(c) && FSTEP[k][1](c)); }
 function ffcount(){   // HUB500: the counts leave out Parked and Done cards
    const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); const b = $("#ffcount"); b.hidden = !n; b.textContent = n ? String(n) : "";
-   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.x ? 1 : 0), s = $("#qffcount"); s.hidden = !m; s.textContent = m ? String(m) : "";
+   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.wt ? 1 : 0) + (filt.x ? 1 : 0), s = $("#qffcount"); s.hidden = !m; s.textContent = m ? String(m) : "";
    $("#ffclr").disabled = !(n || m || filt.t || filt.e); }   // HUB759: nothing to clear
 $("#ffpop").addEventListener("change", ffcount); ffcount();
 // HUB759: Clear Filters: every filter but the search text, the project and the view settings
 $("#ffclr").addEventListener("click", ()=>{
-  Object.assign(filt, {p:"", y:"", t:"", e:"", qo:false, bl:false, x:false});
+  Object.assign(filt, {p:"", y:"", t:"", e:"", qo:false, bl:false, wt:false, x:false});
   for(const id of ["fp", "fy"]) $("#" + id).value = "";
-  for(const id of ["fq", "fbl", "fx"]) $("#" + id).checked = false;
+  for(const id of ["fq", "fbl", "fwt", "fx"]) $("#" + id).checked = false;
   qIdx = -1; syncFilters(); qUpdate(false); qBtnState();
 });
 function setProject(j){   // the project switcher; an epic or a theme of another project is dropped
@@ -7646,7 +7673,7 @@ function gTipText(it){
   if(it.kind === "testing") lines.push((it.done != null && it.merged != null && it.done < it.merged ? "Gate passed: " + when(it.done) + ". " : "") + (it.merged != null ? "Merged: " + when(it.merged) + ". " : "") + "In testing: nobody works on it (no stream slot)");
   if(it.waits && it.waits.length) lines.push("After: " + it.waits.join(", "));
   if(it.clash) lines.push("After " + it.clash + ": the same area (" + (areas.get(c.cat)?.name || c.cat) + "), so not at the same time");   // HUB570
-  if(c.blk) lines.push("Blocked: " + c.blk);
+  if(c.blk) lines.push((cardWaiting(c) ? "Waiting on: " + holdWhy(c) : "Blocked: " + c.blk));   // HUB951
   if(it.kind === "planned" && c.eta) lines.push("Board ETA: " + fmtTime(new Date(gTime(c.eta)).toISOString()));
   return lines.join("\n");
 }
