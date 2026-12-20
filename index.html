@@ -3729,6 +3729,7 @@ function renderEpics(all){
 // HUB948: the panel's top edge is --ptop, so its bottom is never cut off while the page scrolls before the header hides
 function panelFit(box){
   if(!box) return;
+  if(box.getClientRects && !box.getClientRects().length) return;   // HUB1071: hidden (another tab): its top reads 0, which would make the panel a full window tall once the Board is shown again
   box.style.setProperty("--ptop", Math.max(0, Math.round(box.getBoundingClientRect().top)) + "px");
 }
 // <<< panel-fit
@@ -3736,6 +3737,7 @@ addEventListener("scroll", () => panelFit(document.querySelector(".main > .epics
 addEventListener("resize", () => panelFit(document.querySelector(".main > .epics")));
 panelFit(document.querySelector(".main > .epics"));   // HUB948: once at start
 addEventListener("load", () => panelFit(document.querySelector(".main > .epics")));
+if(window.ResizeObserver) new ResizeObserver(() => panelFit(document.querySelector(".main > .epics"))).observe(document.body);   // HUB1071: a banner, the header or a tab shown or hidden moves the panel's top without a scroll or resize
 // filters
 $("#q").value = filt.q||""; $("#fp").value = filt.p||"";
 // HUB410: the search bar is hidden until Ctrl+F (or Cmd+F); it floats over the board's top left. Enter / Shift+Enter (and the
@@ -8864,6 +8866,7 @@ function showTab(name, fromHash){
   filt.tab = tab; ls("kb.filters", filt);
   document.getElementById("view-board").hidden = tab !== "board";
   for(const id of TABS) if(id !== "board") document.getElementById(id).hidden = tab !== id;
+  panelFit(document.querySelector(".main > .epics"));   // HUB1071: refit as the Board is shown
   for(const b of document.querySelectorAll("nav.tabs .tab")){
     const on = b.dataset.tab === tab;
     b.setAttribute("aria-selected", on ? "true" : "false");
