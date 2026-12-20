@@ -374,6 +374,7 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .dq .ch{display:flex; flex-wrap:wrap; gap:4px}
 .dq .chopt{display:flex; flex-direction:column; align-items:center; gap:3px; max-width:100%}   /* HUB945: a picture choice and its enlarge button */
 .dq button.chzoom{font-size:.8rem; padding:2px 10px}
+.dq a.chtab{font-size:.8rem; padding:2px 10px; margin-left:6px; color:inherit; border:1px solid currentColor; border-radius:6px; text-decoration:none; opacity:.85}
 .decban{font:inherit; font-size:.75rem; font-weight:600; letter-spacing:.03em; justify-self:stretch; text-align:left; cursor:pointer; padding:4px 10px; border-radius:6px; background:var(--q-soft); color:var(--q); border:1px solid var(--q)}   /* HUB945 */
 .decban:hover,.decban:focus-visible{background:var(--q); color:var(--surface)}
 .ctabrow .badge{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:6px; border-radius:10px; background:#f9ab00; color:#1f1f1f; font-size:.7rem; font-weight:700; line-height:1; vertical-align:2px; box-sizing:border-box}   /* HUB960: the open decisions, a yellow circle (dark text reads in both themes) */
@@ -516,10 +517,14 @@ ul.tasks li.done span:last-child{text-decoration:line-through; text-decoration-t
 .acts .md pre code{background:none; padding:0}
 .acts .aimgs{display:flex; flex-wrap:wrap; gap:6px}
 .acts .aimgs img, .card .d img{display:block; max-width:min(100%,480px); height:auto; image-rendering:pixelated; border:1px solid var(--line); border-radius:4px; background:#000}
-#imgview{position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,.82); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:16px; cursor:zoom-out}
-#imgview img{max-width:100%; max-height:calc(100% - 48px); width:auto; height:auto; image-rendering:pixelated; background:#000; border-radius:4px}
+#imgview{position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,.82); display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:12px 12px 8px}
+#imgview .ivscroll{flex:1; min-height:0; overflow:auto; display:flex; touch-action:pan-x pan-y pinch-zoom; -webkit-overflow-scrolling:touch}
+#imgview img{margin:auto; flex:none; width:auto; height:auto; max-width:none; image-rendering:pixelated; background:#000; border-radius:4px}
+#imgview.fit img{max-width:100%; max-height:100%; image-rendering:auto}
+#imgview .ivbar{display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; padding-right:40px}
+#imgview .ivbar button, #imgview .ivbar a{color:#e5e9ef; background:#2a3140; border:1px solid #556; border-radius:6px; padding:6px 12px; font:600 .85rem var(--f-body); cursor:pointer; text-decoration:none}
 #imgview .ivcap{color:#e5e9ef; font-size:.8rem; max-width:80ch; text-align:center}
-#imgview .ivclose{position:absolute; top:calc(8px + env(safe-area-inset-top, 0px)); right:12px; font:600 1.4rem/1 var(--f-body); color:#e5e9ef; background:transparent; border:0; cursor:pointer}
+#imgview .ivclose{position:absolute; z-index:1; top:calc(8px + env(safe-area-inset-top, 0px)); right:12px; font:600 1.4rem/1 var(--f-body); color:#e5e9ef; background:transparent; border:0; cursor:pointer}
 img.zoom{cursor:zoom-in}
 img.zoom:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .card .more{display:none; gap:8px; border-top:1px dashed var(--line); padding-top:6px; margin-top:2px; cursor:auto}
@@ -703,6 +708,11 @@ ul.rcards{margin:6px 0 2px; padding-left:18px; display:grid; gap:2px; overflow-w
 .epview .ekid{display:flex; gap:8px; align-items:baseline; width:100%; text-align:left; font:inherit; color:var(--ink); background:var(--sunk); border:1px solid var(--line); border-radius:6px; padding:5px 8px; cursor:pointer}
 .epview .ekid .kt{flex:1; min-width:0}
 .epview .ekid .km{font-size:.7rem; color:var(--muted); white-space:nowrap}
+/* HUB1042: a finished card in an epic's, theme's or project's list: dimmed, with a Done (or Rejected) badge */
+.epview .ekid.fin{opacity:.72}
+.epview .ekid .kdone{font-size:.7rem; font-weight:600; padding:0 5px; border-radius:4px; white-space:nowrap; color:var(--on-accent); background:var(--accent)}
+.epview .ekid.rej .kdone{color:var(--muted); background:none; border:1px solid var(--line)}
+@media (max-width:639.98px){ .epview .ekid{flex-wrap:wrap} .epview .ekid .kt{flex:1 1 60%} }
 .mpanel.arch .march{margin:0 0 8px; color:var(--muted); font-size:.85rem}
 .ghead button.pill{font:inherit; font-size:.8rem; color:var(--ink); cursor:pointer}
 .ghead button.pill:hover{border-color:var(--accent)}
@@ -1241,7 +1251,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
       </g>
     </symbol></defs></svg>
   <header class="top">
-    <div class="hrow"><h1 class="logo" aria-label="Primarch Project Manager"><svg class="lmark" aria-hidden="true"><use href="#lmark"/></svg><span class="lword" aria-hidden="true"><span class="lname">Primarch</span><span class="lsub"><i></i>Project Manager<i></i></span></span></h1><button type="button" class="syncind" id="syncind" aria-haspopup="dialog" aria-expanded="false" aria-controls="syncpop" title="Sync, usage and Exarch AI"><span class="row" id="syncicons"></span><span class="syncmark" id="syncmark"></span><span class="savest" id="savest" role="status"></span></button><div class="sync" id="sync">Connecting to the board data…</div><div class="tsearch" id="tsearch" role="search"><button type="button" class="topqbtn" id="topqbtn" aria-label="Search epics and cards" aria-expanded="false" title="Search epics and cards"><svg class="i" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><input type="search" id="topq" autocomplete="off" spellcheck="false" placeholder="Search epics and cards" aria-label="Search epics and cards" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="topres"><div class="topres" id="topres" role="listbox" aria-label="Search results" hidden></div></div><button type="button" class="aibtn" id="aibtn" aria-expanded="false" aria-controls="aipanel" title="Open the Exarch AI drawer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2" stroke-linecap="round"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z" fill="currentColor" stroke-linejoin="round"/><circle cx="12" cy="12" r="1" fill="var(--surface)" stroke="none"/></svg>Exarch AI<span id="aibtnstate"></span><span class="dot" id="aidot" hidden></span></button></div>
+    <div class="hrow"><h1 class="logo" aria-label="Primarch Project Manager"><svg class="lmark" aria-hidden="true"><use href="#lmark"/></svg><span class="lword" aria-hidden="true"><span class="lname">Primarch</span><span class="lsub"><i></i>Project Manager<i></i></span></span></h1><button type="button" class="syncind" id="syncind" aria-haspopup="dialog" aria-expanded="false" aria-controls="syncpop" title="Sync, usage and Exarch AI"><span class="row" id="syncicons"></span><span class="syncmark" id="syncmark"></span><span class="savest" id="savest" role="status"></span></button><div class="sync" id="sync">Connecting to the board data…</div><div class="tsearch" id="tsearch" role="search"><button type="button" class="topqbtn" id="topqbtn" aria-label="Search projects, themes, epics and cards" aria-expanded="false" title="Search projects, themes, epics and cards"><svg class="i" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><input type="search" id="topq" autocomplete="off" spellcheck="false" placeholder="Search projects, themes, epics and cards" aria-label="Search projects, themes, epics and cards" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="topres"><div class="topres" id="topres" role="listbox" aria-label="Search results" hidden></div></div><button type="button" class="aibtn" id="aibtn" aria-expanded="false" aria-controls="aipanel" title="Open the Exarch AI drawer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2" stroke-linecap="round"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z" fill="currentColor" stroke-linejoin="round"/><circle cx="12" cy="12" r="1" fill="var(--surface)" stroke="none"/></svg>Exarch AI<span id="aibtnstate"></span><span class="dot" id="aidot" hidden></span></button></div>
     <div class="tally" id="tally"></div>
   </header>
   <nav class="tabs" role="tablist" aria-label="Views">
@@ -1401,9 +1411,12 @@ const PRI_CHOICES = [["P0", "P0 Urgent (critical bug, unblocking)"], [1, "P1 Cri
 function priValue(s){ return s === "P0" ? "P0" : Number(s); }
 const hasAns = v => Array.isArray(v) ? v.length > 0 : !!v;   // HUB595: a multi-select answer is a list ([] = open)
 const OTHER = "__other_text";   // ans[id + OTHER]: a typed answer to a multiple-choice question
-const MEDIA_RX = /^media\/[\w.\/-]+\.(png|gif|jpg)$/i;
+const MEDIA_RX = /^media\/[\w.\/-]+\.(png|gif|jpe?g|webp|svg)$/i;
 const SND_RX = /^media\/[\w.\/-]+\.(wav|ogg|mp3)$/i;   // HUB1049: a question's sounds, played on Decisions
 const SND_TYPE = {wav:"audio/wav", ogg:"audio/ogg", mp3:"audio/mpeg"};
+// HUB1087: a picture's blob carries its type too, so "Open in new tab" shows the image and not the raw bytes
+const IMG_TYPE = {png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", svg:"image/svg+xml"};
+const MEDIA_TYPE = Object.assign({}, SND_TYPE, IMG_TYPE);
 const $ = s => document.querySelector(s);
 const raw = new Map();          // id -> card doc as exported by the desktop (export/board.json)
 const cards = new Map();        // id -> the card as the user sees it: raw + this page's changes that are still on the way
@@ -1438,7 +1451,7 @@ const areas = new Map();        // HUB145: key -> {name,hue,...}: the part of th
 const projects = new Map();     // key -> {name,hue,order,id_prefixes,folder}: the board's projects (HUB47)
 let readOnly = true, loaded = false, hubStatus = null, meta = {};
 let ansAt = {};   // {card: {question: when it was answered}} (export ans_at, HUB102): Past decisions newest first
-let dragId = null, openId = null, openEpic = null;   // HUB310: openEpic = the epic view shown over the open card
+let dragId = null, openId = null, openEpic = null, openGrp = null;   // HUB310: openEpic = the epic view shown over the open card; HUB1042: openGrp = {kind, key}, a project's or theme's view from the top search
 let openDone = null;   // HUB1041: {kind: "epic" | "theme", k}: the list of its completed cards, shown over the rest
 let openTab = "card";   // HUB945: the card window's tab, "card" or "decs"
 let selMode = false, dragGroup = null, selAnchor = null;
@@ -1467,10 +1480,16 @@ function setKids(n, ...kids){ n.replaceChildren(...kids.flat().filter(k => k != 
 
 // ---------- pictures: the vault's media are private, so they come through the API and are shown as blob URLs
 const blobs = new Map(), blobUrl = new Map(), noPic = new Set();   // media path -> Promise<object URL> / the URL / failed
+// HUB1087 review: a blob: URL has the Hub's origin, so an SVG opened as a top-level document would run its scripts as the
+// Hub (the saved token). An <img> never runs them; a new tab gets the SVG as text/plain (its source), never image/svg+xml.
+const tabUrls = new Map();   // object URL shown in an <img> -> the URL "Open in new tab" opens
+const tabUrl = u => tabUrls.get(u) || u;
 function mediaUrl(src){
   if(!blobs.has(src)) blobs.set(src, gh(`contents/vault/${src.split("/").map(encodeURIComponent).join("/")}?ref=${branch()}`, {raw:true})
-    .then(r=>r.blob()).then(b=>{ const t = SND_TYPE[(src.split(".").pop() || "").toLowerCase()];   // a sound plays by its type
-      const u = URL.createObjectURL(t ? new Blob([b], {type:t}) : b); blobUrl.set(src, u); return u; }, e=>{ noPic.add(src); throw e; }));
+    .then(r=>r.blob()).then(b=>{ const t = MEDIA_TYPE[(src.split(".").pop() || "").toLowerCase()];   // a sound plays, a picture opens, by its type
+      const u = URL.createObjectURL(t ? new Blob([b], {type:t}) : b); blobUrl.set(src, u);
+      if(t === "image/svg+xml") tabUrls.set(u, URL.createObjectURL(new Blob([b], {type:"text/plain"})));
+      return u; }, e=>{ noPic.add(src); throw e; }));
   return blobs.get(src);
 }
 const mediaImg = s => (typeof s === "string" && MEDIA_RX.test(s)) ? s : null;
@@ -2129,14 +2148,36 @@ function pastAtOpen(c, ids, isAnswered){
 function viewImg(src, alt){
   let v = document.getElementById("imgview");
   if(!v){
+    const mode = el("button",{type:"button", class:"ivmode"});
     v = el("div",{id:"imgview", role:"dialog", "aria-modal":"true", "aria-label":"Picture", tabindex:"-1"},
-      el("button",{class:"ivclose", "aria-label":"Close picture"}, "×"), el("img",{alt:""}), el("div",{class:"ivcap"}));
-    v.addEventListener("click", ev => { ev.stopPropagation(); closeImg(); });
+      el("button",{class:"ivclose", "aria-label":"Close picture"}, "×"),
+      el("div",{class:"ivbar"}, mode, el("a",{class:"ivtab", target:"_blank", rel:"noopener"}, "Open in new tab"), el("div",{class:"ivcap"})),
+      el("div",{class:"ivscroll"}, el("img",{alt:""})));
+    // a click on the backdrop or the close button closes; a click on the picture or the bar does not (the picture scrolls)
+    v.addEventListener("click", ev => { ev.stopPropagation(); if(ev.target === v || ev.target.classList.contains("ivclose") || ev.target.classList.contains("ivscroll")) closeImg(); });
+    mode.addEventListener("click", ev => { ev.stopPropagation(); setImgFit(v, !v.classList.contains("fit")); });
+    v.querySelector("img").addEventListener("load", () => sizeImg(v));
+    v.addEventListener("keydown", ev => { if(ev.key === "f" || ev.key === "F"){ ev.preventDefault(); setImgFit(v, !v.classList.contains("fit")); } });
     document.body.append(v);
   }
-  v.querySelector("img").src = src; v.querySelector("img").alt = alt || "";
+  const im = v.querySelector("img");
+  v.classList.remove("fit"); setImgFit(v, false);   // always opens at its real size
+  im.src = src; im.alt = alt || "";
+  v.querySelector(".ivtab").href = tabUrl(src);
   v.querySelector(".ivcap").textContent = alt || "";
   v.hidden = false; v.focus({preventScroll:true});
+  v.querySelector(".ivscroll").scrollTo(0, 0);
+  if(im.complete) sizeImg(v);
+}
+// real size (1:1); a picture under half the window's width and height at 2x
+function sizeImg(v){
+  const im = v.querySelector("img"), w = im.naturalWidth, h = im.naturalHeight, k = (w && h && w * 2 <= innerWidth && h * 2 <= innerHeight) ? 2 : 1;
+  if(w) { im.style.width = v.classList.contains("fit") ? "" : (w * k) + "px"; im.dataset.scale = String(k); }
+}
+function setImgFit(v, fit){
+  v.classList.toggle("fit", fit);
+  v.querySelector(".ivmode").textContent = fit ? "Actual size (F)" : "Fit to window (F)";
+  sizeImg(v);
 }
 function closeImg(){ const v = document.getElementById("imgview"); if(v && !v.hidden){ v.hidden = true; return true; } return false; }
 document.addEventListener("click", ev => {
@@ -2499,7 +2540,8 @@ function cardTabsEl(c){
 // a picture choice: the choice as it was, and under it a button that enlarges the picture without choosing it
 function zoomChoice(node, label){
   return el("div",{class:"chopt"}, node, el("button",{type:"button", class:"chzoom", title:"Enlarge picture", "aria-label":"Enlarge picture: " + label,
-    onclick:ev=>{ ev.preventDefault(); ev.stopPropagation(); const im = node.querySelector("img"); if(im && (im.currentSrc || im.src)) viewImg(im.currentSrc || im.src, label); }}, "\u{1F50D} Zoom"));
+    onclick:ev=>{ ev.preventDefault(); ev.stopPropagation(); const im = node.querySelector("img"); if(im && (im.currentSrc || im.src)) viewImg(im.currentSrc || im.src, label); }}, "\u{1F50D} Zoom"),
+    el("a",{class:"chzoom chtab", target:"_blank", rel:"noopener", title:"Open the picture in a new tab", onclick:ev=>{ ev.stopPropagation(); const im = node.querySelector("img"); if(im && (im.currentSrc || im.src)) ev.currentTarget.href = tabUrl(im.currentSrc || im.src); else ev.preventDefault(); }}, "Open in new tab"));
 }
 function cardEl(c, full=false){
   const kind = full ? edVal(c, "type", cardKind(c)) : cardKind(c);
@@ -3016,10 +3058,10 @@ function edPrompt(then){   // unsaved changes: summary, then Save, Revert (HUB94
 function edGuard(then){ if(edDirty()) edPrompt(then); else then(); }
 // <<< card-editor
 function openCard(id, tab){
-  const go = () => { EPIC_EDIT = null; if(EDIT.id !== id) edReset(); lastFocus = document.activeElement; openId = id; openEpic = null; openTab = tab === "decs" ? "decs" : "card"; renderModal(); const m=$("#modal .mclose"); if(m) m.focus({preventScroll:true}); };
+  const go = () => { EPIC_EDIT = null; if(EDIT.id !== id) edReset(); lastFocus = document.activeElement; openId = id; openEpic = null; openGrp = null; openTab = tab === "decs" ? "decs" : "card"; renderModal(); const m=$("#modal .mclose"); if(m) m.focus({preventScroll:true}); };
   if(openId && openId !== id) edGuard(go); else go();
 }
-function showEpic(k){ if(!epics.has(k)) return; if(!openId) lastFocus = document.activeElement; openEpic = k; renderModal(); const b = $("#modal .epback") || $("#modal .mclose"); if(b) b.focus({preventScroll:true}); }   // HUB310
+function showEpic(k){ if(!epics.has(k)) return; if(!openId) lastFocus = document.activeElement; openEpic = k; openGrp = null; renderModal(); groupArch(); const b = $("#modal .epback") || $("#modal .mclose"); if(b) b.focus({preventScroll:true}); }   // HUB310
 function backFromEpic(){ openEpic = null; renderModal(); }
 // >>> done-list (tests/test_app.py runs this block)
 // HUB1041: an epic's or a theme's done count opens its completed cards: the Done column's and the archive's (the
@@ -3052,7 +3094,7 @@ function doneViewEl(d){
 // HUB310: the epic's view: name, theme, project, blurb, progress, then its cards as children, each opening its card
 function epicViewEl(k){
   const ep = epics.get(k), th = themes.get(epicTheme(k)), proj = ep.project && projects.get(ep.project);
-  const kids = [...cards.values()].filter(c => c.epic === k).sort((a,b) => COLS.findIndex(x=>x.k===a.col) - COLS.findIndex(x=>x.k===b.col) || priKey(a.pri) - priKey(b.pri) || a.id.localeCompare(b.id));
+  const kids = groupCards("epic", k);   // HUB1042: its archived cards too
   const st = cardStats([...cards.values(), ...ARCH.items], c => c.epic === k && countsForEpic(c));   // HUB1041: the archive too, as the panel and its done list
   const view = el("div",{class:"epview", style:"--h:"+ep.hue},
     el("div",{}, el("span",{class:"chip", style:"--h:"+ep.hue}, "Epic")),
@@ -3061,14 +3103,65 @@ function epicViewEl(k){
     ep.blurb ? el("div",{class:"st"}, linkify(ep.blurb)) : null,
     el("div",{class:"estat"}, ...statKids(st, {kind:"epic", k})),
     el("h4",{}, "Cards (" + kids.length + ")"));
+  view.append(...groupKidsEl(kids, "No cards in this epic yet."));
+  return view;
+}
+// HUB1042: a project's, theme's or epic's cards, by the panel filter's own rule (filt.j: cardProject, filt.t: cardTheme,
+// filt.e: the epic), live and archived (export/archive.json once read, else the board's archive list): the open ones
+// first in column order, then the finished ones (Done, Rejected), the latest ended first
+function groupHas(kind, key, c){ return kind === "project" ? cardProject(c) === key : kind === "theme" ? cardTheme(c) === key : String(c.epic || "") === key; }
+function groupCards(kind, key){
+  const out = [...cards.values()].filter(c => groupHas(kind, key, c)), seen = new Set(out.map(c => String(c.id)));
+  for(const c of [...ARCH_DOCS.values(), ...ARCH.items]) if(!seen.has(String(c.id)) && groupHas(kind, key, c)){ seen.add(String(c.id)); out.push(c); }
+  const fin = c => c.col === "done" || c.col === "rej" ? 1 : 0, ci = c => COLS.findIndex(x => x.k === c.col);
+  return out.sort((a, b) => fin(a) - fin(b) || (fin(a) ? String(b.ended || b.upd || "").localeCompare(String(a.ended || a.upd || "")) : ci(a) - ci(b) || priKey(a.pri) - priKey(b.pri))
+    || String(a.id).localeCompare(String(b.id), undefined, {numeric: true}));
+}
+function groupTally(){   // every group's count in one pass, the same cards as groupCards (the top search counts many groups per key press)
+  const t = {project: new Map(), theme: new Map(), epic: new Map()}, seen = new Set();
+  const add = (m, k) => { if(k) m.set(k, (m.get(k) || 0) + 1); };
+  for(const c of [...cards.values(), ...ARCH_DOCS.values(), ...ARCH.items]){
+    const id = String(c.id); if(seen.has(id)) continue; seen.add(id);
+    const j = cardProject(c); add(t.project, j); add(t.epic, String(c.epic || ""));
+    add(t.theme, cardTheme(c));
+  }
+  return t;
+}
+function groupKidsEl(kids, none){   // the rows: each opens its card (an archived one read-only); a finished one is marked Done / Rejected
   const ul = el("ul",{class:"ekids"});
   for(const c of kids){
-    const col = COLS.find(x=>x.k===c.col);
-    ul.append(el("li",{}, el("button",{type:"button", class:"ekid", "data-id":c.id, onclick:()=>{ openEpic = null; openCard(c.id); }},
-      el("b",{}, c.id), el("span",{class:"kt"}, c.t||""), el("span",{class:"km"}, (col?col.name:c.col) + (c.pri ? " · " + PRI[c.pri] : "")))));
+    const col = COLS.find(x=>x.k===c.col), arch = !cards.has(String(c.id)), fin = c.col === "done" || c.col === "rej";
+    ul.append(el("li",{class: fin ? "fin" : null}, el("button",{type:"button", class:"ekid" + (fin ? " fin " + c.col : ""), "data-id":c.id, "data-col":c.col || "", onclick:()=>{ openEpic = null; openGrp = null; openCard(String(c.id)); }},
+      el("b",{}, c.id), el("span",{class:"kt"}, c.t || (arch ? "(archived card)" : "")),
+      fin ? el("span",{class:"kdone"}, c.col === "done" ? "✓ Done" : "Rejected") : null,
+      el("span",{class:"km"}, [fin ? "" : (col ? col.name : c.col), c.pri ? PRI[c.pri] : "", arch ? "archived" : ""].filter(Boolean).join(" · ")))));
   }
-  view.append(kids.length ? ul : el("p",{class:"hint"}, "No cards in this epic yet."));
-  return view;
+  const note = ARCH.ids.size && archState === "loading" ? el("p",{class:"hint", role:"status"}, "Loading the archived cards…") : null;
+  return [kids.length ? ul : el("p",{class:"hint"}, none), note].filter(Boolean);
+}
+function groupName(kind, key){ const m = kind === "project" ? projects : kind === "theme" ? themes : epics, v = m.get(key); return v && v.name || key; }
+function groupViewEl(kind, key){   // a project's or theme's view (opened from the top search): its name, progress and cards
+  const v = (kind === "project" ? projects : themes).get(key) || {}, hue = v.hue ?? 210, kids = groupCards(kind, key);
+  const st = cardStats(kids, c => true), proj = kind === "theme" && v.project && projects.get(v.project);
+  return el("div",{class:"epview grpview", style:"--h:"+hue, "data-kind":kind, "data-key":key},
+    el("div",{}, el("span",{class:"chip", style:"--h:"+hue}, kind === "project" ? "Project" : "Theme")),
+    el("h3",{class:"t"}, groupName(kind, key)),
+    proj ? el("div",{class:"st"}, el("b",{}, "Project: "), proj.name || v.project) : null,
+    v.blurb ? el("div",{class:"st"}, linkify(v.blurb)) : null,
+    el("div",{class:"estat"}, ...statKids(st)),
+    el("h4",{}, "Cards (" + kids.length + ")"),
+    ...groupKidsEl(kids, kind === "project" ? "No cards in this project yet." : "No cards in this theme yet."));
+}
+function showGroup(kind, key){   // HUB1042: a project or theme from the top search; an epic is its epic view
+  if(kind === "epic"){ showEpic(key); return; }
+  if(!(kind === "project" ? projects : themes).has(key)) return;
+  if(!openId) lastFocus = document.activeElement; openGrp = {kind, key}; openEpic = null; renderModal(); groupArch();
+  const b = $("#modal .mclose"); if(b) b.focus({preventScroll:true});
+}
+function groupArch(){   // the archived cards' titles: export/archive.json is read once a view lists them, then the view is drawn again
+  if(!ARCH.ids.size || typeof loadArchDocs !== "function") return;
+  const p = loadArchDocs(); if(archState === "loading") renderModal();
+  if(p && p.then) p.then(() => { if(openGrp || openEpic) renderModal(); });
 }
 // HUB462/HUB464: the export carries a card's latest few activity entries and log_n; the whole log is export/logs/<id>.json
 // (written by the node, privacy-redacted like the card), read when the card is opened, and again when log_n has grown.
@@ -3090,7 +3183,7 @@ async function readFull(id){
     return d && Array.isArray(d.log) ? d.log : null;
   } catch(e){ if(e && e.status === 404) return null; throw e; }   // 404: the node has not written it (yet): the exported tail
 }
-function closeCard(){ edGuard(() => { edReset(); openId = null; openEpic = null; openDone = null; PAST_SNAP = null; renderModal(); if(lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true}); }); }
+function closeCard(){ edGuard(() => { edReset(); openId = null; openEpic = null; openGrp = null; openDone = null; PAST_SNAP = null; renderModal(); if(lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true}); }); }
 function renderModal(){
   const box = $("#modal");
   const c = openId && (cards.get(openId) || archDoc(openId));   // HUB199: an archived Release card opens too; HUB565: any archived card
@@ -3110,7 +3203,13 @@ function renderModal(){
       el("div",{class:"mhead"}, el("button",{type:"button", class:"mclose", "aria-label":"Close", onclick:closeCard}, "Close")), epicViewEl(openEpic)));
     box.hidden = false; document.body.classList.add("modal-open"); return;
   }
-  if(!c){ openId = null; openEpic = null; edReset(); box.hidden = true; box.textContent = ""; if(!rank) document.body.classList.remove("modal-open"); return; }
+  if(!c && !openId && openGrp && (openGrp.kind === "project" ? projects : themes).has(openGrp.key)){   // HUB1042: a project's or theme's view from the top search
+    const g = openGrp; box.textContent = "";
+    box.append(el("div",{class:"mpanel epopen", role:"dialog", "aria-modal":"true", "aria-label":(g.kind === "project" ? "Project " : "Theme ") + groupName(g.kind, g.key), "data-id":g.kind + ":" + g.key},
+      el("div",{class:"mhead"}, el("button",{type:"button", class:"mclose", "aria-label":"Close", onclick:closeCard}, "Close")), groupViewEl(g.kind, g.key)));
+    box.hidden = false; document.body.classList.add("modal-open"); return;
+  }
+  if(!c){ openId = null; openEpic = null; openGrp = null; edReset(); box.hidden = true; box.textContent = ""; if(!rank) document.body.classList.remove("modal-open"); return; }
   const arch = !cards.has(c.id);
   if(openEpic && !epics.has(openEpic)) openEpic = null;
   const old = box.querySelector(".mpanel");
@@ -3585,7 +3684,7 @@ function render(){
     tabBadge("tab-board", "Board", qs);   // the cards with open questions: a red circle on the Board tab (the user, 2026-11-17)
   }
   markSyncTabs(); renderSyncOnly(); renderHealthBanner();   // HUB68: the count itself is the sync pill beside the checked time
-  if(onBoard && focusId && !openId && !openEpic){   // HUB950: nor while an epic opened from the top search is shown (openId is null then)
+  if(onBoard && focusId && !openId && !openEpic && !openGrp){   // HUB950: nor while an epic opened from the top search is shown (openId is null then)
     const f = document.querySelector('.card[data-id="'+CSS.escape(focusId)+'"]'); if(f) f.focus({preventScroll:true}); }
   renderSelBar();
   // HUB577: a refresh never redraws the open card while it is being edited (unsaved changes, or a field in it has the focus):
@@ -3817,22 +3916,29 @@ document.addEventListener("keydown", ev=>{
 });
 // ---------- HUB950: the search at the top (header row, every tab): epics and cards. It reads every card and epic whatever the Board's
 // filters, hidden columns or search say, and changes none of them. Enter or a press opens the card window (an epic: its view).
+// HUB1042: projects and themes too (by key or name), listed first as 'Project: Adhoc', 'Theme: Minigames', 'Epic: ...' with
+// their card counts (live and archived, groupCards); a press shows the group's view with its cards, the finished ones marked.
 const TOPMAX = 30;
 let topRows = [], topAt = 0;
+const TOP_KINDS = {project: "Project", theme: "Theme", epic: "Epic"};
 function topMatches(q){
   const s = String(q || "").trim().toLowerCase(); if(!s) return [];
-  const eps = [...epics].filter(([k, e]) => [k, e && e.name, e && e.blurb, themes.get(e && e.theme)?.name].some(x => x && String(x).toLowerCase().includes(s)))
-    .sort((a, b) => (String(a[1].name || a[0]).toLowerCase().startsWith(s) ? 0 : 1) - (String(b[1].name || b[0]).toLowerCase().startsWith(s) ? 0 : 1) || String(a[1].name || a[0]).localeCompare(String(b[1].name || b[0])))
-    .map(([k, e]) => ({kind: "epic", key: k, name: e.name || k, n: [...cards.values()].filter(c => c.epic === k).length}));
+  const lc = x => String(x || "").toLowerCase(), nm = ([k, v]) => lc(v && v.name || k);
+  const order = (a, b) => (nm(a).startsWith(s) || lc(a[0]) === s ? 0 : 1) - (nm(b).startsWith(s) || lc(b[0]) === s ? 0 : 1) || nm(a).localeCompare(nm(b));
+  let tally = null;
+  const group = (kind, m, extra) => [...m].filter(([k, v]) => [k, v && v.name, ...(extra ? extra(k, v) : [])].some(x => x && lc(x).includes(s))).sort(order)
+    .map(([k, v]) => ({kind, key: k, name: v && v.name || k, n: (tally || (tally = groupTally()))[kind].get(k) || 0}));
+  const pjs = group("project", projects), ths = group("theme", themes);
+  const eps = group("epic", epics, (k, e) => [e && e.blurb, themes.get(e && e.theme)?.name]);
   const rank = c => { const id = String(c.id).toLowerCase(); return id === s ? 0 : id.startsWith(s) ? 1 : id.includes(s) ? 2 : String(c.t || "").toLowerCase().includes(s) ? 3 : 4; };
   const cs = [...cards.values()].filter(c => textMatch(c, s)).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id, undefined, {numeric: true}))
     .map(c => ({kind: "card", key: c.id, name: c.t || "", col: (COLS.find(x => x.k === c.col) || {}).name || c.col || ""}));
-  return eps.concat(cs);
+  return pjs.concat(ths, eps, cs);
 }
 function topShow(open){ $("#topres").hidden = !open; $("#topq").setAttribute("aria-expanded", String(open)); }
 function topMark(){ for(const [i, r] of topRows.entries()) r.node.setAttribute("aria-selected", String(i === topAt)); const r = topRows[topAt]; if(r){ $("#topq").setAttribute("aria-activedescendant", r.node.id); if(r.node.scrollIntoView) r.node.scrollIntoView({block:"nearest"}); } }
 function topClear(){ const q = $("#topq"); q.value = ""; topRows = []; topAt = 0; $("#topres").replaceChildren(); q.removeAttribute("aria-activedescendant"); topShow(false); }
-function topPick(r){ if(!r) return; topClear(); const t = $("#tsearch"); t.classList.remove("open"); $("#topqbtn").setAttribute("aria-expanded", "false"); if(r.kind === "epic") showEpic(r.key); else openCard(r.key); }
+function topPick(r){ if(!r) return; topClear(); const t = $("#tsearch"); t.classList.remove("open"); $("#topqbtn").setAttribute("aria-expanded", "false"); if(TOP_KINDS[r.kind]) showGroup(r.kind, r.key); else openCard(r.key); }
 function topDraw(){
   const q = $("#topq").value, res = $("#topres"), all = topMatches(q), list = all.slice(0, TOPMAX);
   res.replaceChildren(); topRows = []; topAt = 0;
@@ -3840,8 +3946,8 @@ function topDraw(){
   if(!list.length) res.append(el("div",{class:"topnone", role:"status"}, "No matches"));
   for(const [i, r] of list.entries()){
     r.node = el("button",{type:"button", class:"topr", role:"option", id:"topr" + i, "data-kind":r.kind, "data-id":r.key, "aria-selected":"false", tabindex:"-1", onclick:() => topPick(r)},
-      r.kind === "epic" ? el("span",{class:"chip"}, "Epic") : el("b",{}, r.key), el("span",{class:"kt"}, r.name),
-      el("small",{}, r.kind === "epic" ? r.n + (r.n === 1 ? " card" : " cards") : r.col));
+      TOP_KINDS[r.kind] ? el("span",{class:"chip"}, TOP_KINDS[r.kind] + ":") : el("b",{}, r.key), el("span",{class:"kt"}, r.name),
+      el("small",{}, TOP_KINDS[r.kind] ? r.n + (r.n === 1 ? " card" : " cards") : r.col));
     topRows.push(r); res.append(r.node);
   }
   if(all.length > list.length) res.append(el("div",{class:"topmore"}, (all.length - list.length) + " more: type more to narrow it"));
@@ -3926,7 +4032,7 @@ function fillProjects(){
   projEditBtn.hidden = readOnly || projects.size < 1;   // none when read-only (HUB188 icons)
   placeProjSel();
 }
-document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && (openId || openEpic || openDone) && !(drag && drag.active)){ ev.preventDefault(); closeCard(); } });
+document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && (openId || openEpic || openDone || openGrp) && !(drag && drag.active)){ ev.preventDefault(); closeCard(); } });
 document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && selMode && !openId && $("#rankm").hidden && $("#newm").hidden && $("#fpop").hidden){ ev.preventDefault(); setSelMode(false); } });
 $("#selbtn").addEventListener("click", ()=>setSelMode(!selMode));
 
