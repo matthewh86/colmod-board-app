@@ -406,6 +406,8 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .epic[aria-pressed="true"]{outline:2px solid var(--accent); outline-offset:-1px}
 .epic .en{font-size:.8rem; font-weight:600}
 .epic .ec{font-size:.7rem; color:var(--muted); font-variant-numeric:tabular-nums}
+.ec .ecdone{cursor:pointer; text-decoration:underline dotted}   /* HUB1041: opens the completed cards */
+.ec .ecdone:hover{color:var(--ink); text-decoration-style:solid}
 .epic .eb{height:4px; border-radius:2px; background:var(--sunk); overflow:hidden}
 .epic .eb i{display:block; height:100%; background:hsl(var(--h) 55% 50%)}
 /* themes: one level above the epics (larger name, tinted, a stripe on the left), their epics nested below */
@@ -1433,6 +1435,7 @@ const projects = new Map();     // key -> {name,hue,order,id_prefixes,folder}: t
 let readOnly = true, loaded = false, hubStatus = null, meta = {};
 let ansAt = {};   // {card: {question: when it was answered}} (export ans_at, HUB102): Past decisions newest first
 let dragId = null, openId = null, openEpic = null;   // HUB310: openEpic = the epic view shown over the open card
+let openDone = null;   // HUB1041: {kind: "epic" | "theme", k}: the list of its completed cards, shown over the rest
 let openTab = "card";   // HUB945: the card window's tab, "card" or "decs"
 let selMode = false, dragGroup = null, selAnchor = null;
 let drag = null;                 // the card being pressed or dragged (see "card drag")
@@ -1441,7 +1444,8 @@ const picked = new Set();          // ids selected in select mode
 function ls(k, v){ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } }
 const collapsed = new Set(ls("kb.collapsed") || ["done","park","rej"]);
 const lcollapsed = new Set(ls("kb.lcollapsed") || []);   // HUB302: folded swimlanes, "field:lane"
-const filt = Object.assign({q:"",p:"",t:"",e:"",j:"",y:"",l:"",qo:false,hide:{}}, ls("kb.filters") || {});
+const filt = Object.assign({q:"",p:"",t:"",e:"",j:"",y:"",l:"",xp:"",qo:false,hide:{}}, ls("kb.filters") || {});
+if(filt.e === "__noepic" && !filt.xp && filt.t){ filt.e = ""; filt.t = ""; }   // HUB1041: a theme's No Epic, remembered from before, is gone
 if(!filt.hide || typeof filt.hide !== "object") filt.hide = {};
 const tcollapsed = new Set(ls("kb.tcollapsed") || []);   // themes whose epics are folded away in the epics column
 
@@ -1972,7 +1976,7 @@ function matches(c){
   if(syncOnly === "board" && changes.size) return !!c._pending;   // the sync pill's view: the cards on their way, whatever the filters (HUB68)
   if(!inProject(c)) return false;
   if(filt.p!=="" && String(c.pri||0)!==filt.p) return false;
-  if(filt.e === NO_EPIC){ if(c.epic) return false; }   // HUB297: a theme's "No Epic" entry
+  if(filt.e === NO_EPIC){ if(c.epic || cardProject(c) !== (filt.xp || "")) return false; }   // HUB1041: a project's "No Epic" row
   else if(filt.e && (c.epic||"")!==filt.e) return false;
   if(filt.y && cardKind(c)!==(filt.y==="-" ? "" : filt.y)) return false;   // the issue type ("-": none)
   if(filt.t && cardTheme(c)!==filt.t) return false;
@@ -2987,17 +2991,45 @@ function openCard(id, tab){
 }
 function showEpic(k){ if(!epics.has(k)) return; if(!openId) lastFocus = document.activeElement; openEpic = k; renderModal(); const b = $("#modal .epback") || $("#modal .mclose"); if(b) b.focus({preventScroll:true}); }   // HUB310
 function backFromEpic(){ openEpic = null; renderModal(); }
+// >>> done-list (tests/test_app.py runs this block)
+// HUB1041: an epic's or a theme's done count opens its completed cards: the Done column's and the archive's (the
+// cards its count holds: deliverable, of the chosen project), the latest ended first; an archived card's title comes
+// from export/archive.json, read when the list opens
+function doneCards(kind, k){
+  const keep = c => c.col === "done" && countsForEpic(c) && inProject(c) && (kind === "epic" ? c.epic === k : !!c.epic && cardTheme(c) === k);
+  const live = [...cards.values()].filter(keep);
+  const ids = new Set(live.map(c => String(c.id)));
+  const old = ARCH.items.filter(c => keep(c) && !ids.has(String(c.id))).map(c => Object.assign({}, c, archDoc(c.id) || {}, {arch: true}));
+  return [...live, ...old].sort((a, b) => String(b.ended || b.upd || "").localeCompare(String(a.ended || a.upd || "")) || String(a.id).localeCompare(String(b.id)));
+}
+// <<< done-list
+function showDone(kind, k){ if(!(kind === "epic" ? epics : themes).has(k)) return; if(!openId && !openEpic) lastFocus = document.activeElement; openDone = {kind, k}; loadArchDocs(); renderModal(); const b = $("#modal .epback") || $("#modal .mclose"); if(b) b.focus({preventScroll:true}); }
+function doneViewEl(d){
+  const m = (d.kind === "epic" ? epics : themes).get(d.k), list = doneCards(d.kind, d.k);
+  const view = el("div",{class:"epview", style:"--h:"+(m.hue ?? 210)},
+    el("div",{}, el("span",{class:"chip", style:"--h:"+(m.hue ?? 210)}, d.kind === "epic" ? "Epic" : "Theme")),
+    el("h3",{class:"t"}, m.name || d.k),
+    el("h4",{}, "Completed cards (" + list.length + ")"));
+  const ul = el("ul",{class:"ekids"});
+  for(const c of list){
+    const meta = ["Done", c.arch ? "archived" : "", c.ended ? fmtTime(String(c.ended)) : "", d.kind === "theme" && epics.get(c.epic) ? epics.get(c.epic).name : ""].filter(Boolean).join(" · ");
+    ul.append(el("li",{}, el("button",{type:"button", class:"ekid", "data-id":c.id, onclick:()=>{ openDone = null; openEpic = null; openCard(String(c.id)); }},
+      el("b",{}, c.id), el("span",{class:"kt"}, c.t || (archState === "loading" ? "…" : "")), el("span",{class:"km"}, meta))));
+  }
+  view.append(list.length ? ul : el("p",{class:"hint"}, "No completed cards yet."));
+  return view;
+}
 // HUB310: the epic's view: name, theme, project, blurb, progress, then its cards as children, each opening its card
 function epicViewEl(k){
   const ep = epics.get(k), th = themes.get(epicTheme(k)), proj = ep.project && projects.get(ep.project);
   const kids = [...cards.values()].filter(c => c.epic === k).sort((a,b) => COLS.findIndex(x=>x.k===a.col) - COLS.findIndex(x=>x.k===b.col) || priKey(a.pri) - priKey(b.pri) || a.id.localeCompare(b.id));
-  const st = cardStats([...cards.values()], c => c.epic === k && countsForEpic(c));
+  const st = cardStats([...cards.values(), ...ARCH.items], c => c.epic === k && countsForEpic(c));   // HUB1041: the archive too, as the panel and its done list
   const view = el("div",{class:"epview", style:"--h:"+ep.hue},
     el("div",{}, el("span",{class:"chip", style:"--h:"+ep.hue}, "Epic")),
     el("h3",{class:"t"}, ep.name),
     el("div",{class:"st"}, el("b",{}, "Theme: "), th ? th.name : "(none)", "  ", el("b",{}, "Project: "), proj ? (proj.name || ep.project) : (ep.project || "(none)")),
     ep.blurb ? el("div",{class:"st"}, linkify(ep.blurb)) : null,
-    el("div",{class:"estat"}, ...statKids(st)),
+    el("div",{class:"estat"}, ...statKids(st, {kind:"epic", k})),
     el("h4",{}, "Cards (" + kids.length + ")"));
   const ul = el("ul",{class:"ekids"});
   for(const c of kids){
@@ -3028,11 +3060,20 @@ async function readFull(id){
     return d && Array.isArray(d.log) ? d.log : null;
   } catch(e){ if(e && e.status === 404) return null; throw e; }   // 404: the node has not written it (yet): the exported tail
 }
-function closeCard(){ edGuard(() => { edReset(); openId = null; openEpic = null; PAST_SNAP = null; renderModal(); if(lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true}); }); }
+function closeCard(){ edGuard(() => { edReset(); openId = null; openEpic = null; openDone = null; PAST_SNAP = null; renderModal(); if(lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true}); }); }
 function renderModal(){
   const box = $("#modal");
   const c = openId && (cards.get(openId) || archDoc(openId));   // HUB199: an archived Release card opens too; HUB565: any archived card
   if(!c && openId && archKnown(openId) && conn){ archWaitPanel(box, openId); return; }   // HUB565: its card is read from export/archive.json first
+  if(openDone && (openDone.kind === "epic" ? epics : themes).has(openDone.k)){   // HUB1041: the completed cards, over a card or an epic view (Back returns to it)
+    const back = openId || openEpic;
+    box.textContent = "";
+    box.append(el("div",{class:"mpanel epopen", role:"dialog", "aria-modal":"true", "aria-label":"Completed cards", "data-id":"done:" + openDone.kind + ":" + openDone.k},
+      el("div",{class:"mhead"}, back ? el("button",{type:"button", class:"epback", onclick:()=>{ openDone = null; renderModal(); }}, "‹ Back") : null,
+        el("button",{type:"button", class:"mclose", "aria-label":"Close", onclick:closeCard}, "Close")), doneViewEl(openDone)));
+    box.hidden = false; document.body.classList.add("modal-open"); return;
+  }
+  openDone = null;
   if(!c && !openId && openEpic && epics.has(openEpic)){   // HUB950: an epic opened from the top search with no card open: its view alone, no Back button
     box.textContent = "";
     box.append(el("div",{class:"mpanel epopen", role:"dialog", "aria-modal":"true", "aria-label":"Epic " + epics.get(openEpic).name, "data-id":"epic:" + openEpic},
@@ -3582,28 +3623,27 @@ function epicTallies(all){
   const add = (m, k, c) => { let t = m.get(k); if(!t){ t = blank(); m.set(k, t); } t.n++; if(c.col === "done") t.done++; else if(c.col !== "park") t.open++; };
   for(const c of all){
     if(c.col === "rej") continue;
-    const tk = cardTheme(c);
-    if(!c.epic && inProject(c)) noep.set(tk, (noep.get(tk) || 0) + 1);
+    if(!c.epic){ if(inProject(c)){ const p = cardProject(c); noep.set(p, (noep.get(p) || 0) + 1); } continue; }   // HUB1041: a project's, no theme's
     if(!countsForEpic(c)) continue;
-    if(c.epic) add(ep, c.epic, c); add(th, tk, c);
+    add(ep, c.epic, c); const tk = cardTheme(c); if(tk) add(th, tk, c);
   }
   const fin = m => { for(const t of m.values()) t.pct = t.n ? Math.round(100 * t.done / t.n) : 0; return m; };
   fin(ep); fin(th);
   return {ep, th, noep, get: (m, k) => m.get(k) || blank()};
 }
-function statKids(st){ return [el("span",{class:"ec"}, st.done+"/"+st.n+" done · "+st.open+" open"), el("span",{class:"eb"}, el("i",{style:"width:"+st.pct+"%"}))]; }
-// HUB297: a card with no epic (ad hoc, Release, others) belongs to the first theme (in panel order) of its project
-const NO_EPIC = "__noepic";
-function projectTheme(j){   // HUB378: a theme that names no project is still the project's when the project's epics sit in it
-  const th = sortedThemes();
-  for(const [k, v] of th) if(v.project === j) return k;
-  for(const [k] of th) for(const [, e] of epics) if(e && e.theme === k && e.project === j && !e.retired) return k;
-  return "";
+// HUB1041: `done` (kind "epic" / "theme" and its key) makes the done count a link to the list of its completed cards
+function statKids(st, done){
+  const dn = done && st.done ? el("span",{class:"ecdone", role:"link", title:"Show the completed cards", onclick:ev=>{ ev.stopPropagation(); showDone(done.kind, done.k); }}, st.done+"/"+st.n+" done")
+    : st.done+"/"+st.n+" done";
+  return [el("span",{class:"ec"}, dn, " · "+st.open+" open"), el("span",{class:"eb"}, el("i",{style:"width:"+st.pct+"%"}))];
 }
-function cardTheme(c){ return c.epic ? epicTheme(c.epic) : projectTheme(cardProject(c)); }
-function setNoEpic(t){ if(filt.e === NO_EPIC && filt.t === t){ filt.e = ""; } else { filt.e = NO_EPIC; filt.t = t; } syncFilters(); }
-function setTheme(t){ filt.t = t; if(filt.e && filt.e !== NO_EPIC && epicTheme(filt.e)!==t) filt.e = ""; if(filt.e === NO_EPIC && filt.t !== t) filt.e = ""; syncFilters(); }   // an epic of another theme is dropped
-function setEpic(k){ filt.e = k; if(k) filt.t = epicTheme(k); syncFilters(); }                        // an epic sets its theme
+// HUB1041 (was HUB297): a card with no epic (ad hoc, Release and others) belongs to no theme: it shows in its project's
+// "No Epic" row (filt.e = NO_EPIC, filt.xp = the project), and a theme counts its epics' cards only
+const NO_EPIC = "__noepic";
+function cardTheme(c){ return c.epic ? epicTheme(c.epic) : ""; }
+function setNoEpic(p){ if(filt.e === NO_EPIC && (filt.xp || "") === p){ filt.e = ""; filt.xp = ""; } else { filt.e = NO_EPIC; filt.xp = p; filt.t = ""; } syncFilters(); }
+function setTheme(t){ filt.t = t; if(filt.e === NO_EPIC){ filt.e = ""; filt.xp = ""; } else if(filt.e && epicTheme(filt.e)!==t) filt.e = ""; syncFilters(); }   // an epic of another theme, or No Epic, is dropped
+function setEpic(k){ filt.e = k; filt.xp = ""; if(k) filt.t = epicTheme(k); syncFilters(); }                        // an epic sets its theme
 function syncFilters(){ ls("kb.filters",filt); render(); }
 const FF_BOX = $("#ffpop"), FF_COUNT = $("#ffcount"), FF_SETTINGS = $("#fcols").closest(".fwrap");   // HUB409: kept here, put into the panel by renderEpics
 function FILTER_ICON(){ const n = document.createElementNS("http://www.w3.org/2000/svg", "svg"); n.setAttribute("viewBox","0 0 16 16"); n.setAttribute("width","15"); n.setAttribute("height","15"); n.setAttribute("aria-hidden","true");
@@ -3622,11 +3662,12 @@ function themeProject(k, eps){
 function panelGroups(noep){
   const eps = sortedEpics();
   const all = sortedThemes().map(([k, v]) => ({k, v, p: themeProject(k, eps), eps: eps.filter(([ek]) => epicTheme(ek) === k)}));
-  const groups = projList().filter(([p]) => !filt.j || p === filt.j).map(([p, v]) => ({p, name: v.name || p, themes: all.filter(g => g.p === p)}));
-  const rest = all.filter(g => !g.p && (!filt.j || g.eps.length || noep.get(g.k)));
+  // HUB1041: `noep` (project -> its cards with no epic) gives each project its "No Epic" count, never a theme's
+  const groups = projList().filter(([p]) => !filt.j || p === filt.j).map(([p, v]) => ({p, name: v.name || p, themes: all.filter(g => g.p === p), noep: noep.get(p) || 0}));
+  const rest = all.filter(g => !g.p && (!filt.j || g.eps.length));
   const loose = eps.filter(([ek]) => !epicTheme(ek));
   if(loose.length && themes.size) rest.push({k:"", v:null, eps:loose});
-  return {groups, rest, plain: themes.size ? [] : loose};
+  return {groups, rest, plain: themes.size ? [] : loose, noep: filt.j ? 0 : noep.get("") || 0};
 }
 // <<< panel-rules
 function renderEpics(all){
@@ -3646,14 +3687,14 @@ function renderEpics(all){
       "aria-label":"Edit the " + kind + " " + (v.name || k), onclick:ev=>{ ev.stopPropagation(); openMetaEdit(kind, k); }}, "✎");
   const epicBtn = (k,v) => el("div",{class:"ewrap"}, el("button",{type:"button", class:"epic", style:"--h:"+v.hue, "aria-pressed":String(filt.e===k), title:((v.blurb||"")+" Click to filter.").trim(),
       onclick:()=>setEpic(filt.e===k ? "" : k)},
-      el("span",{class:"en"}, v.name), ...statKids(tally.get(tally.ep, k))), editBtn("epic", k, v));
-  const noEpicBtn = g => {   // HUB297: the theme's cards with no epic, last in its list; only when there are some
-    const n = g.v ? (tally.noep.get(g.k) || 0) : 0; if(!n) return null;
-    return el("div",{class:"ewrap"}, el("button",{type:"button", class:"epic noepic", style:"--h:"+(g.v.hue||210), "aria-pressed":String(filt.e===NO_EPIC && filt.t===g.k),
-      title:"Cards of this theme's project with no epic (ad hoc, release and others). Click to filter.", onclick:()=>setNoEpic(g.k)},
+      el("span",{class:"en"}, v.name), ...statKids(tally.get(tally.ep, k), {kind:"epic", k})), editBtn("epic", k, v));
+  const noEpicBtn = (p, n) => {   // HUB1041 (was HUB297, under a theme): the project's cards with no epic, after its themes; only when there are some
+    if(!n) return null;
+    return el("div",{class:"ewrap pnoep"}, el("button",{type:"button", class:"epic noepic", style:"--h:210", "aria-pressed":String(filt.e===NO_EPIC && (filt.xp || "")===p),
+      title:(p ? "Cards of this project" : "Cards of no project") + " with no epic (ad hoc, release and others); no theme counts them. Click to filter.", onclick:()=>setNoEpic(p)},
       el("span",{class:"en"}, "No Epic"), el("span",{class:"ec"}, n+" card"+(n===1?"":"s"))));
   };
-  // HUB760: project, its themes, each theme's epics and No Epic; the Add buttons open the New window with the
+  // HUB760: project, its themes, each theme's epics, then the project's No Epic (HUB1041); the Add buttons open the New window with the
   // project or theme preselected (none when read-only)
   const addBtn = (text, kind, preset, title, cls) => readOnly ? null
     : el("button",{type:"button", class:"eadd" + (cls ? " " + cls : ""), title, onclick:()=>openNew(kind, preset)}, text);
@@ -3664,10 +3705,9 @@ function renderEpics(all){
     const head = g.v
       ? el("button",{type:"button", class:"epic theme", style:"--h:"+hue, "aria-pressed":String(filt.t===g.k), title:((g.v.blurb||"")+" Click to filter by this theme.").trim(),
           onclick:()=>setTheme(filt.t===g.k ? "" : g.k)},
-          el("span",{class:"tn"}, g.v.name), ...statKids(tally.get(tally.th, g.k)))
+          el("span",{class:"tn"}, g.v.name), ...statKids(tally.get(tally.th, g.k), {kind:"theme", k:g.k}))
       : el("div",{class:"tnone"}, nm);
-    const tkids = [...g.eps.map(([k,v])=>epicBtn(k,v)), noEpicBtn(g),
-      ].filter(Boolean);
+    const tkids = g.eps.map(([k,v])=>epicBtn(k,v));
     const epicAdd = g.v ? addBtn("Add Epic", "epic", {nTheme: g.k}, "Add an epic to the theme " + nm, "tadd") : null;   // HUB948: in the theme's tab
     return el("div",{class:"tgroup"+(isC?" collapsed":""), style:"--h:"+hue, role:"group", "aria-label":g.v ? "Theme "+nm : "Epics with no theme"},
       el("div",{class:"thead"}, head, g.v ? editBtn("theme", g.k, g.v) : null, g.eps.length ? tog : null, epicAdd),
@@ -3678,8 +3718,9 @@ function renderEpics(all){
     box.append(el("div",{class:"pgroup", role:"group", "aria-label":"Project " + pg.name},
       ...[el("div",{class:"phead"}, el("div",{class:"pname"}, pg.name),
           addBtn("Add Theme", "theme", {nProj: pg.p}, "Add a theme to the project " + pg.name)),   // HUB948: beside the project's name
-        ...pg.themes.map(themeGroup)].filter(Boolean)));
+        ...pg.themes.map(themeGroup), noEpicBtn(pg.p, pg.noep)].filter(Boolean)));
   for(const g of panel.rest) box.append(themeGroup(g));
+  if(panel.noep) box.append(noEpicBtn("", panel.noep));   // cards whose project is not known
   for(const [k,v] of panel.plain) box.append(epicBtn(k,v));   // no themes: the plain list
   box.scrollTop = x; box.scrollLeft = xl;
   panelFit(box);   // HUB948: fitted after every render, so a page that never scrolls still shows the panel's bottom
@@ -3853,7 +3894,7 @@ function fillProjects(){
   projEditBtn.hidden = readOnly || projects.size < 1;   // none when read-only (HUB188 icons)
   placeProjSel();
 }
-document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && (openId || openEpic) && !(drag && drag.active)){ ev.preventDefault(); closeCard(); } });
+document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && (openId || openEpic || openDone) && !(drag && drag.active)){ ev.preventDefault(); closeCard(); } });
 document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && selMode && !openId && $("#rankm").hidden && $("#newm").hidden && $("#fpop").hidden){ ev.preventDefault(); setSelMode(false); } });
 $("#selbtn").addEventListener("click", ()=>setSelMode(!selMode));
 
@@ -8956,7 +8997,7 @@ function loadArchDocs(){
     } catch(e) { archState = e && e.status === 404 && sh === null ? "" : "failed"; }
     finally { archBusy = null; }
     renderArchive();
-    if(openId && !cards.has(openId) && archKnown(openId)) renderModal();
+    if(openDone || openId && !cards.has(openId) && archKnown(openId)) renderModal();   // HUB1041: the completed list takes the titles
   })();
   return archBusy;
 }
