@@ -526,7 +526,11 @@ img.zoom:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .card.open .more{display:grid}
 .card .d{font-size:.8rem; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; display:grid; gap:6px}
 .card .d.md{white-space:normal; display:block} .card .d.md > *{margin:0 0 6px} .card .d.md ul, .card .d.md ol{padding-left:1.4em} .card .d.md h3, .card .d.md h4, .card .d.md h5, .card .d.md h6{font-size:.9rem}   /* HUB947: the description is Markdown */
-.card .d.md pre{white-space:pre-wrap} .chip.epchip{cursor:pointer; border:0; font:inherit}
+.card .d.md pre{white-space:pre-wrap}
+.md .mdtable{overflow-x:auto; max-width:100%; margin:0 0 6px}   /* HUB1069: a table scrolls inside its own box */
+.md .mdtable table{border-collapse:collapse; font-size:.8rem; white-space:nowrap}
+.md .mdtable th, .md .mdtable td{padding:3px 8px; border-bottom:1px solid var(--line); text-align:left}
+.md .mdtable th{background:var(--sunk); font-weight:600} .chip.epchip{cursor:pointer; border:0; font:inherit}
 .card .meta{font-size:.75rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:2px 10px}
 .row{display:flex; flex-wrap:wrap; gap:4px; align-items:center}
 .row .lbl{font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); min-width:52px}
@@ -2219,6 +2223,31 @@ function mdBare(seg){
   }
   return out + mdIds(seg.slice(j));
 }
+// HUB1069: GitHub-style pipe tables: header row, separator row (:-- --: :-:), body rows; a cell's \| is a literal bar
+function mdCells(ln){
+  let t = ln.trim();
+  if(t.startsWith("|")) t = t.slice(1);
+  if(t.endsWith("|") && !t.endsWith("\\|")) t = t.slice(0, -1);
+  return t.split(/(?<!\\)\|/).map(c => c.replace(/\\\|/g, "|").trim());
+}
+function mdTableAt(lines, i){
+  if(i + 1 >= lines.length || lines[i].indexOf("|") < 0) return false;
+  const sep = lines[i + 1];
+  if(!/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(sep) || sep.indexOf("|") < 0) return false;
+  return mdCells(lines[i]).length === mdCells(sep).length;
+}
+function mdTable(lines, i){
+  const head = mdCells(lines[i]), n = head.length;
+  const al = mdCells(lines[i + 1]).map(c => (c[0] === ":" ? (c.endsWith(":") ? "center" : "left") : (c.endsWith(":") ? "right" : "")));
+  const cell = (tag, c, k) => "<" + tag + (al[k] ? ' style="text-align:' + al[k] + '"' : "") + ">" + mdInline(c == null ? "" : c) + "</" + tag + ">";
+  let h = "<div class=\"mdtable\"><table><thead><tr>" + head.map((c, k) => cell("th", c, k)).join("") + "</tr></thead><tbody>";
+  i += 2;
+  while(i < lines.length && !/^\s*$/.test(lines[i]) && lines[i].indexOf("|") >= 0){
+    const r = mdCells(lines[i++]);
+    h += "<tr>" + head.map((_, k) => cell("td", r[k], k)).join("") + "</tr>";
+  }
+  return {html: h + "</tbody></table></div>", next: i};
+}
 function mdRender(text){
   const lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n"), out = [];
   const LI = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
@@ -2231,6 +2260,7 @@ function mdRender(text){
       while(i < lines.length && !/^\x60{3}/.test(lines[i])) buf.push(lines[i++]);
       i++; out.push("<pre><code>" + mdEsc(buf.join("\n")) + "</code></pre>"); continue;
     }
+    if(mdTableAt(lines, i)){ const t = mdTable(lines, i); out.push(t.html); i = t.next; continue; }
     if((m = /^(#{1,6})\s+(.*)$/.exec(ln))){ const n = Math.min(6, m[1].length + 2); out.push("<h" + n + ">" + mdInline(m[2]) + "</h" + n + ">"); i++; continue; }
     if((m = LI.exec(ln))){
       const ord = /\d/.test(m[1]), tag = ord ? "ol" : "ul", items = [];
@@ -2247,7 +2277,7 @@ function mdRender(text){
       out.push("<blockquote>" + buf.map(mdInline).join("<br>") + "</blockquote>"); continue;
     }
     const buf = [];
-    while(i < lines.length && !/^\s*$/.test(lines[i]) && !/^(\x60{3}|#{1,6}\s|>\s?)/.test(lines[i]) && !LI.test(lines[i])) buf.push(lines[i++]);
+    while(i < lines.length && !/^\s*$/.test(lines[i]) && !/^(\x60{3}|#{1,6}\s|>\s?)/.test(lines[i]) && !LI.test(lines[i]) && !mdTableAt(lines, i)) buf.push(lines[i++]);
     out.push("<p>" + buf.map(mdInline).join("<br>") + "</p>");
   }
   return out.join("");
