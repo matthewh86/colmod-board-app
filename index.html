@@ -491,6 +491,10 @@ ul.tasks li.done span:last-child{text-decoration:line-through; text-decoration-t
 .decs .ch button.pic{display:inline-flex; flex-direction:column; align-items:center; gap:4px; max-width:100%}
 .decs .ch button.pic img, .decs .qimg{display:block; max-width:100%; height:auto; image-rendering:pixelated; border-radius:4px; background:#000}
 .decs .qimg{margin:4px 0}
+.decs .snds{display:flex; flex-direction:column; gap:4px; margin:6px 0}
+.decs .snd{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.decs .snd audio{width:min(100%,360px); height:36px}
+.decs .sndl{min-width:8em; font-size:.92em}
 .nopic{font-size:.75rem; color:var(--muted); border:1px dashed var(--line); border-radius:4px; padding:2px 8px; width:max-content; max-width:100%}
 /* activity log (Jira-style): every update appended to the card, newest first, with screenshots */
 .acts{display:grid; gap:8px; border-top:1px dashed var(--line); padding-top:8px}
@@ -1392,6 +1396,8 @@ function priValue(s){ return s === "P0" ? "P0" : Number(s); }
 const hasAns = v => Array.isArray(v) ? v.length > 0 : !!v;   // HUB595: a multi-select answer is a list ([] = open)
 const OTHER = "__other_text";   // ans[id + OTHER]: a typed answer to a multiple-choice question
 const MEDIA_RX = /^media\/[\w.\/-]+\.(png|gif|jpg)$/i;
+const SND_RX = /^media\/[\w.\/-]+\.(wav|ogg|mp3)$/i;   // HUB1049: a question's sounds, played on Decisions
+const SND_TYPE = {wav:"audio/wav", ogg:"audio/ogg", mp3:"audio/mpeg"};
 const $ = s => document.querySelector(s);
 const raw = new Map();          // id -> card doc as exported by the desktop (export/board.json)
 const cards = new Map();        // id -> the card as the user sees it: raw + this page's changes that are still on the way
@@ -1455,10 +1461,29 @@ function setKids(n, ...kids){ n.replaceChildren(...kids.flat().filter(k => k != 
 const blobs = new Map(), blobUrl = new Map(), noPic = new Set();   // media path -> Promise<object URL> / the URL / failed
 function mediaUrl(src){
   if(!blobs.has(src)) blobs.set(src, gh(`contents/vault/${src.split("/").map(encodeURIComponent).join("/")}?ref=${branch()}`, {raw:true})
-    .then(r=>r.blob()).then(b=>{ const u = URL.createObjectURL(b); blobUrl.set(src, u); return u; }, e=>{ noPic.add(src); throw e; }));
+    .then(r=>r.blob()).then(b=>{ const t = SND_TYPE[(src.split(".").pop() || "").toLowerCase()];   // a sound plays by its type
+      const u = URL.createObjectURL(t ? new Blob([b], {type:t}) : b); blobUrl.set(src, u); return u; }, e=>{ noPic.add(src); throw e; }));
   return blobs.get(src);
 }
 const mediaImg = s => (typeof s === "string" && MEDIA_RX.test(s)) ? s : null;
+const mediaSnd = s => (typeof s === "string" && SND_RX.test(s)) ? s : null;
+// HUB1049 (the user, 2026-12-19): a question's sounds are media players, play and seek, each labelled: the old sound
+// first, then each choice's take in the choices' order; a picture, when given, stays where it was
+function sndEl(src, label){
+  const gone = () => el("span",{class:"nopic"}, "Sound not available");
+  const au = noPic.has(src) ? gone() : el("audio",{controls:true, preload:"metadata", "aria-label":label});
+  if(au.tagName === "AUDIO"){
+    if(blobUrl.has(src)) au.src = blobUrl.get(src);
+    else mediaUrl(src).then(u=>{ au.src = u; }, ()=>{ au.replaceWith(gone()); });
+  }
+  return el("div",{class:"snd", onclick:ev=>ev.stopPropagation()}, el("span",{class:"sndl"}, label), au);
+}
+function soundsEl(o){
+  const rows = [], os = mediaSnd(o.snd);
+  if(os) rows.push(sndEl(os, "Original (now)"));
+  for(const ch of o.choices || []){ const s = mediaSnd(ch.snd); if(s) rows.push(sndEl(s, ch.t || String(ch.v))); }
+  return rows.length ? el("div",{class:"snds", role:"group", "aria-label":"Sounds to compare"}, ...rows) : null;
+}
 function pic(src, attrs){   // an <img> for a media path; a picture that is gone (archived cards' media) becomes a short note
   const gone = () => el("span",{class:"nopic"}, "Picture not available");
   if(noPic.has(src)) return gone();
@@ -2583,7 +2608,7 @@ function cardEl(c, full=false){
         });
         const qsrc = mediaImg(o.img);   // e.g. the original, for comparison
         return el("div",{class:"dq"}, el("div",{class:"qt"}, didTag(o), linkify(o.q)), qsrc ? pic(qsrc, {class:"qimg zoom", alt:o.q, loading:"lazy", tabindex:"0", title:"Click to enlarge"}) : null,
-          row, other, ruleBox(c, o), o.hint?el("div",{class:"hint"},linkify(o.hint)):null);
+          soundsEl(o), row, other, ruleBox(c, o), o.hint?el("div",{class:"hint"},linkify(o.hint)):null);
       };
       // open decisions in full; answered ones fold into "Earlier decisions" (question -> answer), with the full
       // controls one more click away under "Change an answer"
@@ -8636,7 +8661,7 @@ function sessEl(doc){
     other.value = a[o.id+OTHER] || "";
     other.addEventListener("blur", ()=>{ const v = other.value.trim(); if(!v || v === String(a[o.id+OTHER]||"")) return;
       change(doc, "ans." + o.id + OTHER, v); sessAnswer(doc, o.id, "__other"); });
-    box.append(el("div",{class:"dq"}, el("div",{class:"qt"}, "❓ ", didTag(o), linkify(o.q)), row, other, o.hint ? el("div",{class:"hint"}, linkify(o.hint)) : null));
+    box.append(el("div",{class:"dq"}, el("div",{class:"qt"}, "❓ ", didTag(o), linkify(o.q)), soundsEl(o), row, other, o.hint ? el("div",{class:"hint"}, linkify(o.hint)) : null));
   }
   for(const x of qs){
     const ta = el("textarea",{placeholder:"Your answer (saved when you leave the field)", "aria-label":"Answer: "+x.q});
