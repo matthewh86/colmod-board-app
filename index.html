@@ -3214,6 +3214,7 @@ function renderModal(){
   if(openEpic && !epics.has(openEpic)) openEpic = null;
   const old = box.querySelector(".mpanel");
   const keepScroll = old ? old.scrollTop : 0, keepBox = box.scrollTop, same = old && old.dataset.id === c.id;
+  if(same && soundHold(box, renderModal)) return;   // HUB1088: the open card keeps a sound that is playing; redrawn when it pauses or ends
   const FOCUSABLE = "button, input, select, a, [tabindex]";   // HUB586: a redraw keeps the focus on the same control (the n-th focusable one) of the same card
   const ae = document.activeElement, keepFocus = same && ae && ae !== document.body && old.contains(ae) ? [...old.querySelectorAll(FOCUSABLE)].indexOf(ae) : -1;
   box.textContent = "";
@@ -8853,6 +8854,22 @@ function renderDecisions(){   // a fault in this tab must never stop the board f
   try { drawDecisions(); }
   catch(e){ const h = document.getElementById("decisions"); if(h && !h.hidden) h.replaceChildren(el("p",{}, "The decisions could not be shown: " + (e && e.message || e))); }
 }
+// HUB1088 (the user, 2026-12-20): a refresh never replaces a sound that is playing. True while an <audio> inside
+// host plays; the rebuild is put off and `again` runs once, when that sound pauses or ends (one listener set per host).
+// Only a background refresh is held (soundHold.bg, set by bgRender): a redraw from the user's own action (an answer,
+// Edit, Back) runs at once, as a click does not pause the sound.
+function bgRender(f){ soundHold.bg = true; try { f(); } finally { soundHold.bg = false; } }
+function soundHold(host, again){
+  if(!soundHold.bg) return false;
+  const playing = [...host.querySelectorAll("audio")].filter(a => !a.paused && !a.ended);
+  if(!playing.length) return false;
+  if(!host._sndWait){
+    host._sndWait = true;
+    const release = () => { if(!host._sndWait) return; host._sndWait = false; for(const a of playing){ a.removeEventListener("pause", release); a.removeEventListener("ended", release); } window.setTimeout(() => bgRender(again), 0); };
+    for(const a of playing){ a.addEventListener("pause", release); a.addEventListener("ended", release); }
+  }
+  return true;
+}
 function drawDecisions(){
   // a Parked card's questions and steps wait but are not counted (the user, 2026-11-17, HUB112): they are shown
   // folded at the end, where they can still be answered
@@ -8884,6 +8901,7 @@ function drawDecisions(){
     }
     return;
   }
+  if(soundHold(host, renderDecisions)) return;   // HUB1088: nor while a sound plays; redrawn when it pauses or ends
   const keepY = window.scrollY, keepX = window.scrollX;
   host.dataset.sig = sig;
   if(host.offsetHeight) host.style.minHeight = host.offsetHeight + "px";      // the page keeps its height while the tab is rebuilt
@@ -9068,7 +9086,7 @@ async function check(){
       refEtag = etag;                                                    // only once the new tip is loaded: a failed load is tried again
     }
     if (!loaded){ loaded = true; fresh = true; }
-    if (fresh) render(); else renderSync();
+    if (fresh) bgRender(render); else renderSync();   // HUB1088: a background refresh, held while a sound plays
   } catch (e) {
     if (e.status === 401 || e.status === 404){ showSetup(e.status === 401 ? "The token was refused (expired or revoked?)."
                                                          : "The repository or its branch can't be found with this token."); return; }
@@ -10885,7 +10903,7 @@ document.addEventListener("pointerdown", ev => { const p = $("#syncpop"); if(!p.
 renderExarchHeader();
 
 render();
-setInterval(() => { if (!dragId && !document.hidden && loaded) render(); }, 60000);   // keep "time in this column" and the ETAs current
+setInterval(() => { if (!dragId && !document.hidden && loaded) bgRender(render); }, 60000);   // keep "time in this column" and the ETAs current
 conn = loadConn();
 if (conn) pendLoad();                 // the changes of an earlier visit that the board has not shown yet
 // another tab of the App in this browser made or settled a change: both show the same
