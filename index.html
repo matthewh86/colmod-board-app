@@ -762,6 +762,8 @@ ul.rcards{margin:6px 0 2px; padding-left:18px; display:grid; gap:2px; overflow-w
 .sptable .spn{text-align:right; font-variant-numeric:tabular-nums; width:5em}
 .sptable .spsw{text-align:right; width:4.5em}
 .sptable tr.spproj{position:relative}
+.sptable tr.sptheme th{font-weight:500; padding-left:22px}   /* HUB1081: a theme with a pause of its own, under its project */
+.sptable tr.sptheme .spof{color:var(--muted); font-weight:400}
 .sptable tr.pending{background:var(--pend-bg)}
 .sptable tr.pending > *{position:relative; overflow:hidden}
 .sptable tr.pending > *::before, .spause .pbtn.pending::before{content:""; position:absolute; inset:0; pointer-events:none;
@@ -6270,10 +6272,35 @@ function streamsPausedOf(st, keys){
   const list = keys.filter(k => st.of(k));
   return {list, every: keys.length ? list.length === keys.length : st.all && !Object.values(st.own).some(v => v === false)};
 }
+// HUB1081: the themes that keep a pause of their own under their key (the kept setting of a project merged into another as
+// that theme: Mind Map and Driftboard under Primarch), each under its project: [{k, project, own, byProject, paused}].
+// themeMap: Map key -> {project}. Paused when its own setting is on, or its project is paused.
+function streamsPauseThemes(st, keys, themeMap){
+  const out = [];
+  for(const k of Object.keys(st.own).sort()){
+    const p = themeMap.get(k) && themeMap.get(k).project;
+    if(keys.includes(k) || !p || !keys.includes(p)) continue;
+    const own = st.own[k] === true, byProject = st.of(p);
+    out.push({k, project: p, own, byProject, paused: own || byProject});
+  }
+  return out;
+}
 // <<< streams-pause
 function streamsPauseNow(){ return streamsPauseState(hubStatus && hubStatus.usage && typeof hubStatus.usage === "object" ? hubStatus.usage : null, [...changes.values()]); }
 function streamsPauseKeys(){ return [...projects].sort((a, b) => (Number(a[1].order) || 0) - (Number(b[1].order) || 0)).map(([k]) => k); }
 function streamsPausedFor(k){ return streamsPauseNow().of(k); }
+// HUB1081: the rows of those themes for the Pause projects table and the Sync popup, with a state like a project's
+function streamsPauseThemeRows(){
+  const ps = Object.fromEntries(projectStates().map(r => [r.k, r]));
+  return streamsPauseThemes(streamsPauseNow(), streamsPauseKeys(), themes).map(t => {
+    const pn = String((projects.get(t.project) || {}).name || t.project), name = String((themes.get(t.k) || {}).name || t.k), pr = ps[t.project];
+    const st = t.own ? {k: "paused", reason: "This theme's streams are paused (a theme of " + pn + ")"}
+      : t.byProject ? {k: "paused", reason: pn + "'s streams are paused, this theme's with them"}
+      : {k: pr ? pr.st.k : "ready", reason: "A theme of " + pn + ", not paused" + (pr ? ": " + pr.st.reason : "")};
+    return Object.assign({}, t, {name, pname: pn, st, hover: PSTATES[st.k] + ": " + st.reason});
+  });
+}
+function pauseThemeName(t){ return el("th",{scope:"row", class:"spname"}, t.name, el("span",{class:"spof"}, " · theme of " + t.pname)); }
 function streamsPausedList(){ return streamsPausedOf(streamsPauseNow(), streamsPauseKeys()).list; }
 function streamsPausedNow(){ return streamsPausedOf(streamsPauseNow(), streamsPauseKeys()).every; }   // every project paused
 function streamsPausedSet(v, k){
@@ -6350,11 +6377,22 @@ function streamsPauseBox(){
       el("td",{class:"spsw"}, el("button",{type:"button", role:"switch", id:"streams-pause-" + k, class:"spswitch", disabled:readOnly ? true : null,
         "aria-checked":String(p), "aria-label":"Pause " + pname2(k) + " streams", title:(going ? (p ? "Pausing " : "Resuming ") : p ? "Resume " : "Pause ") + pname2(k) + " streams",
         onclick:() => streamsPausedSet(!p, k)}, el("span",{class:"knob"})))); });
+  // HUB1081: under its project, a theme that keeps a pause of its own (a project merged into this one): the same row, its own switch
+  const trows = streamsPauseThemeRows().map(t => { const going = pend.all || pend.keys.has(t.k), held = t.byProject && !t.own;
+    return el("tr",{class:"spproj sptheme" + (t.paused ? " paused" : "") + (going ? " pending" : ""), "data-project":t.project, "data-theme":t.k},
+      el("td",{class:"spdot"}, projectDot(t)),
+      pauseThemeName(t),
+      el("td",{class:"spn"}, ""),
+      el("td",{class:"spsw"}, el("button",{type:"button", role:"switch", id:"streams-pause-" + t.k, class:"spswitch", disabled:readOnly || held ? true : null,
+        "aria-checked":String(t.paused), "aria-label":"Pause " + t.name + " streams (a theme of " + t.pname + ")",
+        title:held ? "Paused with " + t.pname : (going ? (t.own ? "Pausing " : "Resuming ") : t.own ? "Resume " : "Pause ") + t.name + " streams",
+        onclick:() => streamsPausedSet(!t.own, t.k)}, el("span",{class:"knob"})))); });
+  const allRows = rows.flatMap((r, i) => [r, ...trows.filter(tr => tr.getAttribute("data-project") === keys[i])]);
   return el("section",{class:"spause" + (some ? " paused" : ""), "aria-labelledby":"spause-h"},   // HUB604: no key (projectKey) here
     el("p",{class:"note"}, "A paused project starts no new stream or card build and its Lead starts none, whatever the Pace allows; streams already running finish their work. The Pace and its limits stay as set."),
     el("table",{class:"sptable"},
       el("thead",{}, el("tr",{}, el("th",{scope:"col", class:"spdot"}, "State"), el("th",{scope:"col"}, "Project"), el("th",{scope:"col", class:"spn"}, "Streams"), el("th",{scope:"col", class:"spsw"}, "Paused"))),
-      el("tbody",{}, ...rows)),
+      el("tbody",{}, ...allRows)),
     el("div",{class:"spfoot"},
       el("button",{type:"button", id:"streams-pause", class:"pbtn" + (pend.all ? " pending" : ""), disabled:readOnly ? true : null, "aria-pressed":String(every),
         onclick:() => streamsPausedSet(!every)}, every ? "Resume all projects" : "Pause all projects"),
@@ -7157,7 +7195,7 @@ function measuresSection(host){
 }
 function renderPaceTab(){
   rebuildPanel("pace", ["p", loaded, hubStatus && hubStatus.usage, hubStatus && hubStatus.measures, usageNow().pace, hubLimits(), hubLimits("conservative"), hubLimits("moderate"), hubLimits("turbo"), defaultModel(), readOnly,
-    machineLimits(), streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
+    machineLimits(), streamsNow(), streamsPausedList(), streamsPauseKeys(), streamsPauseThemes(streamsPauseNow(), streamsPauseKeys(), themes).map(t => [t.k, t.paused]), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
     usageSection(host);      // HUB172: the pace first; HUB193: the limits inside it, right under the pace
     measuresSection(host);   // HUB714: the flow measures and the advice, under the pace (the user sets the Pace)
     sectionPanels(host, ["Pause and Hibernate", "Flow measures"]);
@@ -8403,7 +8441,7 @@ function renderStreams(){   // a fault in this tab must never stop the board fro
 function drawStreams(host){
   const now = Date.now(), scaleKey = GANTT_SCALES[filt.gscale] ? filt.gscale : "day", sc = GANTT_SCALES[scaleKey];
   const list = ganttCards(), live = streamLive();
-  const sig = JSON.stringify([loaded, filt.j, readOnly, scaleKey, hubStatus && hubStatus.usage, streamsNow(), streamsPausedList(), streamsPauseKeys(), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), usageNow().pace, Math.floor(now / (5 * G_MIN)), live,
+  const sig = JSON.stringify([loaded, filt.j, readOnly, scaleKey, hubStatus && hubStatus.usage, streamsNow(), streamsPausedList(), streamsPauseKeys(), streamsPauseThemes(streamsPauseNow(), streamsPauseKeys(), themes).map(t => [t.k, t.paused]), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), usageNow().pace, Math.floor(now / (5 * G_MIN)), live,
     hubStatus && [hubStatus.machines, hubStatus.sessions], sessSort, tokMode, tokHours, [...tokens.entries()].map(([k, d]) => [k, d.end]),
     list.map(c => [c.id, c.t, c.col, c.pri, c.rank, c.started, c.colSince, c.eta, c.estimate, c.blk, c.type, c.assigned, c.epic, cardProject(c), c.cat])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
@@ -9922,6 +9960,12 @@ function renderSyncPop(){
   const go = () => { syncPopOpen(false); showTab("pace"); };
   const prows = projectStates().map(r => el("tr",{class:"spproj", "data-project":r.k},
     el("td",{class:"spdot"}, projectDot(r, go)), el("th",{scope:"row", class:"spname"}, r.name), el("td",{class:"spn"}, String(r.n))));
+  for(const t of streamsPauseThemeRows()){   // HUB1081: a theme with a pause of its own, under its project
+    const at = prows.findIndex(x => x.getAttribute("data-project") === t.project && !x.getAttribute("data-theme"));
+    const more = prows.filter(x => x.getAttribute("data-project") === t.project).length;
+    prows.splice(at + more, 0, el("tr",{class:"spproj sptheme", "data-project":t.project, "data-theme":t.k},
+      el("td",{class:"spdot"}, projectDot(t, go)), pauseThemeName(t), el("td",{class:"spn"}, "")));
+  }
   const rows = prows.length ? [el("div",{class:"spplain"},   // HUB535: a plain table, not the blue framed look
     el("table",{class:"sptable"}, el("thead",{}, el("tr",{}, el("th",{scope:"col", class:"spdot"}, "State"), el("th",{scope:"col"}, "Project"), el("th",{scope:"col", class:"spn"}, "Streams"))), el("tbody",{}, ...prows)),
     projectKey())] : [];
