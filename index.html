@@ -63,6 +63,8 @@ h1{font-family:var(--f-body); font-weight:400; font-size:2rem; line-height:1.1; 
 .hrow > *{flex:none}
 .hrow #sync{flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}   /* HUB613: the status text gives way first */
 .hrow #syncind{flex:0 1 auto; min-width:0} .hrow #syncind .savest{min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}   /* HUB613: then the Synced word, then the project name, so the row fits a 360 px screen */
+.hrow #syncind #syncicons{flex-wrap:nowrap; flex:none}   /* HUB1124: the icons never wrap (#syncicons is a .row) */
+
 /* HUB454: the header logo, a pearled gold roundel with the Π Ρ Μ Χ monogram, and the name in Jost Light */
 h1.logo{display:flex; align-items:center; gap:14px; align-self:center; line-height:1}
 .logo .lmark{width:56px; height:56px; flex:none}
@@ -90,6 +92,7 @@ h1.logo{display:flex; align-items:center; gap:14px; align-self:center; line-heig
   .tsearch.open{position:fixed; top:8px; left:8px; right:8px; z-index:70; background:var(--surface); padding:4px; border-radius:8px; box-shadow:0 6px 24px rgba(0,0,0,.25)}
   .tsearch.open .topqbtn{display:none} .tsearch.open .topres{min-width:0} }
 @media (max-width:399.98px){ .logo .lmark{width:40px; height:40px} .hrow{gap:6px} }
+@media (max-width:639.98px){ .hrow #syncind .savest{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; padding:0; margin:-1px; border:0} }   /* HUB1124: below 640 px the text is visually hidden, still the button's accessible name */
 .hrow .projsel{width:auto; max-width:46vw; margin:0; align-self:center; flex:0 1 auto; min-width:4.5em; text-overflow:ellipsis}   /* HUB148: beside the title */
 .sync{font-size:.8rem; color:var(--muted)}
 .sync b{font-weight:600; color:var(--ink)}
@@ -1167,6 +1170,11 @@ body.dwresizing, body.dwresizing *{cursor:ew-resize !important; user-select:none
 .prop{display:grid; gap:6px; white-space:normal}
 .moved{font-size:.8rem; color:var(--muted); border:1px dashed var(--line); border-radius:8px; padding:5px 8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
 .sline{font-size:.8rem; color:var(--muted); display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-self:center; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); padding:3px 8px; max-width:100%}
+.aiqueue{display:grid; gap:6px; max-height:30vh; overflow:auto; padding:8px 12px; border-top:1px solid var(--line)} .aiqueue[hidden]{display:none}   /* HUB839: the queued messages (mock-up HUB911) */
+.aiqrow{display:flex; gap:8px; align-items:center; border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:.85rem; min-width:0}
+.aiqrow .aiqt{flex:1; min-width:0; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow-wrap:anywhere}
+.aiqrow .aiqbtns{display:flex; gap:6px; flex:none} .aiqrow.editing{align-items:stretch} .aiqrow.editing .aiqbtns{flex-direction:column}
+.aiqrow textarea{flex:1; min-width:0; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:4px 6px; resize:vertical}
 .aiform{display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:10px 12px; border-top:1px solid var(--line)}
 .aimode{display:inline-flex}
 .aipanel button.aisw{gap:8px; min-height:36px; padding:4px 6px; background:none; border-color:transparent; font-weight:700}   /* HUB838: the Plan / Execute switch, on = Execute */
@@ -1376,6 +1384,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
       <div class="tmenu" id="aimenu" hidden></div></div>
     <div class="aiframe">
       <div class="aimsgs" id="aimsgs" aria-live="polite"></div></div>
+    <div class="aiqueue" id="aiqueue" role="list" aria-label="Queued messages" hidden></div>
     <form class="aiform" id="aiform"><div class="aigrip" id="aigrip" role="separator" aria-orientation="horizontal" aria-label="Height of the message box" tabindex="0" title="Drag up to make the box taller (arrow keys too; double-click resets it)"></div><textarea id="aiq" rows="2" maxlength="2000" placeholder="Ask Exarch AI, or list work to add" aria-label="Message"></textarea><div class="aiact"><div class="aimode" id="aimode"><button type="button" class="aisw" id="aimodesw" role="switch" aria-checked="true" title="On, Execute: makes the changes you ask for. Off, Plan: only proposals and plans, nothing is changed"><span class="aitrack" aria-hidden="true"></span><span id="aimodelbl">Execute</span></button></div><label class="row small" title="Off: Enter sends and Shift+Enter starts a new line. On: Enter starts a new line and Shift+Enter sends. The Send button always works."><input type="checkbox" id="aishiftsend" aria-label="Shift+Enter sends"> Shift+Enter sends</label><button type="submit" class="pbtn aisend" id="aisend">Send</button></div></form>
   </div>
   <div class="aipane" id="aidev" hidden></div>
@@ -1934,6 +1943,8 @@ function saveState(){
   const ok = s.textContent === "Synced";   // HUB255/HUB265: everything is on the board: "Synced" in one chip
   s.classList.toggle("ok", ok);   // HUB322: the circled check beside it is the Sync indicator's icon
   s.title = ok ? "Synced: every change is on the board" : "";
+  { const b = $("#syncind"), lbl = s.textContent ? "Sync: " + s.textContent : "Sync, usage and Exarch AI";   // HUB1124: the text stays the accessible name and the tooltip when it is hidden on a narrow screen
+    if(b){ b.setAttribute("aria-label", lbl); b.title = s.textContent ? (s.title || lbl) + " (open sync, usage and Exarch AI)" : lbl; } }
   const pill = $("#syncind"), mk = $("#syncmark");   // HUB498: the sheen on the pill and the spinner / green check in it
   pill.classList.toggle("syncing", n > 0 && !readOnly);
   if(mk) mk.replaceChildren(...[syncMark()].filter(Boolean));
@@ -9334,11 +9345,13 @@ function ico(name, cls, title){   // a Tabler-style icon from the sprite at the 
   return s;
 }
 // >>> drawer-store (tests/test_app.py runs this block)
+function aiQueueOf(c){ return Array.isArray(c && c.queue) ? c.queue.filter(t => typeof t === "string" && t.trim()) : []; }   // HUB839
 function aiParse(k){   // the stored chats as they are kept, or null
   const ok = c => c && typeof c.conv === "string" && AI_CONV.test(c.conv) && Array.isArray(c.msgs);
   const norm = c => ({conv: c.conv, kind: ["exarch", "lead", "user"].includes(c.kind) ? c.kind : "user", lead: String(c.lead || ""),
     project: String(c.project || ""), title: String(c.title || ""), n: Number(c.n) || 0, hidden: !!c.hidden, archived: c.archived || "",
-    ref: String(c.ref || ""), k: typeof c.k === "string" ? c.k : "", msgs: c.msgs.filter(m => m && typeof m === "object" && (!m.wait || m.n))});
+    ref: String(c.ref || ""), k: typeof c.k === "string" ? c.k : "", msgs: c.msgs.filter(m => m && typeof m === "object" && (!m.wait || m.n)),
+    ...(aiQueueOf(c).length ? {queue: aiQueueOf(c)} : {})});   // HUB839: the chat's queued messages survive a reload
   if(k && Array.isArray(k.chats)) return {chats: k.chats.filter(ok).map(norm), arch: Array.isArray(k.arch) ? k.arch.filter(ok).map(norm) : [], cur: String(k.cur || ""),
     seen: k.seen && typeof k.seen === "object" ? k.seen : {}, gone: Array.isArray(k.gone) ? k.gone.map(String) : []};
   // HUB252/HUB259: an earlier visit's AI Assistant conversations become the user's chats
@@ -9380,6 +9393,39 @@ function aiForget(){   // the chats and their keys leave this page; what is on i
   ai.stored = null; ai.last = "";
 }
 // <<< drawer-store
+// >>> ai-queue (tests/test_app.py runs this block; HUB839: messages typed while an answer is awaited wait in the chat's
+// queue, first in first out, and go one at a time once nothing waits; a queued one can be edited or deleted until sent)
+function aiBusy(c){ return !!c && c.msgs.some(m => m.wait && !m.late); }   // a message of the chat still waits for its answer
+function aiSendLabel(c){ return aiBusy(c) ? "Queue" : "Send"; }
+function aiQueueAdd(c, text){ const t = String(text || "").trim(); if(!c || !t) return false; c.queue = aiQueueOf(c).concat([t]); return true; }
+function aiQueueEdit(c, i){ ai.qedit = c && i >= 0 && i < aiQueueOf(c).length ? {conv: c.conv, i, text: c.queue[i]} : null; }
+function aiQueueCancel(){ ai.qedit = null; }
+function aiQueueSave(c, i, text){   // an emptied text deletes the message
+  const q = aiQueueOf(c), t = String(text || "").trim();
+  if(i < 0 || i >= q.length) return false;
+  ai.qedit = null;
+  if(!t) return aiQueueDel(c, i);
+  q[i] = t; c.queue = q; return true;
+}
+function aiQueueDel(c, i){
+  const q = aiQueueOf(c); if(i < 0 || i >= q.length) return false;
+  q.splice(i, 1); c.queue = q;
+  const e = ai.qedit; if(e && e.conv === c.conv) ai.qedit = e.i === i ? null : e.i > i ? Object.assign({}, e, {i: e.i - 1}) : e;
+  return true;
+}
+function aiQueueNext(c, send){   // the first queued message, sent once nothing of the chat waits; true when one went
+  const q = aiQueueOf(c); if(!c || aiBusy(c) || !q.length) return false;
+  const t = q.shift(); c.queue = q;
+  const e = ai.qedit; if(e && e.conv === c.conv) ai.qedit = e.i === 0 ? null : Object.assign({}, e, {i: e.i - 1});
+  send(t, c.conv); return true;
+}
+// <<< ai-queue
+function aiQueueDrain(c){   // sends the chat's next queued message (into that chat, whichever is open)
+  if(!c || !conn || readOnly || aiBusy(c) || !aiQueueOf(c).length) return;
+  aiSync();
+  const cc = ai.chats.find(x => x.conv === c.conv); if(!cc) return;
+  aiQueueNext(cc, (t, conv) => { aiSave(); aiAsk(t, conv); });   // stored without it before it goes: another tab's aiSync (aiMergeChat) takes the shorter queue and does not send it too
+}
 function aiClear(){    // Disconnect, or this device was removed: nothing of the chats stays in this browser
   aiForget();
   try{ for(const k of [AI_KEY, AI_OLD, EX_IMP, EX_PAIRED, NOTES_KEY]) localStorage.removeItem(k); }catch(e){}
@@ -9469,7 +9515,11 @@ function aiMergeMsg(m, t, b){
 }
 function aiMergeChat(m, t, b){
   const o = b || {}, same = (x, y) => aiCanon(x || null) === aiCanon(y || null);
-  for(const k of Object.keys(t)) if(k !== "msgs" && k !== "n" && same(m[k], o[k]) && !same(t[k], m[k])) m[k] = t[k];
+  for(const k of Object.keys(t)) if(k !== "msgs" && k !== "n" && k !== "queue" && same(m[k], o[k]) && !same(t[k], m[k])) m[k] = t[k];
+  // HUB839: the queue is stored only while it has messages, so an absent one is an empty one: the other tab emptying it
+  // (its last queued message sent or deleted) counts as its change, and this tab's stale copy is not written back
+  const q = x => Array.isArray(x && x.queue) ? x.queue : [];
+  if(same(q(m), q(o)) && !same(q(t), q(m))){ if(q(t).length) m.queue = q(t).slice(); else delete m.queue; }
   m.n = Math.max(Number(m.n) || 0, Number(t.n) || 0);
   m.msgs = aiMergeList(m.msgs, t.msgs, o.msgs, aiMsgKey, aiMergeMsg);
   return m;
@@ -10046,10 +10096,32 @@ function aiDrawChat(c, row, leads){
     if(f){ f.focus({preventScroll: true}); try{ f.setSelectionRange(typing[1], typing[2]); }catch(e){} }
   }
   if(atEnd || aiDraw.jump){ box.scrollTop = box.scrollHeight; aiDraw.jump = false; }
-  const busy = c && c.msgs.some(m => m.wait && !m.late);
-  $("#aisend").disabled = !c || !!busy;
+  const busy = aiBusy(c), send = $("#aisend");   // HUB839: never locked while an answer is awaited: it queues instead
+  send.disabled = !c;
+  send.textContent = aiSendLabel(c);   // Queue while busy, Send otherwise
+  send.title = busy ? "Queue: sent by itself once the answer before it arrives" : "";
+  aiDrawQueue(c);
   $("#aiq").placeholder = !c ? "" : c.kind === "exarch" ? "Ask about or change the Hub and Exarch" : c.kind === "lead" ? "Message " + c.lead : "Ask Exarch AI, or list work to add";
   if(!$("#aipanel").hidden) for(const m of c ? c.msgs : []) if(notifyKind(m, c)) m.seen = true;   // shown: no longer counted on the compass
+}
+function aiDrawQueue(c){   // HUB839 (mock-up HUB911): one row per queued message between the chat and the message box
+  const box = $("#aiqueue"), q = aiQueueOf(c), e = ai.qedit && c && ai.qedit.conv === c.conv && ai.qedit.i < q.length ? ai.qedit : null;
+  const foc = document.activeElement && document.activeElement.id === "aiqedit" ? document.activeElement : null, sel = foc ? [foc.selectionStart, foc.selectionEnd] : null;
+  box.hidden = !q.length;
+  setKids(box, q.map((t, i) => {
+    if(e && e.i === i){
+      const ta = el("textarea",{id:"aiqedit", rows:"2", maxlength:"2000", "aria-label":"Queued message " + (i + 1), oninput:ev => { if(ai.qedit) ai.qedit.text = ev.target.value; },
+        onkeydown:ev => { if(ev.key === "Escape"){ ev.preventDefault(); ev.stopPropagation(); aiQueueCancel(); aiDraw(); } }});
+      ta.value = e.text;
+      return el("div",{class:"aiqrow editing", role:"listitem"}, ta, el("div",{class:"aiqbtns"},
+        el("button",{type:"button", class:"pbtn", onclick:() => { aiQueueSave(c, i, ta.value); aiDraw(); }}, "Save"),
+        el("button",{type:"button", onclick:() => { aiQueueCancel(); aiDraw(); }}, "Cancel")));
+    }
+    return el("div",{class:"aiqrow", role:"listitem"}, el("span",{class:"aiqt", title:t}, t), el("div",{class:"aiqbtns"},
+      el("button",{type:"button", onclick:() => { aiQueueEdit(c, i); aiDraw(); const f = $("#aiqedit"); if(f) f.focus(); }}, "Edit"),
+      el("button",{type:"button", onclick:() => { aiQueueDel(c, i); aiDraw(); }}, "Delete")));
+  }));
+  if(sel){ const f = $("#aiqedit"); if(f){ f.focus({preventScroll: true}); try{ f.setSelectionRange(sel[0], sel[1]); }catch(err){} } }   // a redraw keeps the typing
 }
 function leadSnoozed(c){ return leadState(leadRow(c.project, projects.get(c.project), leadRows()), Date.now()) === "snoozed"; }
 function aiLeadWoken(c){
@@ -10078,7 +10150,7 @@ function aiChatAct(c, act){   // Clear empties the chat; Archive keeps it (Archi
     if(conn && !readOnly) change({id: "exarch", upd: null}, "exarch.chat", {conv: c.conv, act: "clear"});
     ai.cur = ""; ai.menu = false; ai.confirm = ""; aiDraw(); return;
   }
-  if(act === "archive" && c.msgs.length) ai.arch.unshift(Object.assign({}, c, {archived: new Date().toISOString(), msgs: c.msgs.filter(m => !m.wait)}));
+  if(act === "archive" && c.msgs.length) ai.arch.unshift(Object.assign({}, c, {archived: new Date().toISOString(), msgs: c.msgs.filter(m => !m.wait), queue: []}));   // HUB839: its queue is not sent
   const fresh = {conv: aiId(), kind: c.kind, lead: c.lead, project: c.project, title: c.kind === "user" ? "" : c.title, n: 0, msgs: [], hidden: c.hidden};
   const i = ai.chats.indexOf(c); if(i >= 0) ai.chats[i] = fresh;
   const noFresh = act === "archive" && c.kind === "user";   // HUB368: closing or archiving a custom chat opens no new chat
@@ -10385,10 +10457,10 @@ function aiUnmove(c, m){   // a message moved from the wrong chat goes back wher
   if(conn && !readOnly) change({id: "exarch", upd: null}, "exarch.chat", {conv: c.conv, act: "unmove", n: m.n, to: m.from || ""});
   m.undo = false; aiDraw();
 }
-async function aiAsk(text){
+async function aiAsk(text, conv){   // conv: the chat it goes to (a queued message, HUB839); else the open one
   if(!conn || readOnly){ toast("Exarch AI needs a token that can write to the board data."); return; }
   aiSync();   // another tab may have asked in this chat: its messages first, so this one takes the next number
-  const c = aiConv(); if(!c) return;
+  const c = conv ? ai.chats.find(x => x.conv === conv) || null : aiConv(); if(!c) return;
   const history = c.msgs.filter(m => (m.role === "user" || m.role === "assistant") && !m.wait).slice(-12).map(m => ({role: m.role, text: String(m.text || "").slice(0, 2000)}));   // the desk's limit (hub/exarch/desk.py TEXT_MAX)
   const n = ++c.n, at = new Date().toISOString();
   c.msgs.push({role: "user", text, at, n}); c.msgs.push({role: "assistant", text: "", wait: true, n, sent: at, at});
@@ -10400,13 +10472,13 @@ async function aiAsk(text){
     const send = exReady() ? await exSealAsk(c, doc) : doc;   // HUB338: encrypted
     await gh(`contents/inbox/assistant/${c.conv}__${n}.json`, {method: "PUT",
       body: {message: `assistant: ${c.conv} ${n}\n\nHub-Source: user\nHub-Machine: phone`, content: b64(JSON.stringify(send) + "\n"), branch: branch()}});
-  }catch(e){ aiLand(c, n, {text: "The message could not be sent (" + (e.status || e.why || "offline") + ")."}); return; }
+  }catch(e){ aiLand(c, n, {text: "The message could not be sent (" + (e.status || e.why || "offline") + ").", unsent: true}); return; }   // unsent: its queue waits for the next Send
   aiPoll(c.conv);
 }
 function aiLand(c, n, r){   // a reply into its own chat (shown or not); a moved message goes to the chat it belongs in
   const w = c.msgs.findIndex(m => m.wait && m.n === n);
   if(r.queued){   // HUB329: the desk's "No answer yet" reply: the waiting message says why and goes on waiting
-    if(w >= 0){ c.msgs[w].late = true; c.msgs[w].queued = String(r.why || (typeof r.queued === "string" ? r.queued : "") || ""); } aiDraw(); return; }
+    if(w >= 0){ c.msgs[w].late = true; c.msgs[w].queued = String(r.why || (typeof r.queued === "string" ? r.queued : "") || ""); } aiQueueDrain(c); aiDraw(); return; }
   const msg = aiReplyMsg(Object.assign({}, r, {n}));
   const mv = r.moved && typeof r.moved === "object" ? r.moved : null;
   const to = mv ? ai.chats.find(x => x !== c && (mv.lead ? x.kind === "lead" && x.lead === mv.lead && chatLeads().includes(x.lead) : mv.chat === "exarch" ? x.kind === "exarch" : x.kind === "user")) : null;
@@ -10426,6 +10498,7 @@ function aiLand(c, n, r){   // a reply into its own chat (shown or not); a moved
   const nk = notifyKind(msg, where);
   if(nk) noteAdd(notePart(nk, where, msg));
   if(nk) notify(nk === "lead" ? where.lead + " replied" : "Plan ready to approve", (msg.plan && msg.plan.title ? msg.plan.title + ": " : "") + msg.text, where.conv);
+  if(!r.unsent) aiQueueDrain(c);   // HUB839: answered: the chat's next queued message goes (into this chat, one at a time)
   aiDraw();
 }
 async function aiPoll(conv){   // every 4 s while waiting (every 30 s once late); a late answer still lands for an hour
@@ -10443,7 +10516,7 @@ async function aiPoll(conv){   // every 4 s while waiting (every 30 s once late)
         if(gen !== ai.gen) return;
         for(const r of got) aiLand(c, r.n, r);
       }catch(e){ /* not written yet (404), or a blip: look again */ }
-      for(const m of c.msgs) if(m.wait && !m.late && Date.now() - (Date.parse(m.sent || m.at) || Date.now()) > AI_WAIT_MS){ m.late = true; aiDraw(); }
+      for(const m of c.msgs) if(m.wait && !m.late && Date.now() - (Date.parse(m.sent || m.at) || Date.now()) > AI_WAIT_MS){ m.late = true; aiQueueDrain(c); aiDraw(); }
       if(last) return;
     }
   } finally { ai.polling.delete(conv); }
@@ -10638,7 +10711,7 @@ $("#ainew").addEventListener("click", aiNewChat);
 $("#aichats").addEventListener("click", () => { ai.pop = !ai.pop; aiDraw(); });
 $("#aimenubtn").addEventListener("click", ev => { ev.stopPropagation(); ai.menu = !ai.menu; ai.confirm = ""; aiDraw(); });
 for(const t of ["chat", "leads", "arch", "dev", "notes"]) $("#aitab-" + t).addEventListener("click", () => { ai.tab = t; ai.menu = false; ai.confirm = ""; aiDraw(); });
-$("#aiform").addEventListener("submit", ev => { ev.preventDefault(); const t = $("#aiq").value.trim(), c = aiConv(); if(!t || !c || c.msgs.some(m => m.wait && !m.late)) return; $("#aiq").value = ""; aiAsk(t); });
+$("#aiform").addEventListener("submit", ev => { ev.preventDefault(); const t = $("#aiq").value.trim(), c = aiConv(); if(!t || !c) return; $("#aiq").value = ""; if(aiBusy(c) || aiQueueOf(c).length){ aiQueueAdd(c, t); aiQueueDrain(c); aiDraw(); } else aiAsk(t); });   // HUB839: busy (or others queued first): it queues
 $("#aimodesw").addEventListener("click", () => aiSetPlan(!aiPlanOn()));
 (() => { const k = "hub.ai.shiftsend", b = $("#aishiftsend"); try{ b.checked = localStorage.getItem(k) === "1"; }catch(e){}   // HUB525: a browser setting only
   b.addEventListener("change", () => { try{ localStorage.setItem(k, b.checked ? "1" : "0"); }catch(e){} }); })();
