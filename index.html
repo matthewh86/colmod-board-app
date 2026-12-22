@@ -18,6 +18,7 @@
   --p0:#a3006e; --p1:#b42318; --p2:#a15c07; --p3:#3f6b35; --p4:#6a4c93; --q:#8a5a00; --q-soft:#fff3d6;
   --pri-ink:#ffffff; --sheen:rgba(255,255,255,.85); --t-bug:#c62828; --t-bug-bg:#fdecea; --t-feature:#1f5fbf; --t-feature-bg:#e7f0fc; --t-technical:#c79a00; --t-technical-bg:#fff6d6; --t-admin:#7b8494; --t-admin-bg:#eceff3; --t-art:#2e7d32; --t-doc:#00838f; --t-art-bg:#e6f5e6; --t-rel:#c25e00; --t-rel-bg:#fdeedd; --t-test:#ad1457; --t-test-bg:#fce4ec; --t-plan:#6a3fb5; --t-plan-bg:#efe8fa; --t-spike:#795548; --t-spike-bg:#f3ece9;
   --c-decide:#a15c07; --c-refining:#5f6b12; --c-refined:#7a5a12; --c-prog:#1f4e8c; --c-assign:#2f6f8f; --c-built:#1f6f7a; --c-test:#6a4c93; --c-done:#3f6b35; --c-next:#b42318; --c-back:#586173; --c-park:#8b93a1; --c-rej:#7d4a4a;
+  --sh1:84%; --sh2:70%; --sh3:56%; --sh4:42%; --sh5:29%;   /* HUB1029: a theme's five shades of its project's hue, light to dark */
   --chip-s:55%; --chip-l:90%; --chip-ink:#1b2230; --blk-bg:#fde2df; --blk-ink:#8f1d14; --pend-bg:#e3effb; --pend-fg:#1f4e8c; --st-ready:#1f5fbf; --st-active:#2e8b3e; --st-paused:#7b8494; --st-issue:#d4a300; --st-error:#c62828;
   --logo-gold:#a97b1f; --logo-gold2:#d3a846; --logo-por:#4b1d5e; --logo-por-a:.14;   /* HUB454: the header logo's imperial gold and porphyry */
   --f-body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -33,6 +34,7 @@
     --p0:#ff6ec7; --p1:#f2857a; --p2:#e9a55c; --p3:#93c483; --p4:#b9a0e0; --q:#f0c060; --q-soft:#3a2f14;
   --pri-ink:#0e131b; --sheen:rgba(255,255,255,.3); --t-bug:#f2857a; --t-bug-bg:#3a1c1a; --t-feature:#7fa9e6; --t-feature-bg:#172a44; --t-technical:#e6c555; --t-technical-bg:#3a3212; --t-admin:#9aa3b2; --t-admin-bg:#252c37; --t-art:#93c483; --t-doc:#5cc8d2; --t-art-bg:#17331c; --t-rel:#f0a35e; --t-rel-bg:#3a2612; --t-test:#f48fb1; --t-test-bg:#3a1a28; --t-plan:#b39ddb; --t-plan-bg:#2a2138; --t-spike:#c8a99a; --t-spike-bg:#33261f;
     --c-decide:#e9a55c; --c-refining:#c3cf72; --c-refined:#d8b56a; --c-prog:#7fa9e6; --c-assign:#7fc3dc; --c-built:#6cc4cf; --c-test:#b9a0e0; --c-done:#93c483; --c-next:#f2857a; --c-back:#9aa3b2; --c-park:#6b7483; --c-rej:#c99a9a;
+    --sh1:82%; --sh2:70%; --sh3:58%; --sh4:46%; --sh5:35%;
     --chip-s:35%; --chip-l:24%; --chip-ink:#e5e9ef; --blk-bg:#4a1e1a; --blk-ink:#ffb4aa; --pend-bg:#1d2b40; --pend-fg:#7fa9e6; --st-ready:#5b9bf0; --st-active:#4cc063; --st-paused:#8a93a3; --st-issue:#e6c02e; --st-error:#ef6b6b;
   }
 }
@@ -45,6 +47,7 @@
   --p0:#ff6ec7; --p1:#f2857a; --p2:#e9a55c; --p3:#93c483; --p4:#b9a0e0; --q:#f0c060; --q-soft:#3a2f14;
   --pri-ink:#0e131b; --sheen:rgba(255,255,255,.3); --t-bug:#f2857a; --t-bug-bg:#3a1c1a; --t-feature:#7fa9e6; --t-feature-bg:#172a44; --t-technical:#e6c555; --t-technical-bg:#3a3212; --t-admin:#9aa3b2; --t-admin-bg:#252c37; --t-art:#93c483; --t-doc:#5cc8d2; --t-art-bg:#17331c; --t-rel:#f0a35e; --t-rel-bg:#3a2612; --t-test:#f48fb1; --t-test-bg:#3a1a28; --t-plan:#b39ddb; --t-plan-bg:#2a2138; --t-spike:#c8a99a; --t-spike-bg:#33261f;
   --c-decide:#e9a55c; --c-refining:#c3cf72; --c-refined:#d8b56a; --c-prog:#7fa9e6; --c-assign:#7fc3dc; --c-built:#6cc4cf; --c-test:#b9a0e0; --c-done:#93c483; --c-next:#f2857a; --c-back:#9aa3b2; --c-park:#6b7483; --c-rej:#c99a9a;
+  --sh1:82%; --sh2:70%; --sh3:58%; --sh4:46%; --sh5:35%;
   --chip-s:35%; --chip-l:24%; --chip-ink:#e5e9ef; --blk-bg:#4a1e1a; --blk-ink:#ffb4aa; --pend-bg:#1d2b40; --pend-fg:#7fa9e6; --st-ready:#5b9bf0; --st-active:#4cc063; --st-paused:#8a93a3; --st-issue:#e6c02e; --st-error:#ef6b6b;
 }
 [hidden]{display:none!important}   /* claude.ai's page frame added this; on its own the page must */
@@ -419,8 +422,21 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 /* themes: one level above the epics (larger name, tinted, a stripe on the left), their epics nested below */
 .tgroup{display:grid; gap:6px}
 .thead{position:relative; display:grid}
-.epic.theme{background:hsl(var(--h) var(--chip-s) var(--chip-l)); border-top:1px solid var(--line); border-left:5px solid hsl(var(--h) 55% 50%); padding:5px 30px 5px 9px}   /* HUB1123: a smaller tab (was 7px 30px 7px 10px) */
-.theme .tn{font:600 .88rem/1.2 var(--f-body)}   /* HUB480: Public Sans, no display font; HUB1123: smaller than the project's name */
+.epic.theme{background:hsl(var(--h) var(--chip-s) var(--chip-l)); border-top:1px solid var(--line); border-left:5px solid hsl(var(--h) 55% var(--shl, 50%)); padding:5px 30px 5px 9px}   /* HUB1123: a smaller tab (was 7px 30px 7px 10px) */
+.theme .tn{font:600 .88rem/1.2 var(--f-body)}
+/* HUB1029: a theme row's five shades of its project's hue, the current one lit; the editor's five-swatch picker */
+.theme .trow{display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0}
+.tshades{display:inline-flex; gap:2px; flex:none}
+.tshades i{width:9px; height:9px; border-radius:2px; background:hsl(var(--h) 55% var(--shl)); opacity:.55}
+.tshades i.on{opacity:1; outline:1.5px solid var(--ink); outline-offset:0}
+.shfield{display:grid; gap:4px; font-size:.85rem; color:var(--muted)}
+.shpick{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.shpick .shend{font-size:.75rem}
+.shsw{position:relative; width:34px; height:34px; padding:0; border:1px solid var(--line); border-radius:6px; background:hsl(var(--h) 55% var(--shl)); color:#1b2230; font:600 .85rem/1 var(--f-body); cursor:pointer}
+.shsw.dk{color:#fff}
+.shsw[aria-pressed="true"]{outline:3px solid var(--ink); outline-offset:1px}
+.shsw[aria-pressed="true"]::after{content:"\2713"; position:absolute; top:-8px; right:-8px; width:16px; height:16px; border-radius:50%; background:var(--accent); color:var(--on-accent); font-size:.7rem; line-height:16px; text-align:center}
+.shsw.used::before{content:""; position:absolute; left:50%; bottom:3px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:currentColor}   /* HUB480: Public Sans, no display font; HUB1123: smaller than the project's name */
 .theme .eb{height:5px; background:var(--surface)}
 .tnone{font-size:.75rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 30px 0 2px}
 .ttw{position:absolute; top:5px; right:5px; width:22px; height:22px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; line-height:22px; cursor:pointer}
@@ -896,7 +912,7 @@ svg.burn{display:block; width:100%; height:auto} .ubreak{display:grid; gap:3px; 
 :root:not([data-theme="light"]) #streams{--gs:55%; --gl-card:70%; --gl-epic:52%; --gl-theme:36%} }
 :root[data-theme="dark"] #gantt{--gs:55%; --gl-card:70%; --gl-epic:52%; --gl-theme:36%}
 :root[data-theme="dark"] #streams{--gs:55%; --gl-card:70%; --gl-epic:52%; --gl-theme:36%}
-.gbar{--gc:hsl(var(--h,210) var(--gs) var(--gl-card))}
+.gbar{--gc:hsl(var(--h,210) var(--gs) calc(var(--gl-card) + var(--go, 0%)))}   /* HUB1029: --go, the theme's shade */
 .gbar[class*="g-t-"]::before, .gbar[class*="g-t-"]::after{content:""; position:absolute; left:-1px; top:-1px; pointer-events:none; clip-path:polygon(0 0, 100% 0, 0 100%); border-top-left-radius:4px}
 .gbar[class*="g-t-"]::before{width:12px; height:12px; background:var(--surface)}
 .gbar[class*="g-t-"]::after{width:10px; height:10px; background:var(--tc)}
@@ -928,10 +944,10 @@ svg.burn{display:block; width:100%; height:auto} .ubreak{display:grid; gap:3px; 
 @keyframes gshimmer{from{background-position:0 0} to{background-position:90px 0}}
 @keyframes gpulse{0%,100%{filter:brightness(1)} 50%{filter:brightness(1.18)}}
 @media (prefers-reduced-motion: reduce){ .gshim::before{animation:none; background:rgb(255 255 255 / .25)} .gbar.live,.gspan.live{animation:none; outline:2px solid var(--accent); outline-offset:-2px} }
-.gspan{position:absolute; top:5px; height:calc(var(--grow) - 11px); box-sizing:border-box; border-radius:4px; background:hsl(var(--h,220) var(--gs) var(--gl-epic))}
-.gtheme .gspan{background:hsl(var(--h,220) var(--gs) var(--gl-theme))}
+.gspan{position:absolute; top:5px; height:calc(var(--grow) - 11px); box-sizing:border-box; border-radius:4px; background:hsl(var(--h,220) var(--gs) calc(var(--gl-epic) + var(--go, 0%)))}
+.gtheme .gspan{background:hsl(var(--h,220) var(--gs) calc(var(--gl-theme) + var(--go, 0%)))}
 /* HUB152: an epic's bar across a gap between its cards' work (nothing worked on or planned then): dotted, lighter */
-.gspan.gap{top:calc(var(--grow) / 2 - 4px); height:8px; border:1.5px dotted hsl(var(--h,220) var(--gs) var(--gl-epic)); background:hsl(var(--h,220) var(--gs) var(--gl-epic) / .12); border-radius:0}
+.gspan.gap{top:calc(var(--grow) / 2 - 4px); height:8px; border:1.5px dotted hsl(var(--h,220) var(--gs) calc(var(--gl-epic) + var(--go, 0%))); background:hsl(var(--h,220) var(--gs) calc(var(--gl-epic) + var(--go, 0%)) / .12); border-radius:0}
 .gfilt{position:relative; font-size:.8rem}
 .gfilt > summary, .grel, .gfoldall{list-style:none; padding:3px 10px; min-height:28px; box-sizing:border-box; display:inline-flex; align-items:center; gap:4px}
 .gfilt > summary::-webkit-details-marker{display:none}
@@ -954,7 +970,7 @@ svg.burn{display:block; width:100%; height:auto} .ubreak{display:grid; gap:3px; 
 .gfpop label{display:flex; flex:1; min-width:0; align-items:center; gap:6px; padding:3px 2px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .gfpop label span{overflow:hidden; text-overflow:ellipsis}
 .gfpop input[type=checkbox]{flex:none; width:16px; height:16px; margin:0}
-.gfpop label i{flex:none; width:10px; height:10px; border-radius:2px; background:hsl(var(--h,210) var(--gs) var(--gl-card))}
+.gfpop label i{flex:none; width:10px; height:10px; border-radius:2px; background:hsl(var(--h,210) var(--gs) calc(var(--gl-card) + var(--go, 0%)))}
 .gfpop .gfclr{padding:2px 8px}
 .gbar.dashed{background:color-mix(in srgb, var(--gc) 18%, transparent); border:2px dashed var(--gc)}
 .gbar.overdue{box-shadow:inset -4px 0 0 var(--p1)}
@@ -3842,16 +3858,17 @@ function renderEpics(all){
     : el("button",{type:"button", class:"eadd" + (cls ? " " + cls : ""), title, "aria-label":aria, onclick:ev=>{ ev.stopPropagation(); openNew(kind, preset); }}, text);
   const themeGroup = g => {
     const ck = g.k || "-", isC = !!g.eps.length && tcollapsed.has(ck), hue = g.v ? g.v.hue : 210, nm = g.v ? g.v.name : "(no theme)";   // no epics, no fold arrow: never folded
+    const sh = g.v ? shadeOf(g.v) : 0, [tec, teb] = g.v ? statKids(tally.get(tally.th, g.k), {kind:"theme", k:g.k}) : [];   // HUB1029: its shade, beside its figures
     const tog = el("button",{type:"button", class:"ttw", "aria-expanded":String(!isC), "aria-label":(isC?"Show":"Hide")+" the epics of "+nm,
       title:isC?"Show its epics":"Hide its epics", onclick:()=>{ isC ? tcollapsed.delete(ck) : tcollapsed.add(ck); ls("kb.tcollapsed",[...tcollapsed]); render(); }}, isC?"▸":"▾");
     const head = g.v
       ? el("button",{type:"button", class:"epic theme", style:"--h:"+hue, "aria-pressed":String(filt.t===g.k), title:((g.v.blurb||"")+" Click to filter by this theme.").trim(),
           onclick:()=>setTheme(filt.t===g.k ? "" : g.k)},
-          el("span",{class:"tn"}, g.v.name), ...statKids(tally.get(tally.th, g.k), {kind:"theme", k:g.k}))
+          el("span",{class:"tn"}, g.v.name), sh ? el("span",{class:"trow"}, tec, shadeStrip(g.v)) : tec, teb)
       : el("div",{class:"tnone"}, nm);
     const tkids = g.eps.map(([k,v])=>epicBtn(k,v));
     const epicAdd = g.v && !isC ? addBtn("+", "epic", {nTheme: g.k}, "Add an epic to the theme " + nm, "tadd", "Add Epic to the theme " + nm) : null;   // HUB948/HUB1123: a "+" in the theme's tab, beside its Edit and fold arrow; none while its epics are hidden
-    return el("div",{class:"tgroup"+(isC?" collapsed":""), style:"--h:"+hue, role:"group", "aria-label":g.v ? "Theme "+nm : "Epics with no theme"},
+    return el("div",{class:"tgroup"+(isC?" collapsed":""), style:"--h:"+hue + (sh ? "; --shl:var(--sh" + sh + ")" : ""), role:"group", "aria-label":g.v ? "Theme "+nm : "Epics with no theme"},
       el("div",{class:"thead"}, head, g.v ? editBtn("theme", g.k, g.v) : null, g.eps.length ? tog : null, epicAdd),
       tkids.length ? el("div",{class:"tepics"}, ...tkids) : null);   // HUB382: no empty .tepics (an empty grid row still took the 6px gap)
   };
@@ -4482,7 +4499,7 @@ document.addEventListener("keydown", ev=>{ if(ev.key === "Escape" && !$("#newm")
 // `pm.py epic add`; an epic's theme stays in its project). Until the board has it (only `applied` settles it, as for a
 // new thing), the page shows the edit over the exported details (overlayMeta).
 // >>> edit-rules (tests/test_app.py runs this block)
-const META_EDIT = {epic: ["name", "blurb", "hue", "order", "theme"], theme: ["name", "blurb", "hue", "order"],
+const META_EDIT = {epic: ["name", "blurb", "hue", "order", "theme"], theme: ["name", "blurb", "hue", "order", "shade"],
   area: ["name", "blurb", "hue", "order"], project: ["name", "blurb", "hue", "order", "level"]};   // HUB306: the projects and areas editor; HUB676: level
 // why this edit would be refused, or "": kind "epic" | "theme", key, v = the fields sent; ctx = {themes, epics} (Maps)
 function metaEditProblem(kind, key, v, ctx){
@@ -4501,6 +4518,7 @@ function metaEditProblem(kind, key, v, ctx){
   if("blurb" in v && (typeof v.blurb !== "string" || v.blurb.length > 600)) return "The blurb is at most 600 characters.";
   if("hue" in v && !(Number.isInteger(v.hue) && v.hue >= 0 && v.hue <= 359)) return "The colour (hue) is a whole number from 0 to 359.";
   if("order" in v && !(Number.isInteger(v.order) && v.order >= 0 && v.order <= 9999)) return "The order is a whole number from 0 to 9999.";
+  if("shade" in v && !(Number.isInteger(v.shade) && v.shade >= 1 && v.shade <= 5)) return "The shade is 1 (lightest) to 5 (darkest).";   // HUB1029
   if("level" in v){   // HUB676: a project's level (never a card's priority): the hub (no folder) is always P0, the others P1 to P5
     if(!own.folder) return "The hub project is always P0.";
     if(!(Number.isInteger(v.level) && v.level >= 1 && v.level <= 5)) return "A project's level is P1 to P5.";
@@ -4529,6 +4547,50 @@ function overlayMeta(){   // rebuild(): the exported details with the edits on t
     const x = ({epic: epics, theme: themes, area: areas, project: projects}[kind] || new Map()).get(key);
     if(x && ch.value && typeof ch.value === "object") Object.assign(x, ch.value, {_pending: true});
   }
+  applyThemeShades();   // HUB1029: a project's hue on its way recolours its themes at once
+}
+// HUB1029: a theme's colour is its project's hue in one of five shades, 1 (lightest) to 5 (darkest): the lightness of
+// each is --sh1 to --sh5, tuned for the light and dark App themes. The export gives each theme its shade (its stored
+// one, else the lowest its project's other themes leave free); the Gantt's card, epic and theme levels stay three
+// lightness steps apart, all moved by the shade (--go: shade 3 is the old levels).
+// (SHADES, shadeOf and shadeGo stand before gTree, in the block the Gantt filter's test runs)
+function applyThemeShades(){
+  for(const v of themes.values()){
+    if(!("ownHue" in v)) v.ownHue = v.hue;   // the theme's stored hue: kept for a theme with no shade
+    const p = v.project ? projects.get(v.project) : null;
+    v.hue = shadeOf(v) && p && Number.isInteger(p.hue) ? p.hue : v.ownHue;
+  }
+}
+// a theme row's strip: its project's hue in the five shades, the theme's own lit
+function shadeStrip(t){
+  const sh = shadeOf(t);
+  if(!sh) return null;
+  return el("span",{class:"tshades", title:"Shade " + sh + " of " + SHADES + " of the project colour", "aria-label":"Shade " + sh + " of " + SHADES},
+    ...[1, 2, 3, 4, 5].map(n => el("i",{class:n === sh ? "on" : null, style:"--shl:var(--sh" + n + ")"})));
+}
+// the theme editor's five-swatch picker, light to dark, on the project's hue: the current shade ringed and ticked, a
+// shade another theme of the project uses dotted (still allowed: the user chose it)
+function shadePicker(key, cur){
+  const hue = Number.isInteger(cur.hue) ? cur.hue : 210, sel = {n: shadeOf(cur) || 1}, cur0 = sel.n;
+  const use = new Map();
+  for(const [k, t] of themes) if(k !== key && cur.project && t.project === cur.project && shadeOf(t)){
+    const n = shadeOf(t); use.set(n, [...(use.get(n) || []), (t.name || k) + " " + n]);
+  }
+  const btns = [];
+  for(let n = 1; n <= 5; n++){
+    const by = use.get(n) || [];
+    btns.push(el("button",{type:"button", class:"shsw" + (n >= 4 ? " dk" : "") + (by.length ? " used" : ""), style:"--h:" + hue + "; --shl:var(--sh" + n + ")",
+      "aria-label":"Shade " + n + (n === 1 ? " (lightest)" : n === 5 ? " (darkest)" : "") + (by.length ? ", also used by " + by.join(", ") : ""),
+      "aria-pressed":String(n === sel.n), onclick:() => { sel.n = n; btns.forEach((b, i) => b.setAttribute("aria-pressed", String(i + 1 === n))); }}, String(n)));
+  }
+  const names = [...use.values()].flat();
+  const pname = projects.get(cur.project)?.name || cur.project || "";
+  return {cur: cur0, value: () => sel.n,
+    box: el("div",{class:"shfield"}, el("span",{}, "Colour: shade of the project colour"),
+      el("div",{class:"shpick", role:"group", "aria-label":"Shade of the project colour, lighter to darker"},
+        el("span",{class:"shend", "aria-hidden":"true"}, "lighter"), ...btns, el("span",{class:"shend", "aria-hidden":"true"}, "darker"))),
+    note: el("p",{class:"hint"}, (names.length ? "• also used by another theme of " + (pname || "the project") + " (" + names.join(", ") + "). " : "")
+      + "The colour is the project's hue (" + hue + ") in shade " + cur0 + " of " + SHADES + "; the hue itself is set in Edit projects.")};
 }
 // The editor of an epic's or a theme's details: openMetaEdit("epic", key) or openMetaEdit("theme", key). Reusable from
 // any tab (the board's Projects panel; the Gantt, HUB189). Read-only views get a toast instead.
@@ -4548,6 +4610,7 @@ function openMetaEdit(kind, key){
   hu.addEventListener("input", () => { hn.value = hu.value; sw.style.setProperty("--h", hu.value); });
   hn.addEventListener("input", () => { if(hn.value !== "" && Number(hn.value) >= 0 && Number(hn.value) <= 359){ hu.value = hn.value; sw.style.setProperty("--h", hn.value); } });
   const or = el("input",{id:"edOrder", type:"number", min:"0", max:"9999", step:"1", inputmode:"numeric", value: Number.isInteger(cur.order) ? String(cur.order) : "", placeholder:"(none)"});
+  const sp = kind === "theme" ? shadePicker(key, cur) : null;   // HUB1029: a theme's colour is a shade of its project's hue
   let th = null;
   if(kind === "epic"){
     const own = cur.project;
@@ -4562,17 +4625,19 @@ function openMetaEdit(kind, key){
     field("Name" + (kind === "epic" ? " (at most " + EPIC_NAME_MAX + " characters)" : ""), nm),
     th ? field("Theme", th) : null,
     field("Blurb", bl),
-    el("div",{class:"two"}, field("Colour (hue)", el("span",{class:"hue"}, sw, hu, hn)), field("Order in the panel", or)),
+    el("div",{class:"two"}, sp ? sp.box : field("Colour (hue)", el("span",{class:"hue"}, sw, hu, hn)), field("Order in the panel", or)),
+    sp ? sp.note : null,
     el("p",{class:"hint"}, "Key " + key + (proj ? " · project " + proj : "") + ": these stay." + (cur._pending ? " An earlier edit is still on its way to the board." : "")),
     err,
     el("div",{class:"acts"}, el("button",{type:"button", onclick:closeEd}, "Cancel"), el("button",{type:"submit", class:"prim"}, "Save")));
   form.addEventListener("submit", ev => {
     ev.preventDefault();
-    const now = {name: nm.value.trim(), blurb: bl.value.trim(), hue: Number(hn.value)};
+    const now = {name: nm.value.trim(), blurb: bl.value.trim()};
+    if(sp) now.shade = sp.value(); else now.hue = Number(hn.value);
     if(or.value !== "") now.order = Number(or.value);
     if(th && th.value) now.theme = th.value;
     const v = {};   // only what changed, so an edit made on the desktop meanwhile to another field stays
-    for(const [k, x] of Object.entries(now)) if(!sameValue(x, k === "hue" ? hue0 : cur[k])) v[k] = x;
+    for(const [k, x] of Object.entries(now)) if(!sameValue(x, k === "hue" ? hue0 : k === "shade" ? sp.cur : cur[k])) v[k] = x;
     if(!Object.keys(v).length){ closeEd(); toast("Nothing changed."); return; }
     const why = metaEditProblem(kind, key, v, {themes, epics, areas, projects});
     if(why){ err.textContent = why; return; }
@@ -7773,6 +7838,10 @@ function gPass(c){   // the card passes the Gantt's tree filter
   }
   return !gSel.size || gCardKeys(c).some(k => gSel.has(k));
 }
+// HUB1029: a theme's shade, 1 (lightest) to 5 (darkest), and the Gantt's lightness offset for it (--go)
+const SHADES = 5;
+function shadeOf(t){ const n = t && t.shade; return Number.isInteger(n) && n >= 1 && n <= SHADES ? n : 0; }
+function shadeGo(n){ return n ? ((3 - n) * 7) + "%" : "0%"; }
 function gTree(all){   // [{key, name, hue, kids}] of the projects (all: also those the header's Projects dropdown hides)
   const byP = new Map(), noEpic = new Set();
   const pjs = [...projects.entries()].filter(([k]) => all || !filt.j || filt.j === k).sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
@@ -7785,9 +7854,9 @@ function gTree(all){   // [{key, name, hue, kids}] of the projects (all: also th
     const th = new Map();
     for(const e of byP.get(p)){ const t = epicTheme(e); if(!th.has(t)) th.set(t, []); th.get(t).push(e); }
     const kids = [...th.keys()].sort((a, b) => tOrd(a) - tOrd(b) || a.localeCompare(b)).map(t => ({
-      key: "t:" + p + ":" + t, name: t ? (themes.get(t)?.name || t) : "No theme", hue: themes.get(t)?.hue,
+      key: "t:" + p + ":" + t, name: t ? (themes.get(t)?.name || t) : "No theme", hue: themes.get(t)?.hue, go: shadeGo(shadeOf(themes.get(t))),
       kids: th.get(t).sort((a, b) => eOrd(a) - eOrd(b) || eName(a).localeCompare(eName(b)))
-        .map(e => ({key: "e:" + p + ":" + t + ":" + e, name: eName(e), hue: themes.get(t)?.hue ?? epics.get(e)?.hue, kids: []}))}));
+        .map(e => ({key: "e:" + p + ":" + t + ":" + e, name: eName(e), hue: themes.get(t)?.hue ?? epics.get(e)?.hue, go: shadeGo(shadeOf(themes.get(t))), kids: []}))}));
     if(noEpic.has(p) || gSel.has("n:" + p)) kids.push({key: "n:" + p, name: "Ungrouped", hue: null, kids: []});
     return {key: "p:" + p, name: pv.name || p, hue: pv.hue, kids};
   });
@@ -7854,7 +7923,7 @@ function ganttFilters(){
         b.setAttribute("aria-expanded", o ? "true" : "false"); b.setAttribute("aria-label", (o ? "Fold " : "Unfold ") + n.name);
         sub.hidden = !o; gTreeOpen.set(n.key, o); ls("kb.gtopen", Object.fromEntries(gTreeOpen)); }}) : el("span",{class:"gftog none", "aria-hidden":"true"});
     return el("li",{class:"gfn" + (n.kids.length ? "" : " leaf")}, el("div",{class:"gfrow"}, fold,
-      el("label",{title:n.name}, cb, n.hue != null ? el("i",{style:"--h:" + n.hue}) : null, el("span",{}, n.name))), sub);
+      el("label",{title:n.name}, cb, n.hue != null ? el("i",{style:"--h:" + n.hue + (n.go ? "; --go:" + n.go : "")}) : null, el("span",{}, n.name))), sub);
   };
   const n = gSelCount();
   return el("details",{class:"gfilt" + (n ? " on" : ""), open:gFiltOpen, ontoggle:ev => { gFiltOpen = ev.target.open; }},
@@ -8027,8 +8096,9 @@ function drawGantt(host){
   const fold = key => gFold.has(key);
   const toggle = key => { gFold.has(key) ? gFold.delete(key) : gFold.add(key); ls("kb.gfold", [...gFold]); host.dataset.sig = ""; renderGantt(); };
   const hueOf = e => themes.get(epicTheme(e))?.hue ?? epics.get(e)?.hue;   // HUB165, HUB166: the theme's hue, else the epic's
+  const goOf = e => shadeGo(shadeOf(themes.get(epicTheme(e))));   // HUB1029: the theme's shade moves the three levels
   const G_TIP_CARDS = 20;   // HUB164: an epic's tooltip lists at most this many of its cards' titles
-  const groupRow = (cls, key, name, its, hue, data) => {
+  const groupRow = (cls, key, name, its, hue, data, go) => {
     const [s, e] = span(its), open = !fold(key), n = its.length;
     let tip = name + " · " + n + (n === 1 ? " card" : " cards") + "\nFrom " + fmtTime(new Date(s).toISOString()) + " to " + fmtTime(new Date(e).toISOString());
     if(cls === "gepic") tip += "\n" + its.slice(0, G_TIP_CARDS).map(i => "• " + i.c.id + " " + (i.c.t || "")).join("\n") + (n > G_TIP_CARDS ? "\n… and " + (n - G_TIP_CARDS) + " more" : "");
@@ -8044,7 +8114,7 @@ function drawGantt(host){
     const lab = el("div",{class:"glab" + (editable ? " gdrag" : "")},
       el("button",{type:"button", class:"gfold", "aria-expanded":String(open), "aria-label":(open ? "Fold " : "Unfold ") + name, onclick:() => toggle(key)}, open ? "−" : "+"),
       label);
-    const hstyle = hue != null ? "; --h:" + hue : "";
+    const hstyle = hue != null ? "; --h:" + hue + (go && go !== "0%" ? "; --go:" + go : "") : "";
     let bar;
     const live = cls === "gepic" && its.some(i => i.c.col === "prog" && streamOf(i.c));   // HUB383: a stream works on one of its cards
     const shim = () => live ? [el("span",{class:"gshim", "aria-hidden":"true"})] : [];
@@ -8107,7 +8177,7 @@ function drawGantt(host){
       // HUB133: work done (solid) up to when it went to Developed, then hatched while it waits for the merge
       const split = hatch || was ? Math.max(0, Math.min(w, X(it.done) - X(it.s))) : null;
       const gend = hatch && it.merged != null ? Math.max(split, Math.min(w, X(it.merged) - X(it.s))) : null;
-      cell = el("button",{type:"button", class:cls, style:"left:" + X(it.s) + "px; width:" + w + "px" + (hue != null ? "; --h:" + hue : "") + (split != null ? "; --gsplit:" + split + "px" : "") + (gend != null ? "; --gend:" + gend + "px" : ""), "aria-label":tip, ...hover,
+      cell = el("button",{type:"button", class:cls, style:"left:" + X(it.s) + "px; width:" + w + "px" + (hue != null ? "; --h:" + hue + "; --go:" + goOf(c.epic || "") : "") + (split != null ? "; --gsplit:" + split + "px" : "") + (gend != null ? "; --gend:" + gend + "px" : ""), "aria-label":tip, ...hover,
         "data-gfocus":movable ? "card:" + c.id : null, onkeydown:movable ? ev => gKeyMove(ev, ev.currentTarget) : null}, ...(cls.includes(" live") ? [el("span",{class:"gshim", "aria-hidden":"true"})] : []));
     }
     inner.append(row(it.kind, lab, cell, Object.assign({"data-g":"card", "data-id":c.id, "data-col":c.col, "data-move":movable ? "1" : null}, data)));
@@ -8117,9 +8187,9 @@ function drawGantt(host){
     inner.append(row("gproj", el("div",{class:"glab"}, (projects.get(p)?.name || p || "No project") + " (" + all.length + ")"), null, {"data-g":"proj", "data-p":p}));
     for(const t of [...th.keys()].sort((a, b) => tOrder(a) - tOrder(b) || a.localeCompare(b))){
       const ep = th.get(t), tits = [...ep.values()].flat();
-      if(!groupRow("gtheme", "t:" + p + ":" + t, themes.get(t)?.name || "No theme", tits, themes.get(t)?.hue, {"data-p":p, "data-t":t})) continue;
+      if(!groupRow("gtheme", "t:" + p + ":" + t, themes.get(t)?.name || "No theme", tits, themes.get(t)?.hue, {"data-p":p, "data-t":t}, shadeGo(shadeOf(themes.get(t))))) continue;
       for(const e of [...ep.keys()].sort((a, b) => eOrder(a) - eOrder(b) || a.localeCompare(b))){
-        if(!groupRow("gepic", "e:" + p + ":" + e, epics.get(e)?.name || e || noEpicGroup(ep.get(e)), ep.get(e), hueOf(e), {"data-p":p, "data-t":t, "data-e":e})) continue;
+        if(!groupRow("gepic", "e:" + p + ":" + e, epics.get(e)?.name || e || noEpicGroup(ep.get(e)), ep.get(e), hueOf(e), {"data-p":p, "data-t":t, "data-e":e}, goOf(e))) continue;
         for(const it of ep.get(e)) cardRow(it, {"data-p":p, "data-t":t, "data-e":e});
       }
     }
@@ -9231,6 +9301,7 @@ async function load(sha){
       RELEASES.push(row);
     }
     for (const [k, v] of Object.entries(data.themes || {})) if (v) themes.set(k, Object.assign({name: k, hue: 210}, v));
+    applyThemeShades();   // HUB1029: a theme with a shade takes its project's hue
     snapMeta();   // HUB188: the exported epics and themes, under this page's edits on their way (overlayMeta)
     ARCH.items = (Array.isArray(data.archive) ? data.archive : []).filter(r => Array.isArray(r) && !raw.has(r[0]))
       .map(r => ({id: String(r[0]), col: r[1], epic: r[2], tri: r[3], pri: r[4], arch: true}));
