@@ -1257,6 +1257,8 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
 
 .expair button.p{border-color:var(--ink); font-weight:600}
 .expair .mu, .exlocked{color:var(--muted); font-size:.8rem}
+.secbox{display:grid; gap:6px; margin-top:8px} .secbox:not(.exlocked){border:1px solid var(--line); border-radius:10px; padding:8px; background:var(--surface)}   /* HUB1165: a card's secure comments */
+.secitem{display:grid; gap:2px; border-top:1px solid var(--line); padding-top:6px} .sectext{white-space:pre-wrap; overflow-wrap:anywhere} .secbox textarea{width:100%; min-height:3.5em}
 .exdev{display:flex; gap:2px 8px; align-items:center; justify-content:space-between; flex-wrap:wrap; font-size:.8rem}
 .exdev button{padding:2px 8px}
 .aichat.locked > :not(.aimsgs):not(.aiframe){display:none} .aichat.locked .aiframe > :not(.aimsgs){display:none}   /* HUB338: this device is not paired yet: the pairing card only */
@@ -1581,6 +1583,10 @@ function rebuild(){
       c.log = [...(Array.isArray(c.log) ? c.log : []), {ts: ch.ts, t: ch.value, pend: true}];   // HUB308: shown at once, with the syncing swoosh
       c.log_n = (Number(c.log_n) || 0) + 1;
     }
+    else if(f === "secure.comment"){   // HUB1165: only the count changes on screen; the text is sealed
+      const op = ch.value && ch.value.op;
+      if(op === "add") c.sc = (Number(c.sc) || 0) + 1; else if(op === "delete") c.sc = Math.max(0, (Number(c.sc) || 0) - 1);
+    }
     else if(f === "blocked") c.blk = ch.value || "";   // HUB222: blocked (or unblocked) here
     else if(f === "triage") c.tri = ch.value || "";   // HUB947: the board's short name
     else if(f === "release") c.hand_placed = "";   // HUB678: a release on its way: shown unpinned already
@@ -1678,6 +1684,7 @@ function changeText(ch){
   if(f === "release") return "released to the rules";   // HUB678
   if(f === "reapply") return "rules re-applied to Next up" + (v && v.project ? " (" + v.project + ")" : "");   // HUB682
   if(f === "comment") return "comment: " + String(v || "").slice(0, 80);
+  if(f === "secure.comment") return "secure comment " + ({add: "added", edit: "edited", delete: "deleted"}[v && v.op] || "changed");   // HUB1165: sealed, never its text
   if(f === "create") return "new " + String((v && v.kind) || "thing") + ": " + String((v && (v.t || v.name)) || "").slice(0, 80);
   if(f === "edit") return "details edited: " + Object.keys(v || {}).map(k => k === "level" ? "project level P" + v.level : k).join(", ");   // HUB188: an epic's or theme's
   if(f === "item") return "Exarch AI item dismissed";
@@ -1914,7 +1921,7 @@ function change(card, field, value, extra){
   const ts = new Date(lastStamp).toISOString();
   const id = `${card.id}__${field}__${ts.replace(/[-:.TZ]/g, "")}`.replace(/[^\w.~+-]/g, "_");
   const doc = Object.assign({card: card.id, field, value: value ?? null, ts, base_upd: card.upd || null}, extra || {});
-  if(!["comment", "reopen", "create", "item", "exarch.plan", "exarch.chat", "exarch.triage"].includes(field))   // each comment (HUB117), each new thing (HUB120), each Exarch AI item's dismissal (HUB322), plan tap and chat change is its own; for any other field the later edit wins on screen
+  if(!["comment", "reopen", "create", "item", "exarch.plan", "exarch.chat", "exarch.triage", "secure.comment"].includes(field))   // each comment (HUB117), each new thing (HUB120), each Exarch AI item's dismissal (HUB322), plan tap and chat change is its own; for any other field the later edit wins on screen
     for(const [k, v] of changes) if(v.card === card.id && v.field === field){ changes.delete(k); sentAt.delete(k); }
   changes.set(id, doc);
   pendSave();
@@ -2856,6 +2863,7 @@ function cardEl(c, full=false){
     more.append(el("div",{class:"row"}, el("label",{class:"lbl", for:"cmtbox"}, "Comment"),   // HUB346: the spinner beside the title until the board has the comment
       el("span",{class:"cspin", id:"cmtspin", role:"status", "data-card":c.id, hidden:!cmtSending(c.id), title:"Your comment is on its way to the board"}, "Saving")));
     more.append(ta);
+    const sbox = secEl(c); if(sbox) more.append(sbox);   // HUB1165: the secure comments (the lock and their count without the key)
     more.append(...decBoxes);   // HUB422, HUB960: the Decisions and Questions boxes come first, the Save bar below them
     if(!readOnly && cards.has(c.id)) more.append(edBarEl(c));   // HUB293
     if(actBox) more.append(actBox);   // HUB401
@@ -10840,7 +10848,7 @@ $("#aiq").addEventListener("keydown", ev => { if(ev.key === "Enter" && ev.shiftK
 // >>> ex-crypto (tests/test_app.py runs this block against hub/exarch/crypto.py)
 const EX_DB = "hub-exarch", EX_POLL = 10000, EX_ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const ex = {kp: null, jwk: null, id: "", doc: null, at: 0, asked: 0, code: "", codes: {}, chats: 0, chatsAt: 0, was: false,
-            used: "", sig: "", timer: null, note: "", how: false, loads: 0, missing: 0, missLoad: 0, impAt: 0};
+            used: "", usedUntil: 0, sig: "", timer: null, note: "", how: false, loads: 0, missing: 0, missLoad: 0, impAt: 0};
 const EX_IMP = "hub.exarch.imported";   // the device id the other devices' chats were imported for
 const EX_PAIRED = "hub.exarch.paired";   // the device id this browser was paired as: gone from the list later, it was removed
 const exEnc = new TextEncoder();
@@ -10908,6 +10916,13 @@ async function exWrapNode(raw){
   return exBe(await crypto.subtle.encrypt({name: "RSA-OAEP"}, k, raw));
 }
 function exMine(){ return ex.doc && ex.id ? (ex.doc.devices || []).find(d => d.id === ex.id) || null : null; }
+// HUB1165: this device's one-use nonce (export/devices.json nonce_w) proves a device operation (exAct) and a secure
+// comment change (secSend) alike, and the node spends it on the first proof it takes: one spent marker for both. A
+// device operation holds it until the export shows a new nonce; a secure comment change for EX_SPENT_MS, so a change the
+// node refused without spending the nonce cannot lock the page.
+const EX_SPENT_MS = 180000;
+function exSpent(me){ return !!(me && me.nonce_w) && ex.used === me.nonce_w && Date.now() < ex.usedUntil; }
+function exSpend(me, ms){ ex.used = me.nonce_w; ex.usedUntil = ms ? Date.now() + ms : Infinity; }
 function exPaired(){ return !!exMine(); }
 function exLocked(){ return !!conn && exReady() && !exPaired(); }
 function exLive(p){ return Date.parse(p.expires || "") > Date.now(); }
@@ -10959,6 +10974,163 @@ async function exOpenReply(c, d, r){   // a sealed reply with all its fields (te
   return {n: r.n, at: r.at, tier: r.tier, text: "This answer could not be opened on this device.", cards: [], failed: true};
 }
 // <<< ex-crypto
+// >>> sec-comments (HUB1165; hub/tests/test_secure_hub_ui.py reads this block)
+// A card's secure comments (hub/exarch/seccomments.py, docs/CORE.md "Encrypted chats"): the export carries only their
+// count (sc). Without this device's paired key the card window shows "N secure comments (key needed)" with the lock and
+// no controls. On a paired device the record export/secure/<CARD>.json is opened here with the chats' exUnwrap and
+// exUnseal (AAD "<CARD>:<n>:c"); an add, edit or delete is sealed here under the card's content key (AAD "<CARD>:add:cw"
+// or "<CARD>:<n>:cw") and sent as an inbox change {field: "secure.comment", value: {op, n, from, proof, enc}} that
+// hub/phone.py applies (seccomments.apply_change). Each change is single-use and proved: its sealed body names the
+// record's state as read here (an add its `next`, an edit or delete the comment's `iv` as `was`), and `proof` is the
+// device operations' HMAC under this device's one-use nonce over "secure.comment", the device, "<CARD>:<op>:<n or add>"
+// and a digest of the sealed part; so this page sends one change at a time, the next once the board has taken the last.
+// A card's first comment is sealed under a key made here for that one change, wrapped for the node (the record's own
+// key is always the node's). "One at a time" is read from the queue of changes on their way (`changes`, which this
+// browser keeps through a reload and shares between its tabs) and from the device's spent nonce (exSpent, which
+// exAct reads too), never from this page's memory alone. The plain text lives only in this page's memory (sec): never in localStorage, a draft, a
+// change or a log line.
+const SEC_LOCKED = "{n} secure comments (key needed)";
+const SEC_MAX = 8000;                 // seccomments.TEXT_MAX
+const sec = new Map();                // card id -> {at, raw, next, items, err, draft, edit, waitN, busy}: memory only
+const secTyped = new Map();           // change id -> the text this page sealed into it (memory only: gone on a reload)
+let secSending = false;               // a change being sealed: a second click waits for it
+function secLockedText(n){ const t = SEC_LOCKED.replace("{n}", String(n)); return n === 1 ? t.replace("secure comments", "secure comment") : t; }
+function secCount(c){ return Math.max(0, Number(c && c.sc) || 0); }
+function secState(id){
+  if(!sec.has(id)) sec.set(id, {at: 0, raw: null, next: 1, items: null, err: "", draft: "", edit: null, waitN: 0, busy: null});
+  return sec.get(id);
+}
+function secOpen(c, force){           // the card's comments opened with this device's key (s.items), or why not (s.err)
+  const s = secState(c.id);
+  if(s.busy) return s.busy;
+  if(!force && s.items && Date.now() - s.at < 20000) return Promise.resolve(s);
+  s.busy = (async () => {
+    try{
+      let doc = null;
+      try{ doc = await (await gh(`contents/export/secure/${encodeURIComponent(c.id)}.json?ref=${branch()}`, {raw: true})).json(); }
+      catch(e){ if(e.status !== 404) throw e; }
+      if(!doc){ s.raw = null; s.next = 1; s.items = []; s.err = ""; s.at = Date.now(); return s; }   // the card has no record yet
+      const w = ((doc.enc || {}).keys || {})[ex.id];
+      if(!w){ s.items = null; s.err = "This device has no key for this card's secure comments yet: try again in a minute."; return s; }
+      const raw = await exUnwrap(w), items = [];
+      for(const it of doc.items || []){
+        const o = await exUnseal(raw, c.id, it.n, "c", it);
+        items.push({n: it.n, iv: String(it.iv || ""), text: String(o.text || ""), by: String(o.by || ""), at: String(o.at || ""), edited: String(o.edited || "")});
+      }
+      s.raw = raw; s.next = Math.max(Number(doc.next) || 1, ...items.map(it => it.n + 1)); s.items = items; s.err = ""; s.at = Date.now();
+    }catch(e){ s.items = null; s.err = e && e.status ? "The secure comments could not be read (" + e.status + ")." : "This device cannot open this card's secure comments."; }
+    finally{ s.busy = null; }
+    return s;
+  })();
+  return s.busy;
+}
+function secWaiting(cid){             // the secure comment changes still on their way ([id, change]), of one card or of all
+  return [...changes.entries()].filter(([, v]) => v && v.field === "secure.comment" && (!cid || v.card === cid));
+}
+function secShown(s, cid){            // the record's comments with the changes still on their way laid over them
+  let out = (s.items || []).map(it => Object.assign({}, it));
+  const waiting = secWaiting(cid);
+  if(waiting.length < s.waitN) s.at = 0;   // one settled: the record is read again on the next draw
+  s.waitN = waiting.length;
+  for(const [id, v] of waiting){
+    const op = v.value && v.value.op, n = v.value && v.value.n, typed = secTyped.has(id) ? secTyped.get(id) : null;
+    if(op === "add") out.push({n: null, text: typed || "", by: "", at: v.ts, pend: true});
+    else if(op === "edit") out = out.map(it => it.n === n ? Object.assign(it, typed !== null ? {text: typed} : {}, {pend: true}) : it);
+    else out = out.filter(it => it.n !== n);
+  }
+  for(const k of [...secTyped.keys()]) if(!changes.has(k)) secTyped.delete(k);
+  return out;
+}
+async function secDigest(enc){        // seccomments.enc_digest: what the proof binds of the sealed part
+  return exBe(await exSha(exEnc.encode([enc.iv, enc.ct, enc.keys ? enc.keys.node : ""].join("."))));
+}
+async function secSend(c, op, n, text){   // one sealed, proved change through the inbox; true once it is queued
+  if(readOnly || !conn){ toast("Changing secure comments needs a token that can write to the board data."); return false; }
+  if(secSending || secWaiting().length){ toast("The board has not taken your last secure comment change yet; try again in a minute."); return false; }
+  secSending = true;
+  try{ return await secSeal(c, op, n, text); } finally{ secSending = false; }
+}
+async function secSeal(c, op, n, text){
+  await exLoad(true);
+  const me = exMine();
+  if(!me){ toast("Pair this device to change secure comments (the chat key)."); return false; }
+  if(!me.nonce_w || exSpent(me)){ toast("The node has not taken this device's last change yet; try again in a minute."); return false; }
+  const s = await secOpen(c, true);
+  if(!s.items){ toast(s.err || "This device cannot open this card's secure comments."); return false; }
+  if(op !== "delete"){ text = String(text || "").trim(); if(!text) return false; if(text.length > SEC_MAX){ toast("A secure comment holds at most " + SEC_MAX + " characters."); return false; } }
+  const it = op === "add" ? null : s.items.find(x => x.n === n);
+  if(op !== "add" && !(s.raw && it)){ toast("That secure comment is not on the board any more."); return false; }
+  const body = op === "add" ? {text, next: s.raw ? s.next : 1} : op === "edit" ? {text, was: it.iv} : {was: it.iv};
+  let value;
+  try{
+    const first = !s.raw, raw = first ? crypto.getRandomValues(new Uint8Array(32)) : s.raw;   // first: a key for this one change
+    const enc = await exSeal(raw, c.id, op === "add" ? "add" : n, "cw", body);
+    if(first) enc.keys = {node: await exWrapNode(raw)};
+    const k = await crypto.subtle.importKey("raw", await exUnwrap(me.nonce_w), {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+    const target = c.id + ":" + op + ":" + (op === "add" ? "add" : n);
+    const proof = exBe(await crypto.subtle.sign("HMAC", k, exEnc.encode(["secure.comment", ex.id, target, await secDigest(enc)].join("|"))));
+    value = {op, from: ex.id, proof, enc};
+  }catch(e){ toast("The secure comment could not be sealed on this device."); return false; }
+  if(op !== "add") value.n = n;
+  if(exSpent(me)){ toast("The node has not taken this device's last change yet; try again in a minute."); return false; }   // a device operation took it meanwhile
+  const id = change(c, "secure.comment", value);
+  if(id){ exSpend(me, EX_SPENT_MS); if(op !== "delete") secTyped.set(id, text); }
+  return !!id;
+}
+function secItemEl(c, s, it, box){
+  const mine = !readOnly && it.n != null && !it.pend;
+  if(s.edit && s.edit.n === it.n && mine){
+    const ta = el("textarea",{class:"secedit", "aria-label":"Edit secure comment " + it.n, maxlength:String(SEC_MAX), onclick:ev=>ev.stopPropagation(),
+                              oninput:()=>{ s.edit.text = ta.value; }});
+    ta.value = s.edit.text;
+    return el("div",{class:"secitem"}, ta, el("div",{class:"row"},
+      el("button",{type:"button", class:"prim", onclick:async ev=>{ ev.stopPropagation();
+        if(await secSend(c, "edit", it.n, ta.value)){ s.edit = null; secFill(box, c); } }}, "Save"), " ",
+      el("button",{type:"button", onclick:ev=>{ ev.stopPropagation(); s.edit = null; secFill(box, c); }}, "Cancel")));
+  }
+  const meta = [it.by, it.at ? fmtTime(it.at) : "", it.edited ? "edited" : "", it.pend ? "on its way to the board" : ""].filter(Boolean).join(" · ");
+  return el("div",{class:"secitem"}, el("div",{class:"sectext" + (it.text ? "" : " mu")}, it.text || "(sealed, on its way to the board)"), el("div",{class:"row small mu"}, meta,
+    mine ? el("button",{type:"button", class:"rec", title:"Edit this secure comment", onclick:ev=>{ ev.stopPropagation(); s.edit = {n: it.n, text: it.text}; secFill(box, c); }}, "Edit") : null,
+    mine ? el("button",{type:"button", class:"rec", title:"Delete this secure comment", onclick:async ev=>{ ev.stopPropagation();
+      if(confirm("Delete this secure comment? It cannot be brought back.") && await secSend(c, "delete", it.n)) secFill(box, c); }}, "Delete") : null));
+}
+function secFill(box, c){
+  const s = secState(c.id), kids = [el("div",{class:"row"}, ico("lock"), el("b",{}, "Secure comments"),
+    el("span",{class:"small mu"}, "readable only on paired devices"))];
+  if(s.err) kids.push(el("div",{class:"exlocked"}, s.err));
+  else if(!s.items) kids.push(el("div",{class:"small mu"}, "Opening the secure comments…"));
+  else {
+    const shown = secShown(s, c.id);
+    if(!shown.length) kids.push(el("div",{class:"small mu"}, "None yet."));
+    for(const it of shown) kids.push(secItemEl(c, s, it, box));
+    if(!readOnly && cards.has(c.id)){
+      const ta = el("textarea",{class:"secnew", placeholder:"Add a secure comment (sealed on this device)", "aria-label":"New secure comment",
+                                maxlength:String(SEC_MAX), onclick:ev=>ev.stopPropagation(), oninput:()=>{ s.draft = ta.value; }});
+      ta.value = s.draft;
+      kids.push(ta, el("div",{class:"row"}, el("button",{type:"button", class:"prim", onclick:async ev=>{ ev.stopPropagation();
+        if(await secSend(c, "add", null, ta.value)){ s.draft = ""; secFill(box, c); } }}, "Add secure comment")));
+    }
+  }
+  box.replaceChildren(...kids);
+}
+function secEl(c){                    // the card window's part: the locked count line, or the opened comments
+  if(!c || c._new) return null;
+  const n = secCount(c), paired = exReady() && exPaired();
+  if(!paired){
+    const line = n ? el("div",{class:"secbox exlocked row", title:"Pair this device in the chat to read them"}, ico("lock"), secLockedText(n)) : null;
+    if(conn && exReady() && !ex.doc){   // the device list not read yet: a paired device opens them once it is
+      const spot = line || el("span",{hidden:true});
+      exLoad(false).then(() => { if(spot.isConnected && exPaired()){ const b = secEl(c); if(b) spot.replaceWith(b); } }, () => {});
+      return spot;
+    }
+    return line;
+  }
+  const box = el("div",{class:"secbox", onclick:ev=>ev.stopPropagation()});
+  secFill(box, c);
+  secOpen(c, false).then(() => { if(box.isConnected) secFill(box, c); });
+  return box;
+}
+// <<< sec-comments
 async function exImport(){            // the chats other devices had, opened for this one once it is paired: {got, ok (all of them read)}
   let list = [];
   const gen = ai.gen;
@@ -11015,15 +11187,17 @@ async function exCancel(){
 async function exAct(op, id, code){   // confirm / refuse / remove, proved with this device's one-use nonce
   const me = exMine();
   if(!me || !me.nonce_w) return;
-  if(ex.used === me.nonce_w){ toast("The node has not taken the last device change yet; try again in a minute."); return; }
+  // HUB1165: also while a secure comment change waits in the kept queue (through a reload, in another tab): it was
+  // proved with this same nonce, and the spent marker is this page's memory only
+  if(exSpent(me) || secWaiting().length){ toast("The node has not taken the last device change yet; try again in a minute."); return; }
+  exSpend(me);                        // marked before the first await, so a secure comment change cannot take it meanwhile
   try{
     const nonce = await exUnwrap(me.nonce_w);
     const k = await crypto.subtle.importKey("raw", nonce, {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
     const proof = exBe(await crypto.subtle.sign("HMAC", k, exEnc.encode([op, ex.id, id, code || ""].join("|"))));
     await exSend({op, by: ex.id, id, code: code || "", proof});
-    ex.used = me.nonce_w;
     toast(op === "confirm" ? "Pairing it: the node re-encrypts the chats for it." : op === "refuse" ? "Refused." : "Removing the device.");
-  }catch(e){ toast("The change could not be sent (" + (e.status || "offline") + ")."); }
+  }catch(e){ if(ex.used === me.nonce_w){ ex.used = ""; ex.usedUntil = 0; } toast("The change could not be sent (" + (e.status || "offline") + ")."); }
 }
 async function exTick(force){         // the device state from the export, the codes, and the panel redrawn on a change
   if(!conn || !exReady()) return;
