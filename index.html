@@ -2453,10 +2453,16 @@ function descHtml(d){
 }
 // <<< markdown
 
+// HUB1211: a Markdown link [label](address) is one link showing its label (the address is its title); a label that
+// itself looks like an address and differs from the target shows the target instead (a touch screen has no hover to
+// see the title). The passes use local regex objects, never the shared URL_RX's lastIndex, and stay linear on long text.
+const MD_LINK_SRC = "\\[([^\\[\\]\\n]+)\\]\\((https?:\\/\\/(?:[^\\s<>\"'\\x60()]|\\([^\\s<>\"'\\x60()]*\\))+)\\)";
+function mdLinkText(label, url){
+  const l = String(label).trim();
+  return (/https?:\/\//i.test(l) || /^www\./i.test(l)) && l !== url ? url : l;
+}
 function linkify(text){
   const s = String(text == null ? "" : text), out = [];
-  let i = 0, m;
-  URL_RX.lastIndex = 0;
   const plain = t => {   // HUB419: a card id in plain text opens that card
     let j = 0, c;
     const rx = new RegExp(CARD_ID_RX.source, "g");
@@ -2469,14 +2475,27 @@ function linkify(text){
     }
     if(j < t.length) out.push(t.slice(j));
   };
-  while((m = URL_RX.exec(s))){
-    let url = m[0];
-    while(/[.,;:!?)\]}'"]$/.test(url) && !(url.endsWith(")") && url.includes("("))) url = url.slice(0, -1);
-    if(m.index > i) plain(s.slice(i, m.index));
-    out.push(el("a",{href:url, target:"_blank", rel:"noopener noreferrer", class:"tlink", onclick:ev=>ev.stopPropagation()}, url));
-    i = m.index + url.length; URL_RX.lastIndex = i;
+  const urls = t => {   // a bare address
+    let i = 0, m;
+    const rx = new RegExp(URL_RX.source, "g");
+    while((m = rx.exec(t))){
+      let url = m[0];
+      while(/[.,;:!?)\]}'"]$/.test(url) && !(url.endsWith(")") && url.includes("("))) url = url.slice(0, -1);
+      if(m.index > i) plain(t.slice(i, m.index));
+      out.push(el("a",{href:url, target:"_blank", rel:"noopener noreferrer", class:"tlink", onclick:ev=>ev.stopPropagation()}, url));
+      i = m.index + url.length; rx.lastIndex = i;
+    }
+    if(i < t.length) plain(t.slice(i));
+  };
+  let k = 0, md;
+  const mrx = new RegExp(MD_LINK_SRC, "g");
+  while((md = mrx.exec(s))){
+    if(md.index > k) urls(s.slice(k, md.index));
+    const url = md[2];
+    out.push(el("a",{href:url, target:"_blank", rel:"noopener noreferrer", class:"tlink", title:url, onclick:ev=>ev.stopPropagation()}, mdLinkText(md[1], url)));
+    k = md.index + md[0].length;
   }
-  if(i < s.length) plain(s.slice(i));
+  if(k < s.length) urls(s.slice(k));
   return out;
 }
 // HUB559: the chain of blocked cards: a card's Blocked text names the cards it waits on; follow each in turn (A waits on B
@@ -2820,7 +2839,7 @@ function cardEl(c, full=false){
           return ch ? ch.t + (note ? " — " + note : "") : (note || (ans[o.id] == null ? "(no answer)" : String(ans[o.id])));
         };
         box.append(foldEl("past:"+c.id, "Earlier decisions ("+past.length+")", "past",
-          ...past.map(o => el("div",{class:"pd"}, el("span",{class:"pdq"}, didTag(o), linkify(o.q)), el("span",{class:"pda"}, answerOf(o), viaEl(o, ans)))),
+          ...past.map(o => el("div",{class:"pd"}, el("span",{class:"pdq"}, didTag(o), linkify(o.q)), el("span",{class:"pda"}, ...linkify(answerOf(o)), viaEl(o, ans)))),
           foldEl("edit:"+c.id, "Change an answer", "pedit", ...past.map(optEl))));
       }
       decBoxes.push(box);
@@ -3136,7 +3155,7 @@ function edBarEl(c){ const box = el("div",{class:"row edbar", id:"edbar"}); edBa
 // Save (the card's answer_rules, logged on the card; a new standing rule goes to the primarch Lead for the register)
 function cardRules(c){ return c.answer_rules && typeof c.answer_rules === "object" ? c.answer_rules : {}; }
 function ruleBox(c, q){
-  if(readOnly) return cardRules(c)[q.id] ? el("div",{class:"hint rule"}, "Rule behind this answer: " + cardRules(c)[q.id]) : null;
+  if(readOnly) return cardRules(c)[q.id] ? el("div",{class:"hint rule"}, "Rule behind this answer: ", ...linkify(cardRules(c)[q.id])) : null;
   const rid = "qr-" + c.id + "-" + q.id;
   const ta = el("textarea",{id:rid, class:"rule", rows:"1", placeholder:"The rule behind this answer (optional): what should always hold, or a rule's number", "aria-label":"The rule behind the answer: " + q.q, onclick:ev=>ev.stopPropagation()});
   ta.value = edVal(c, "rule." + q.id, cardRules(c)[q.id]) || "";
@@ -9259,14 +9278,14 @@ function drawManual(host){   // Active, then INACTIVE: Snoozed and Past manual a
       btn.disabled = readOnly;
       if(d.step){   // HUB933: a card's step: Done marks the step done (change step.<id>), the card stops waiting on it
         btn.addEventListener("click", () => { markStep(d.c, d.step, true); renderManual(); });
-        return el("tr",{}, el("td",{}, el("span",{}, d.t), el("div",{class:"note"}, "A step " + d.card + " waits on")),
+        return el("tr",{}, el("td",{}, el("span",{}, ...linkify(d.t)), el("div",{class:"note"}, "A step " + d.card + " waits on")),
           el("td",{}, manCardBtn(d.card)), el("td",{}, ""), el("td",{}, manDay(d.added)), el("td",{}, btn, " ", pendNote(d.card, d.step, "step.")));
       }
       btn.addEventListener("click", () => { change(d, "done", true); renderManual(); renderDecisions(); });
       const zz = el("button",{type:"button", class:"artbtn", title:"Put it aside: it moves to Snoozed and gives no notification"}, "Snooze");
       zz.disabled = readOnly;
       zz.addEventListener("click", () => { change(d, "snooze", true); renderManual(); renderDecisions(); });
-      return el("tr",{}, el("td",{}, el("span",{}, d.t || d.id), el("div",{class:"note"}, String(d.id)), d.d ? el("div",{}, String(d.d)) : null),
+      return el("tr",{}, el("td",{}, el("span",{}, ...linkify(d.t || d.id)), el("div",{class:"note"}, String(d.id)), d.d ? el("div",{}, ...linkify(d.d)) : null),   // HUB1211: links open
         el("td",{}, manCardBtn(d.card)), el("td",{}, String(d.machine || "")), el("td",{}, manDay(d.added)), el("td",{}, btn, " ", zz));
     });
     host.append(el("div",{class:"tblwrap"}, el("table",{class:"st arts"},
@@ -9281,7 +9300,7 @@ function drawManual(host){   // Active, then INACTIVE: Snoozed and Past manual a
       const btn = el("button",{type:"button", class:"artbtn"}, "Done");
       btn.disabled = readOnly;
       btn.addEventListener("click", () => { change(d, "done", true); renderManual(); renderDecisions(); });
-      return el("tr",{}, el("td",{}, el("span",{}, d.t || d.id), el("div",{class:"note"}, String(d.id) + (d.project ? " · " + String((projects.get(d.project) || {}).name || d.project) : "")), d.d ? el("div",{}, String(d.d)) : null),
+      return el("tr",{}, el("td",{}, el("span",{}, ...linkify(d.t || d.id)), el("div",{class:"note"}, String(d.id) + (d.project ? " · " + String((projects.get(d.project) || {}).name || d.project) : "")), d.d ? el("div",{}, ...linkify(d.d)) : null),
         el("td",{}, manCardBtn(d.card)), el("td",{}, manDay(d.snoozed_at)), el("td",{}, wake, " ", btn));
     });
     // HUB273: Snoozed stays open or shut across redraws (answering Done on a snoozed action redraws the list)
@@ -9297,7 +9316,7 @@ function doneManualEl(done){   // the done manual actions, each can be opened ag
     const btn = el("button",{type:"button", class:"artbtn"}, "Open again");
     btn.disabled = readOnly;
     btn.addEventListener("click", () => { change(d, "done", false); renderManual(); renderDecisions(); });
-    return el("tr",{class:"doomed"}, el("td",{}, el("span",{}, d.t || d.id), el("div",{class:"note"}, String(d.id) + (d.note ? " · " + String(d.note) : ""))),
+    return el("tr",{class:"doomed"}, el("td",{}, el("span",{}, ...linkify(d.t || d.id)), el("div",{class:"note"}, String(d.id), ...(d.note ? [" · ", ...linkify(d.note)] : []))),
       el("td",{}, manCardBtn(d.card)), el("td",{}, manDay(d.done_at)), el("td",{}, btn));
   });
   return el("details",{class:"dgroup"}, el("summary",{}, `Past manual actions (${done.length})`), el("div",{class:"tblwrap"}, el("table",{class:"st arts"},
@@ -9316,6 +9335,7 @@ function openQuestions(c){
 // session recorded from chat, or a question it withdrew, says so (the question's `answered` / `withdrawn`)
 function didPre(o){ return o && o.did ? o.did + " · " : ""; }
 function didSplit(text){ const m = /^(DEC-\d+) · ([\s\S]*)$/.exec(String(text)); return m ? [didTag({did: m[1]}), m[2]] : [String(text)]; }
+function didLinks(text){ const [tag, rest] = didSplit(text); return rest == null ? linkify(tag) : [tag, ...linkify(rest)]; }   // HUB1211: the text after the id has its links
 function didTag(o){ return o && o.did ? el("span",{class:"did", title:"This decision's id: name it in chat"}, o.did) : null; }
 function viaText(o, a){
   const w = o && o.withdrawn, c = o && o.answered;
@@ -9323,7 +9343,7 @@ function viaText(o, a){
   if(c && typeof c === "object" && JSON.stringify(a[o.id]) === JSON.stringify(c.value)) return "from chat, recorded by " + (c.by || "a session");
   return "";
 }
-function viaEl(o, a){ const t = viaText(o, a); return t ? el("span",{class:"via", title: o.answered && o.answered.said ? "The user said: " + o.answered.said : ""}, " (" + t + ")") : null; }
+function viaEl(o, a){ const t = viaText(o, a); return t ? el("span",{class:"via", title: o.answered && o.answered.said ? "The user said: " + o.answered.said : ""}, " (", ...linkify(t), ")") : null; }
 function decQ(o, text){ return el("span",{}, didTag(o), linkify(text)); }
 // a Claude session's decisions (export/board.json `sessions`: {id: "S-<name>", session, t, opts, qs, ans, upd}): not
 // cards, so they are answered right here; an answer is a change file like a card's and reaches the session's inbox
@@ -9366,7 +9386,7 @@ function stepsEl(list){
     el("tr",{}, el("th",{},"Card"), el("th",{},"Your step"), el("th",{},"")),
     ...list.flatMap(c => openSteps(c).map(s => el("tr",{},
       el("td",{}, el("button",{type:"button", title:"Open "+c.id, onclick:()=>openCard(c.id)}, c.id), el("br"), el("small",{}, c.t||"")),
-      el("td",{}, "🧑 " + s.step),
+      el("td",{}, "🧑 ", ...linkify(s.step)),
       el("td",{}, readOnly ? null : el("button",{type:"button", class:"rec", title:"Mark this step done", onclick:()=>markStep(c, s.id, true)}, "Done"),
         " ", pendNote(c.id, s.id, "step.")))))));
 }
@@ -9498,9 +9518,9 @@ function pastDecisionsEl(){
     const a = sessAns(d);
     const again = id => readOnly ? null : el("button",{type:"button", title:"Ask this again: clears the answer", onclick:()=>{ if(a[id+OTHER]) change(d, "ans."+id+OTHER, null); sessAnswer(d, id, null); }}, "Reopen");
     for(const o of Array.isArray(d.opts) ? d.opts : []) if(o && o.id && a[o.id])
-      add(d.upd, "Session " + (d.session || d.id), decQ(o, o.q || o.id), [el("b",{}, viaText(o, a).startsWith("withdrawn") ? "Withdrawn" : answerText(o, a)), viaEl(o, a), " ", pendNote(d.id, o.id), " ", again(o.id)]);
+      add(d.upd, "Session " + (d.session || d.id), decQ(o, o.q || o.id), [el("b",{}, ...linkify(viaText(o, a).startsWith("withdrawn") ? "Withdrawn" : answerText(o, a))), viaEl(o, a), " ", pendNote(d.id, o.id), " ", again(o.id)]);
     for(const x of Array.isArray(d.qs) ? d.qs : []) if(x && x.id && String(a[x.id]||"").trim())
-      add(d.upd, "Session " + (d.session || d.id), decQ(x, x.q), [el("b",{}, viaText(x, a).startsWith("withdrawn") ? "Withdrawn" : String(a[x.id])), viaEl(x, a), " ", pendNote(d.id, x.id), " ", again(x.id)]);
+      add(d.upd, "Session " + (d.session || d.id), decQ(x, x.q), [el("b",{}, ...linkify(viaText(x, a).startsWith("withdrawn") ? "Withdrawn" : String(a[x.id]))), viaEl(x, a), " ", pendNote(d.id, x.id), " ", again(x.id)]);
   }
   for(const c of [...cards.values()].filter(inProject).sort((x,y) => x.id.localeCompare(y.id))){
     const a = c.ans || {}, at = Object.assign({}, ansAt[c.id] || {});
@@ -9509,13 +9529,13 @@ function pastDecisionsEl(){
       if(String(ch.ts || "") > String(at[k] || "")) at[k] = ch.ts;
     }
     const open = () => cardLink(c.id);   // HUB560
-    const rule = id => cardRules(c)[id] ? el("div",{class:"small mu rule"}, "Rule: " + cardRules(c)[id]) : null;   // HUB716
+    const rule = id => cardRules(c)[id] ? el("div",{class:"small mu rule"}, "Rule: ", ...linkify(cardRules(c)[id])) : null;   // HUB716
     for(const o of Array.isArray(c.opts) ? c.opts : []) if(o && o.id && a[o.id])
-      add(at[o.id], open(), decQ(o, o.q || o.id), [el("b",{}, answerText(o, a)), viaEl(o, a), " ", pendNote(c.id, o.id), " ", undoBtn(c, o.id, a[o.id]), rule(o.id)]);
+      add(at[o.id], open(), decQ(o, o.q || o.id), [el("b",{}, ...linkify(answerText(o, a))), viaEl(o, a), " ", pendNote(c.id, o.id), " ", undoBtn(c, o.id, a[o.id]), rule(o.id)]);
     for(const x of qList(c)) if(String(a[x.id]||"").trim())
-      add(at[x.id], open(), decQ(x, x.q), [el("b",{}, String(a[x.id])), viaEl(x, a), " ", pendNote(c.id, x.id), " ", undoBtn(c, x.id, a[x.id]), rule(x.id)]);
+      add(at[x.id], open(), decQ(x, x.q), [el("b",{}, ...linkify(String(a[x.id]))), viaEl(x, a), " ", pendNote(c.id, x.id), " ", undoBtn(c, x.id, a[x.id]), rule(x.id)]);
     for(const s of cardSteps(c)) if(stepDone(c, s.id))         // a step marked done: it can be reopened (HUB27)
-      add(at["step." + s.id] || at[s.id], open(), "🧑 " + s.step, [el("b",{}, "Done"), " ", pendNote(c.id, s.id, "step."), " ",
+      add(at["step." + s.id] || at[s.id], open(), el("span",{}, "🧑 ", ...linkify(s.step)), [el("b",{}, "Done"), " ", pendNote(c.id, s.id, "step."), " ",
         readOnly ? null : el("button",{type:"button", title:"Not done after all: back to Decisions", onclick:()=>markStep(c, s.id, false)}, "Reopen")]);
   }
   rows.sort((x, y) => y.t - x.t);   // stable: rows with the same time (or none) keep their order
@@ -9556,7 +9576,7 @@ function cardDecisionsEl(list){
     el("tr",{}, el("th",{},"Card"), el("th",{},"Decision"), el("th",{},"Blocks"), el("th",{},"Column")),
     ...decisionOrder(list).map(c => el("tr",{},
       el("td",{}, el("button",{type:"button", title:"Open "+c.id+" to answer", onclick:()=>openCard(c.id, "decs")}, c.id+(c.pri?" · "+PRI[c.pri]:"")), el("br"), el("small",{}, c.t||"")),
-      el("td",{}, ...(openQuestions(c).length ? openQuestions(c) : ["(open the card)"]).map(q => el("div",{}, "❓ ", ...didSplit(q)))),
+      el("td",{}, ...(openQuestions(c).length ? openQuestions(c) : ["(open the card)"]).map(q => el("div",{}, "❓ ", ...didLinks(q)))),
       el("td",{class:"blocks"}, decBlocks(c).text),
       el("td",{}, COL_NAME[c.col] || c.col || ""))))));
 }
