@@ -1255,6 +1255,35 @@ body.dwresizing, body.dwresizing *{cursor:ew-resize !important; user-select:none
 .aipane .hl .t,.aichat .hl .t{color:var(--muted); font-size:.75rem; font-variant-numeric:tabular-nums; min-width:36px; flex:none}
 .aipane .arow{display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--line); padding:6px 0}
 .seg{display:inline-flex; flex-wrap:wrap; border:1px solid var(--line); border-radius:8px; overflow:hidden; font-size:.8rem; justify-self:start}
+/* HUB998: the Pipeline health tab (mock-up HUB1001); its band words are a guide in the normal text colour */
+#pipeline{width:100%; max-width:var(--content-w); margin-inline:auto; grid-template-columns:minmax(0,1fr)}
+.pipehead{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px}
+.pipehead h2{margin:0; flex:1 0 100%}
+.pipechips{display:flex; flex-wrap:wrap; gap:6px}
+.pipewins{margin-left:auto}
+.pipechip{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:999px; padding:4px 12px; font:inherit; font-size:.85rem; cursor:pointer}
+.pipechip.on{background:var(--accent); color:var(--on-accent); border-color:var(--accent)}
+.pipegrp{font-size:.75rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:6px 0 2px}
+.pipetiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px}
+.pipetile{background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:10px 12px; display:grid; gap:3px; align-content:start}
+.pipelbl{font-size:.82rem; font-weight:600}
+.pipeval b{font-size:1.6rem}
+.pipeval span{color:var(--muted)}
+.pipesub{font-size:.8rem; color:var(--muted)}
+.pipehint{font-size:.8rem; color:var(--ink)}
+.pipecols{display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:10px; margin-top:10px}
+.pipebox{background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:10px 12px}
+.pipebox h3, .pipebox h4{margin:0 0 6px}
+.pipetable{width:100%; border-collapse:collapse; font-size:.88rem}
+.pipetable th, .pipetable td{padding:4px 8px; border-bottom:1px solid var(--line); text-align:left}
+.pipetable td.num, .pipetable th + th{text-align:right; font-variant-numeric:tabular-nums}
+.piperow{cursor:pointer}
+.piperow:hover, .piperow:focus{background:var(--accent-soft)}
+.pipeproj{display:grid; gap:4px; margin-top:10px}
+.pipewait{display:grid; grid-template-columns:110px 1fr 70px; align-items:center; gap:8px; font-size:.85rem}
+.pipebar{display:block; height:10px; border-radius:3px; background:var(--accent)}
+.pipebar.choke{background:var(--warn-r)}
+.pipeaging{margin:0; padding-left:18px; font-size:.85rem}
 .seg.mdl button{border:0; border-radius:0; background:none; padding:3px 9px; font:inherit; color:var(--ink); cursor:pointer}   /* HUB337 */
 .seg.mdl button[aria-pressed="true"]{background:var(--accent); color:var(--on-accent)}
 .seg.mdl.big{display:grid; grid-template-columns:repeat(4,1fr); width:100%; justify-self:stretch}   /* HUB395: as tall and as large as the Pace buttons */
@@ -1331,6 +1360,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
     <button class="tab" role="tab" id="tab-board" data-tab="board" aria-controls="view-board" type="button">Board</button>
     <button class="tab" role="tab" id="tab-gantt" data-tab="gantt" aria-controls="gantt" type="button">Gantt</button>
     <button class="tab" role="tab" id="tab-streams" data-tab="streams" aria-controls="streams" type="button">Streams</button>
+    <button class="tab" role="tab" id="tab-pipeline" data-tab="pipeline" aria-controls="pipeline" type="button">Pipeline health</button>
     <button class="tab" role="tab" id="tab-decisions" data-tab="decisions" aria-controls="decisions" type="button">Decisions</button>
     <button class="tab" role="tab" id="tab-pace" data-tab="pace" aria-controls="pace" type="button">Pace</button>
     <button class="tab" role="tab" id="tab-status" data-tab="status" aria-controls="status" type="button">Machines</button>
@@ -1344,6 +1374,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
   <div class="hwarn" id="hwarn" role="alert" hidden></div>   <!-- HUB794: memory or gate time warning, on every tab; no dismiss button -->
   <section class="status" id="gantt" role="tabpanel" aria-labelledby="tab-gantt" hidden></section>
   <section class="status" id="streams" role="tabpanel" aria-labelledby="tab-streams" hidden></section>
+  <section class="status" id="pipeline" role="tabpanel" aria-labelledby="tab-pipeline" hidden></section>   <!-- HUB998: Pipeline health -->
   <section class="status" id="decisions" role="tabpanel" aria-labelledby="tab-decisions" hidden></section>
   <div id="view-board" role="tabpanel" aria-labelledby="tab-board">
     <div class="bar" id="bar" hidden>   <!-- HUB409: holds the Filters contents and the view settings; the panel takes them over -->
@@ -3757,7 +3788,7 @@ function render(){
   if(focusTa){ render.later = true; return; }   // don't rebuild while a note is being typed (redrawn when it loses the focus)
   if(drag && drag.active){ drag.renderLater = true; return; }   // nor while a card is being dragged (redrawn on drop)
   render.later = false;
-  renderSync(); saveState(); renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); ffcount(); renderStreams();
+  renderSync(); saveState(); renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); ffcount(); renderStreams(); renderPipelineHealth();
   const board = $("#board");
   const px = window.scrollX, py = window.scrollY;
   const onBoard = filt.tab === "board";   // HUB460: another tab shown: the board and the filters panel wait (drawn when the Board tab is shown)
@@ -5055,7 +5086,7 @@ async function checkStatusRef(){   // true when export/status.json changed on it
   } catch(e) { if(e && e.status === 404) stRef = false; return false; }   // no such ref yet: the branch's file is read
 }
 async function loadUsage(sha){
-  if(filt.tab !== "status" || !sha || !hubStatus || Date.now() - usageAt < 300000) return false;   // the files change every 10 minutes
+  if((filt.tab !== "status" && filt.tab !== "pipeline") || !sha || !hubStatus || Date.now() - usageAt < 300000) return false;   // the files change every 10 minutes (HUB998: the Pipeline health tab too)
   usageAt = Date.now();
   for(const m of hubStatus.machines || []){
     const name = String(m.machine || "");
@@ -5072,7 +5103,7 @@ async function loadUsage(sha){
   return true;
 }
 function usageSoon(){   // the Machines tab was opened: fetch the histories if they are not fresh
-  try { loadUsage(tip).then(got => { if(got) renderStatus(); }, () => {}); } catch { /* not connected yet */ }
+  try { loadUsage(tip).then(got => { if(got){ renderStatus(); renderPipelineHealth(); } }, () => {}); } catch { /* not connected yet */ }
 }
 function sv(tag, attrs={}, ...kids){
   const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -8921,8 +8952,159 @@ document.getElementById("gantt").addEventListener("pointerdown", gPress);
 document.addEventListener("touchmove", ev => { if(gDrag && gDrag.active) ev.preventDefault(); }, {passive:false});   // a held row doesn't scroll the page
 document.addEventListener("contextmenu", ev => { if(gDrag) ev.preventDefault(); });   // nor opens the long-press menu
 
+// ---------- Pipeline health (HUB998; mock-up HUB1001): the DORA and flow figures of each project's pipeline, as the
+// node publishes them (hub/node/health.py, the load file's `pipeline`; definitions docs/FLOW.md "Pipeline health
+// metrics"). The tab reads the load files already fetched for the Machines tab; it writes nothing, starts nothing and
+// spends nothing. It shows the primary node's figures (the node that publishes this page); it never merges nodes.
+// >>> pipeline-rules (tests/test_app.py runs this block)
+const PIPE_WINDOWS = [7, 30, 90];               // the windows the node publishes, days
+const PIPE_COLS = [["refining", "Refinement"], ["refined", "Refined"], ["next", "Next up"], ["assign", "Assigned"], ["prog", "Development"], ["built", "Developed"], ["test", "Testing"]];
+const PIPE_SEEN_MIN = 30;                       // a node unseen for longer: its figures are stale (HEALTH_SEEN_MIN)
+// the DORA bands, a guide only (the published DORA ranges); value thresholds in the units the node publishes:
+// merges per day, minutes, a share. Shown as text in the normal colour, never as a grade colour.
+const PIPE_GUIDE = {
+  deployment_frequency: {higher: true, bands: [[1, "elite"], [1 / 7, "high"], [1 / 30, "medium"]]},
+  lead_time: {higher: false, bands: [[1440, "elite"], [10080, "high"], [43200, "medium"]]},
+  change_failure_rate: {higher: false, bands: [[0.05, "elite"], [0.10, "high"], [0.15, "medium"]]},
+  time_to_restore: {higher: false, bands: [[60, "elite"], [1440, "high"], [10080, "medium"]]},
+};
+function pipeNum(v){ return typeof v === "number" && isFinite(v) ? v : null; }
+function pipeObj(v){ return v && typeof v === "object" && !Array.isArray(v) ? v : null; }
+function pipeVal(f, k){ const o = pipeObj(f); return o ? pipeNum(o[k || "value"]) : null; }
+function pipeBand(key, v){
+  const g = PIPE_GUIDE[key], x = pipeNum(v);
+  if(!g || x == null) return "";
+  for(const [lim, name] of g.bands) if(g.higher ? x >= lim : x <= lim) return name;
+  return "low";
+}
+function pipeHint(key, v){ const b = pipeBand(key, v); return b ? "a guide: " + b + " by the published DORA ranges" : ""; }
+function pipeDur(min){   // minutes as min, h or d; a dash for none
+  const m = pipeNum(min);
+  if(m == null) return "-";
+  return m < 60 ? Math.round(m) + " min" : m < 2880 ? (m / 60).toFixed(1) + " h" : (m / 1440).toFixed(1) + " d";
+}
+function pipePct(v){ const x = pipeNum(v); return x == null ? "-" : Math.round(x * 100) + " %"; }
+function pipeFix(v, d){ const x = pipeNum(v); return x == null ? "-" : x.toFixed(d); }
+function pipePick(machines, usage){   // the primary node's published field, or null (no data from this node)
+  let best = null;
+  for(const m of machines || []){
+    const name = String(m && m.machine || ""), d = usage && usage.get ? usage.get(name) : null, f = pipeObj(d && d.pipeline);
+    if(!f || f.primary !== true || !pipeObj(f.projects)) continue;
+    const seen = Date.parse(m.seen || "");
+    if(!best || (seen || 0) > (best.seen || 0)) best = {machine: name, seen: isFinite(seen) ? seen : null, end: pipeNum(d.end), step: pipeNum(d.step) || 300, field: f};
+  }
+  return best;
+}
+// a project's figures are stale when their time (`at`, UTC) is more than stale_s (3 sampling steps, 900 s) before
+// the node's own clock at publishing (the load file's `end`), after it, unparseable, or the node is not seen for 30 min
+function pipeStale(at, pick, now){
+  const t = Date.parse(typeof at === "string" && /Z$/.test(at) ? at : ""), ref = pick ? pick.end : null;
+  if(!isFinite(t) || ref == null) return true;
+  const s = t / 1000, lim = pipeNum(pick.field.stale_s) || 900;
+  if(s > ref + (pick.step || 300) || ref - s > lim) return true;
+  return !(pick.seen != null && now - pick.seen <= PIPE_SEEN_MIN * 60000);
+}
+function pipeProjects(pick){ return pick ? Object.keys(pick.field.projects).filter(k => /^[A-Za-z0-9_-]{1,40}$/.test(k)).sort() : []; }
+function pipeWin(pick, project, days, now){   // {stale, at, w (the figures; {} when stale or missing: dashes), errors}
+  const p = pick ? pipeObj(pick.field.projects[project]) : null;
+  if(!p) return {stale: true, at: null, w: {}, errors: []};
+  const w = pipeObj(pipeObj(p.windows) && p.windows[String(days)]) || {}, stale = pipeStale(p.at, pick, now);
+  const errs = [].concat(Array.isArray(p.errors) ? p.errors : [], Array.isArray(w.errors) ? w.errors : []).filter(e => typeof e === "string").map(e => e.slice(0, 120));
+  return {stale, at: typeof p.at === "string" ? p.at : null, w: stale ? {} : w, errors: errs};
+}
+function pipeTiles(w){   // the tiles of one project's window: [{group, key, label, value, unit, sub, hint}], text only
+  const lt = pipeObj(w.lead_time) || {}, ct = pipeObj(w.cycle_time) || {}, tr = pipeObj(w.time_to_restore) || {};
+  const df = pipeObj(w.deployment_frequency) || {}, cf = pipeObj(w.change_failure_rate) || {}, wip = pipeObj(w.wip) || {};
+  const inflight = ["prog", "built", "test"].reduce((s, k) => s + (pipeNum(wip[k]) || 0), 0), anyWip = ["prog", "built", "test"].some(k => pipeNum(wip[k]) != null);
+  const failed = Array.isArray(cf.failed) ? cf.failed.length : null, lim = pipeVal(w.unmerged_limit);
+  const rw = pipeObj(w.rework_rate) || {}, bs = pipeObj(w.batch_size) || {}, hub = pipeObj(pipeObj(w.gate) && w.gate.hub) || {};
+  return [
+    {group: "dora", key: "deployment_frequency", label: "Deployment frequency", value: pipeFix(df.value, 1), unit: "per day", sub: pipeNum(df.n) != null ? df.n + " merges" : "", hint: pipeHint("deployment_frequency", df.value)},
+    {group: "dora", key: "lead_time", label: "Lead time for changes", value: pipeDur(lt.median), unit: "", sub: "median, card made to merge" + (pipeNum(lt.p85) != null ? "; p85 " + pipeDur(lt.p85) : ""), hint: pipeHint("lead_time", lt.median)},
+    {group: "dora", key: "change_failure_rate", label: "Change failure rate", value: pipePct(cf.value), unit: "", sub: pipeNum(cf.value) != null && failed != null ? failed + " of " + cf.n + " merges followed by a fix or revert" : "", hint: pipeHint("change_failure_rate", cf.value)},
+    {group: "dora", key: "time_to_restore", label: "Time to restore", value: pipeDur(tr.median), unit: "", sub: "red regression card made to Done", hint: pipeHint("time_to_restore", tr.median)},
+    {group: "flow", key: "throughput", label: "Throughput", value: pipeFix(pipeVal(w.throughput), 1), unit: "cards / week", sub: "arrivals in Done", hint: ""},
+    {group: "flow", key: "cycle_time", label: "Cycle time", value: pipeDur(ct.median), unit: "", sub: "median, Development to merge", hint: ""},
+    {group: "flow", key: "wip", label: "Work in progress", value: anyWip ? String(inflight) : "-", unit: "cards", sub: "Development, Developed and Testing; unmerged limit " + (lim == null ? "-" : lim), hint: ""},
+    {group: "flow", key: "flow_efficiency", label: "Flow efficiency", value: pipePct(pipeVal(w.flow_efficiency)), unit: "", sub: "working time / elapsed time", hint: ""},
+    {group: "more", key: "rework_rate", label: "Rework rate", value: pipePct(rw.value), unit: "", sub: pipeNum(rw.repeats) != null && pipeNum(rw.value) != null ? rw.repeats + " repeat builds" : "", hint: ""},
+    {group: "more", key: "gate", label: "Hub gate", value: pipeDur(pipeVal(hub.duration) == null ? null : pipeVal(hub.duration) / 60), unit: "", sub: "median; flake rate " + pipePct(pipeVal(hub.flake_rate)), hint: ""},
+    {group: "more", key: "batch_size", label: "Batch size", value: pipeFix(pipeNum(bs.median), 0), unit: "cards", sub: "median per merged batch", hint: ""},
+  ];
+}
+function pipeWaits(w){   // the Where cards wait rows: [{col, name, median, longest}] in board order
+  const q = pipeObj(w.queue_time) || {};
+  const rows = PIPE_COLS.map(([k, name]) => ({col: k, name, median: pipeVal(q[k], "median")}));
+  const top = Math.max(0, ...rows.map(r => r.median || 0));
+  return rows.map(r => Object.assign(r, {longest: top > 0 && r.median === top}));
+}
+function pipeTableRow(w){   // the Per project table's cells, as text
+  const wip = pipeObj(w.wip) || {}, any = ["prog", "built", "test"].some(k => pipeNum(wip[k]) != null);
+  return [pipeFix(pipeVal(w.deployment_frequency), 1), pipeDur(pipeVal(w.lead_time, "median")), pipePct(pipeVal(w.change_failure_rate)),
+    pipeDur(pipeVal(w.time_to_restore, "median")), pipeDur(pipeVal(w.cycle_time, "median")), any ? String(["prog", "built", "test"].reduce((s, k) => s + (pipeNum(wip[k]) || 0), 0)) : "-"];
+}
+// <<< pipeline-rules
+let pipeSel = (() => { try { const v = JSON.parse(localStorage.getItem("kb.pipeline") || "{}"); return {project: typeof v.project === "string" ? v.project : "", days: PIPE_WINDOWS.includes(v.days) ? v.days : 30}; } catch { return {project: "", days: 30}; } })();
+function renderPipelineHealth(){   // drawn only while the tab is shown (as the Board, HUB460); a fault never stops the board
+  const host = document.getElementById("pipeline");
+  if(!host || host.hidden) return;
+  try { drawPipeline(host); }
+  catch(e){ host.replaceChildren(el("p",{class:"note"}, "The Pipeline health view could not be shown: " + (e && e.message || e))); }
+}
+function pipeSet(k, v){ pipeSel[k] = v; try { localStorage.setItem("kb.pipeline", JSON.stringify(pipeSel)); } catch { /* private mode */ } renderPipelineHealth(); }
+function drawPipeline(host){
+  const now = Date.now(), pick = pipePick(hubStatus && hubStatus.machines, usage), projs = pipeProjects(pick);
+  const sig = JSON.stringify([pick && pick.machine, pick && pick.end, pick && pick.seen, pick && pick.field, pipeSel, Math.floor(now / 60000)]);
+  if(host.dataset.sig === sig && host.childElementCount) return;
+  host.dataset.sig = sig;
+  const proj = projs.includes(pipeSel.project) ? pipeSel.project : "", days = pipeSel.days;
+  const chip = (on, text, onclick) => el("button",{type:"button", class:"pipechip" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false", onclick}, text);
+  host.replaceChildren(el("div",{class:"pipehead"}, el("h2",{}, "Pipeline health"),
+    el("div",{class:"pipechips", role:"group", "aria-label":"Project"}, chip(!proj, "All projects", () => pipeSet("project", "")), ...projs.map(k => chip(proj === k, projName(k), () => pipeSet("project", k)))),
+    el("div",{class:"pipechips pipewins", role:"group", "aria-label":"Window"}, ...PIPE_WINDOWS.map(d => chip(days === d, "Last " + d + " days", () => pipeSet("days", d))))));
+  if(!pick){
+    host.append(el("p",{class:"note", role:"status"}, "No data from this node: the node that publishes this page has not published pipeline health yet. Every figure shows a dash."));
+    host.append(pipeSection("", {stale: true, at: null, w: {}, errors: []}, "All projects"));
+    return;
+  }
+  if(!proj){   // the Per project table, then each project's tiles
+    const tb = el("tbody",{});
+    for(const k of projs){
+      const v = pipeWin(pick, k, days, now);
+      tb.append(el("tr",{class:"piperow", tabindex:"0", onclick:() => pipeSet("project", k), onkeydown:ev => { if(ev.key === "Enter") pipeSet("project", k); }},
+        el("td",{}, projName(k)), ...pipeTableRow(v.w).map(x => el("td",{class:"num"}, x))));
+    }
+    host.append(el("div",{class:"pipebox"}, el("h3",{}, "Per project"),
+      el("table",{class:"pipetable"}, el("thead",{}, el("tr",{}, ...["Project", "Deploys/day", "Lead time", "Fail %", "Restore", "Cycle", "WIP"].map(x => el("th",{}, x)))), tb),
+      el("p",{class:"note"}, "A row opens the project's own tiles. The band words are a guide by the published DORA ranges.")));
+  }
+  for(const k of proj ? [proj] : projs) host.append(pipeSection(k, pipeWin(pick, k, days, now), projName(k)));
+  host.append(el("p",{class:"note"}, "Figures from node " + pick.machine + " over the last " + days + " days; a dash where fewer than 5 samples, no data, or figures older than 15 minutes."));
+}
+function pipeSection(k, v, title){
+  const tiles = pipeTiles(v.w), grid = g => el("div",{class:"pipetiles"}, ...tiles.filter(t => t.group === g).map(t =>
+    el("div",{class:"pipetile", "data-key": t.key}, el("div",{class:"pipelbl"}, t.label),
+      el("div",{class:"pipeval"}, el("b",{}, t.value), t.unit && t.value !== "-" ? el("span",{}, " " + t.unit) : null),
+      t.sub ? el("div",{class:"pipesub"}, t.sub) : null, t.hint ? el("div",{class:"pipehint"}, t.hint) : null)));
+  const waits = pipeWaits(v.w), top = Math.max(1, ...waits.map(r => r.median || 0));
+  const aging = (Array.isArray(v.w.aging_wip) ? v.w.aging_wip : []).filter(a => a && typeof a.card === "string" && pipeNum(a.age) != null)
+    .sort((a, b) => b.age - a.age).slice(0, 8);
+  const sec = el("section",{class:"pipeproj", "data-project": k},
+    el("h3",{}, title + (v.stale ? " (no current figures)" : "") + (v.at && !v.stale ? " - at " + v.at.replace("T", " ").replace(/:\d\dZ$/, " UTC") : "")),
+    el("div",{class:"pipegrp"}, "Delivery (DORA)"), grid("dora"), el("div",{class:"pipegrp"}, "Flow"), grid("flow"), grid("more"),
+    el("div",{class:"pipecols"},
+      el("div",{class:"pipebox"}, el("h4",{}, "Where cards wait (median time in column)"),
+        ...waits.map(r => el("div",{class:"pipewait"}, el("span",{}, r.name),
+          el("i",{class:"pipebar" + (r.longest ? " choke" : ""), style:"width:" + Math.round((r.median || 0) / top * 100) + "%"}), el("span",{class:"num"}, pipeDur(r.median)))),
+        el("p",{class:"note"}, "The longest wait is red: the choke point.")),
+      el("div",{class:"pipebox"}, el("h4",{}, "Oldest in Development"),
+        aging.length ? el("ul",{class:"pipeaging"}, ...aging.map(a => el("li",{}, a.card + ": " + pipeDur(a.age) + (a.over === true ? ", past the median cycle time" : "")))) : el("p",{class:"note"}, "-"))));
+  if(v.errors.length) sec.append(el("p",{class:"note"}, "Not read: " + v.errors.join("; ")));
+  return sec;
+}
+
 // ---------- tabs (the address's #board / #status picks one, so a bookmark opens there)
-const TABS = ["projects", "board", "gantt", "streams", "decisions", "pace", "status", "hub", "queues", "releases", "archive", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105; HUB1166: Projects first)
+const TABS = ["projects", "board", "gantt", "streams", "pipeline", "decisions", "pace", "status", "hub", "queues", "releases", "archive", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105; HUB1166: Projects first; HUB998: Pipeline health right of Streams)
 // ---------- published artifacts of this work (export/board.json `artifacts`: {id: {t, url, kind, card, session, pub,
 // del}}): pages a Claude session published. The user marks one for deletion here; the coordinator session deletes it.
 const artDocs = new Map();
@@ -9393,10 +9575,10 @@ function showTab(name, fromHash){
     if(on) b.scrollIntoView({block:"nearest", inline:"nearest"});   // the chosen tab is in view on a narrow screen
   }
   if(!fromHash && location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
-  if(tab === "status") usageSoon();
+  if(tab === "status" || tab === "pipeline") usageSoon();   // HUB998: the Pipeline health tab reads the load files too
   if(tab === "releases") loadRelDocs();   // HUB462
   if(tab === "archive") loadArchDocs();   // HUB565
-  renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); renderStreams();
+  renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); renderStreams(); renderPipelineHealth();
   if(tab === "board" && render.boardDirty) render();   // HUB460: the board was not drawn while another tab was shown
 }
 for(const b of document.querySelectorAll("nav.tabs .tab")){
