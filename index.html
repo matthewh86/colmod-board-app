@@ -751,22 +751,22 @@ ul.rcards{margin:6px 0 2px; padding-left:18px; display:grid; gap:2px; overflow-w
 .gscale button[aria-pressed=true]{background:var(--accent); color:var(--on-accent)}
 /* HUB175: the Hub tab's pace selector, three equal segments; the help below follows the hovered or focused one */
 .pacebox{display:grid; gap:6px}
-/* HUB479, HUB488, HUB492: the Pause projects table in a frame of its own (HUB571: on the Pace tab) */
+/* HUB479, HUB488, HUB492: the Pace tab's Hibernate frame (HUB1166: the pause switches are on the Projects tab; HUB1167: the Sync popup has the health summary) */
 .spause{display:grid; gap:8px; box-sizing:border-box; margin:12px 0; padding:0}   /* HUB604: no frame */
 .limframe{margin:0; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); font-size:.85rem; line-height:1.4; color:var(--ink)}   /* HUB624 */
 .spause p{margin:0}
-.sptable{width:100%; border-collapse:collapse; font-size:.88rem}
-.sptable th, .sptable td{padding:6px 8px; text-align:left; border-top:1px solid var(--line); vertical-align:middle}
-.sptable thead th{border-top:0; font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
-.sptable tbody th{font-weight:600; overflow-wrap:anywhere}
-.sptable .spn{text-align:right; font-variant-numeric:tabular-nums; width:5em}
-.sptable .spsw{text-align:right; width:4.5em}
-.sptable tr.spproj{position:relative}
-.sptable tr.sptheme th{font-weight:500; padding-left:22px}   /* HUB1081: a theme with a pause of its own, under its project */
-.sptable tr.sptheme .spof{color:var(--muted); font-weight:400}
-.sptable tr.pending{background:var(--pend-bg)}
-.sptable tr.pending > *{position:relative; overflow:hidden}
-.sptable tr.pending > *::before, .spause .pbtn.pending::before{content:""; position:absolute; inset:0; pointer-events:none;
+.sphealth{list-style:none; margin:0; padding:0; display:grid; font-size:.88rem}   /* HUB1167: the Sync popup's health summary, a line per project, non-green themes beneath */
+.sphl{border-top:1px solid var(--line)}
+.sphl:first-child{border-top:0}
+.sphgo{display:flex; align-items:center; gap:8px; width:100%; min-width:0; min-height:36px; padding:5px 4px; border:0; border-radius:6px; background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer}
+.sphgo:hover{background:var(--bg)}
+.sphgo:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+.sphname{flex:none; max-width:45%; font-weight:600; overflow-wrap:anywhere}
+.sphwhy{flex:1 1 auto; min-width:0; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.sphtheme{border-top:0}
+.sphtheme .sphgo{padding-left:22px; min-height:30px; font-size:.84rem}
+.sphtheme .sphname{font-weight:500}
+.spause .pbtn.pending::before{content:""; position:absolute; inset:0; pointer-events:none;
   background:linear-gradient(to right, transparent 0%, var(--sheen) 50%, transparent 100%); transform:translateX(-100%); animation:sheen 1s infinite}
 .spause .pbtn.pending{position:relative; overflow:hidden; background:var(--pend-bg)}
 .spswitch{position:relative; display:inline-block; width:42px; height:24px; padding:0; border:1px solid var(--line); border-radius:999px; background:var(--bg); cursor:pointer; vertical-align:middle}
@@ -791,17 +791,60 @@ ul.rcards{margin:6px 0 2px; padding-left:18px; display:grid; gap:2px; overflow-w
 .hibacts button{font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 12px; min-height:36px; cursor:pointer}
 .hibacts .hibgo{background:var(--c-decide); border-color:var(--c-decide); color:var(--on-accent)}
 .sppace{margin:8px 0 0}
-/* HUB495: a project's state dot, one look in the Pace tab's Pause projects frame and the Sync popup's Projects frame */
+/* HUB495: a project's state dot, the Projects tab's activity (HUB1166; HUB1167: the Sync popup shows the lights) */
 .pdot{display:inline-block; width:12px; height:12px; border-radius:50%; flex:none; vertical-align:middle; padding:0; border:0; background:var(--pc,var(--muted)); box-shadow:0 0 0 2px var(--surface), 0 0 0 3px var(--pc,var(--muted)); cursor:help}
-button.pdot{cursor:pointer}
-button.pdot:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
 .pdot.ready{--pc:var(--st-ready)} .pdot.active{--pc:var(--st-active)} .pdot.paused{--pc:var(--st-paused)} .pdot.issue{--pc:var(--st-issue)} .pdot.error{--pc:var(--st-error)}
-.sptable .spdot{width:2em; text-align:center}
 .pkey{display:flex; flex-wrap:wrap; gap:2px 12px; margin:0; font-size:.78rem; color:var(--muted)}
 .pkey span{display:inline-flex; align-items:center; gap:6px}
 .syncpop .spause{margin:0}
-.syncpop .spplain{display:grid; gap:8px; margin:0}   /* HUB535: the Sync popup's project table: no frame, no accent edge */
-@media (max-width:480px){ .sptable th, .sptable td{padding:6px 4px} .sptable .spn{width:3.5em} }
+/* HUB1166: the Projects tab (the HUB1086 mock-up): one centred column; a box per project with its colour at the left edge */
+#projects{width:100%; max-width:var(--content-w); margin-inline:auto; grid-template-columns:minmax(0,1fr)}
+.pjtop{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; min-width:0}
+.pjtop .note{margin:0; flex:1 1 220px; min-width:0}
+.pjtop .pbtn.pending{position:relative; overflow:hidden; background:var(--pend-bg)}
+.pjtop .pbtn.pending::before, .pjhead.pending::before, tr.pjtheme.pending > *::before{content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(to right, transparent 0%, var(--sheen) 50%, transparent 100%); transform:translateX(-100%); animation:sheen 1s infinite}
+.plight{--lc:var(--st-paused); display:inline-flex; align-items:center; gap:6px; flex:none; padding:1px 9px 1px 7px; border:1.5px solid var(--lc); border-radius:999px; font-size:.78rem; font-weight:600; line-height:1.4; white-space:nowrap;
+  color:color-mix(in srgb, var(--lc) 62%, var(--ink)); background:color-mix(in srgb, var(--lc) 13%, var(--surface))}
+.plight::before{content:""; width:9px; height:9px; border-radius:50%; background:var(--lc)}
+.plight.green{--lc:var(--st-active)} .plight.amber{--lc:var(--st-issue)} .plight.red{--lc:var(--st-error)} .plight.grey{--lc:var(--st-paused)}
+.plkey{gap:4px 14px}
+.pjblock{display:grid; grid-template-columns:minmax(0,1fr); min-width:0; border:1px solid var(--line); border-left:4px solid hsl(var(--h,210) 55% 48%); border-radius:8px; background:var(--surface)}
+.pjhead{position:relative; overflow:hidden; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:10px 14px; min-width:0}
+.pjhead.pending{background:var(--pend-bg)}
+.pjhead h2{font-size:1.1rem; overflow-wrap:anywhere} .pjhead h2:focus{outline:none}
+.pjact{display:inline-flex; align-items:center; gap:8px; font-size:.9rem; min-width:0}
+.pjmeta{font-size:.85rem; color:var(--muted)} .pjmeta b{color:var(--ink); font-weight:600}
+.pjsw{display:inline-flex; align-items:center; gap:8px; margin-left:auto; font-size:.85rem; color:var(--muted)}
+.pjwhy{list-style:none; margin:0; padding:7px 14px; display:flex; flex-wrap:wrap; gap:3px 18px; background:var(--bg); border-block:1px solid var(--line); font-size:.88rem}
+.pjwhy li{overflow-wrap:anywhere} .pjwhy li::before{content:"\25B8"; margin-right:7px; color:var(--muted)}
+.pjcols{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; padding:10px 14px 2px}
+.pjfig{display:grid; gap:0; min-width:0; text-align:left; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-top:3px solid var(--cc,var(--line)); border-radius:6px; padding:5px 9px 6px; cursor:pointer}
+.pjfig b{font-size:1.15rem; line-height:1.3; font-variant-numeric:tabular-nums} .pjfig small{font-size:.74rem; font-weight:400; color:var(--muted)}
+.pjfig span{font-size:.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pjfig.over{background:var(--q-soft); border-color:var(--q)}
+.pjfig:hover{border-color:var(--accent)} .pjfig:focus-visible, .pjnum:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.pjgrid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0 16px; padding:10px 14px}
+.pjsec{min-width:0; display:grid; gap:3px; align-content:start}
+.pjsec + .pjsec{border-left:1px solid var(--line); padding-left:16px}
+.pjsec h3{margin:0 0 3px}
+.pjrow{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:.88rem; min-width:0}
+.pjrow .pjv{text-align:right; min-width:0; overflow-wrap:anywhere} .pjmu{color:var(--muted); font-size:.82rem}
+.pjnum{font:inherit; font-variant-numeric:tabular-nums; color:var(--accent); background:none; border:0; padding:0 1px; cursor:pointer; text-decoration:underline; min-width:1ch}
+.pjtbl{overflow-x:auto; padding:0 14px 10px; min-width:0}   /* a narrow screen scrolls the themes table sideways inside its box, never the page */
+.pjtbl table{min-width:620px; width:100%} .pjtbl table.pjthemes{font-size:.86rem}
+.pjthemes thead th{font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); white-space:nowrap}
+.pjthemes tbody th[scope=row]{font-weight:600; text-align:left; white-space:nowrap; color:var(--ink)} .pjthemes td, .pjthemes tbody th{vertical-align:middle} .pjthemes .pjnum{text-decoration:none; font-weight:600}
+tr.pjtheme.pending{background:var(--pend-bg)} tr.pjtheme.pending > *{position:relative; overflow:hidden}
+.pjtsw .pjsw{margin-left:0}
+@media (max-width:899.98px){ .pjgrid{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px} .pjsec:nth-child(odd){border-left:0; padding-left:0} }
+@media (max-width:639.98px){
+  .pjcols{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pjgrid{grid-template-columns:minmax(0,1fr); gap:0}
+  .pjsec + .pjsec{border-left:0; padding-left:0; border-top:1px solid var(--line); margin-top:8px; padding-top:8px}
+  .pjsw{margin-left:0; flex-basis:100%}
+  .pjhead h2{flex:1 1 50%}
+}
 .pacesel{display:grid; grid-template-columns:repeat(3,1fr); border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--surface)}
 .pacesel button{font:inherit; font-size:.85rem; font-weight:600; border:0; border-left:1px solid var(--line); background:none; color:var(--ink); padding:8px 6px; cursor:pointer; min-height:40px}
 .pacesel button:first-child{border-left:0}
@@ -1284,6 +1327,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
     <div class="tally" id="tally"></div>
   </header>
   <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" id="tab-projects" data-tab="projects" aria-controls="projects" type="button">Projects</button>
     <button class="tab" role="tab" id="tab-board" data-tab="board" aria-controls="view-board" type="button">Board</button>
     <button class="tab" role="tab" id="tab-gantt" data-tab="gantt" aria-controls="gantt" type="button">Gantt</button>
     <button class="tab" role="tab" id="tab-streams" data-tab="streams" aria-controls="streams" type="button">Streams</button>
@@ -1360,6 +1404,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
     </div>
     <div class="empty" id="empty" hidden></div>
   </div>
+  <section class="status" id="projects" role="tabpanel" aria-labelledby="tab-projects" hidden></section>
   <section class="status" id="pace" role="tabpanel" aria-labelledby="tab-pace" hidden></section>
   <section class="status" id="status" role="tabpanel" aria-labelledby="tab-status" hidden></section>
   <section class="status" id="hub" role="tabpanel" aria-labelledby="tab-hub" hidden></section>
@@ -1655,7 +1700,8 @@ function pendTab(ch){
   if(manDocs.has(ch.card)) return "decisions";   // HUB220: Manual actions is a section of Decisions
   if(artDocs.has(ch.card)) return "artifacts";
   const f = String(ch.field);
-  if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused.") || f === "hibernate")) return "pace";   // HUB492; HUB571: Pause projects is on the Pace tab
+  if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused."))) return "projects";   // HUB492; HUB1166: the pause switches are on the Projects tab
+  if(ch.card === "hub" && f === "hibernate") return "pace";   // HUB606: Hibernate stays on the Pace tab
   if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model" || f.startsWith("exarch.kind_models.") || f.startsWith("machine."))) return "pace";   // HUB571, HUB726, HUB883
   if(ch.card === "hub" && f.startsWith("jobs.run.")) return "status";   // HUB506: a machine's Jobs toggle (Machines tab)
   if(f.startsWith("ans.") || f.startsWith("rule.") || f.startsWith("step.") || sessDocs.has(ch.card)) return "decisions";
@@ -2034,16 +2080,23 @@ function epicInProject(k){ const p = epics.get(k)?.project; return !filt.j || !p
 // <<< project-rules
 function matches(c){
   if(syncOnly === "board" && changes.size) return !!c._pending;   // the sync pill's view: the cards on their way, whatever the filters (HUB68)
-  if(!inProject(c)) return false;
-  if(filt.p!=="" && String(c.pri||0)!==filt.p) return false;
+  return matchesWith(c, filt);
+}
+// the Board's test of one card against the filters `filt` (the Board's own, or HUB1166: a figure's of the Projects tab,
+// so a figure always equals the Board view it opens; matches() is passed to Array.filter, so it takes no second argument)
+function matchesWith(c, filt){
+  if(filt.j && cardProject(c) !== filt.j) return false;   // inProject() for these filters
+  if(filt.p!=="" && filt.p!=null && String(c.pri||0)!==filt.p) return false;
   if(filt.e === NO_EPIC){ if(c.epic || cardProject(c) !== (filt.xp || "")) return false; }   // HUB1041: a project's "Ungrouped" row
   else if(filt.e && (c.epic||"")!==filt.e) return false;
   if(filt.y && cardKind(c)!==(filt.y==="-" ? "" : filt.y)) return false;   // the issue type ("-": none)
   if(filt.t && cardTheme(c)!==filt.t) return false;
   if(filt.qo && !openQ(c)) return false;
+  if(filt.qo && filt.qk && (cardKind(c) === "Artwork") !== (filt.qk === "art")) return false;   // HUB1166: art sign-offs only, or the other questions only
   if(filt.bl && !cardBlocked(c)) return false;         // HUB494: the blocker on its own
   if(filt.wt && !cardWaiting(c)) return false;         // HUB951: Waiting on, apart from Blocked
   if(filt.x && !cardIssue(c)) return false;            // HUB68: not synced, refused, idle (HUB494: blocked is its own filter)
+  if(filt.dd > 0 && !doneWithin(c, filt.dd)) return false;   // HUB1166: Done in the last N days
   if(filt.q && !textMatch(c, filt.q)) return false;
   return true;
 }
@@ -4015,10 +4068,10 @@ $("#fl").addEventListener("change", e=>{ filt.l=e.target.value; ls("kb.filters",
 renderLaneOpts();   // HUB563
 $("#fcols").addEventListener("click", () => { if(!$("#fpop").hidden) renderLaneOpts(); });   // the stream and area lanes as they are now
 $("#fy").addEventListener("change", e=>{ filt.y=e.target.value; ls("kb.filters",filt); render(); });
-// HUB494/HUB758: the search filters (the funnel dropdown): checkbox id -> saved key
+// HUB494/HUB758: the search filters (the funnel dropdown): checkbox id -> saved key (HUB1166: Open questions ticked by hand shows every open question, art or not)
 for(const [id, key] of [["fq", "qo"], ["fbl", "bl"], ["fwt", "wt"], ["fx", "x"]]){
   $("#" + id).checked = !!filt[key];
-  $("#" + id).addEventListener("change", e => { filt[key] = e.target.checked; ls("kb.filters", filt); qIdx = -1; render(); qUpdate(false); ffcount(); });
+  $("#" + id).addEventListener("change", e => { filt[key] = e.target.checked; if(key === "qo") filt.qk = ""; ls("kb.filters", filt); qIdx = -1; render(); qUpdate(false); ffcount(); });
 }
 function fcount(){ const n = COLS.filter(c => filt.hide[c.k]).length; const b = $("#fcount"); b.hidden = !n; b.textContent = n ? n + " hidden" : ""; }
 $("#fpop").append(el("div",{class:"fh"}, "Show columns"));
@@ -4039,12 +4092,14 @@ const FSTEP = {fq: ["Open questions", openQ], fbl: ["Blocked", cardBlocked], fwt
 function fstepCards(k){ return [...cards.values()].filter(c => inProject(c) && FSTEP[k][1](c)); }
 function ffcount(){   // HUB500: the counts leave out Parked and Done cards
    const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); const b = $("#ffcount"); b.hidden = !n; b.textContent = n ? String(n) : "";
-   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.wt ? 1 : 0) + (filt.x ? 1 : 0), s = $("#qffcount"); s.hidden = !m; s.textContent = m ? String(m) : "";
+   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.wt ? 1 : 0) + (filt.x ? 1 : 0) + (filt.dd > 0 ? 1 : 0), s = $("#qffcount");
+   // HUB1166: a Projects tab figure's "Done in the last days" filter counts too
+   s.hidden = !m; s.textContent = m ? String(m) : "";
    $("#ffclr").disabled = !(n || m || filt.t || filt.e); }   // HUB759: nothing to clear
 $("#ffpop").addEventListener("change", ffcount); ffcount();
 // HUB759: Clear Filters: every filter but the search text, the project and the view settings
 $("#ffclr").addEventListener("click", ()=>{
-  Object.assign(filt, {p:"", y:"", t:"", e:"", qo:false, bl:false, wt:false, x:false});
+  Object.assign(filt, {p:"", y:"", t:"", e:"", qo:false, qk:"", bl:false, wt:false, x:false, dd:0});   // HUB1166: qk, dd
   for(const id of ["fp", "fy"]) $("#" + id).value = "";
   for(const id of ["fq", "fbl", "fwt", "fx"]) $("#" + id).checked = false;
   qIdx = -1; syncFilters(); qUpdate(false); qBtnState();
@@ -5613,7 +5668,7 @@ function tickAgo(host){
 // The four tabs drawn from export/status.json (HUB90): Machines (an Overview of the graphs, then one card per machine
 // with its facts, its sessions and agents with their tokens, and its local work), Hub, Queues and Releases.
 function renderStatus(){
-  renderMachines(); renderPaceTab(); renderHubTab(); renderQueues(); renderReleases();
+  renderMachines(); renderProjectsTab(); renderPaceTab(); renderHubTab(); renderQueues(); renderReleases();
 }
 // The page checks for changes in the background: a tab is only rebuilt when what it shows has changed, and then keeps
 // its place on the page (it used to jump to the top on every refresh, HUB40). The ages count on in place.
@@ -6250,12 +6305,8 @@ function projectStates(){
     return {k, name: String(pr.name || k), n, st, label: PSTATES[st.k], hover: PSTATES[st.k] + ": " + st.reason};
   });
 }
-// the state dot: a button that opens the Pace tab when `go` is given (the Sync popup), else a plain marker; the reason is its hover text
-function projectDot(r, go){
-  const a = {class: "pdot " + r.st.k, title: r.hover, "aria-label": r.hover};
-  return go ? el("button", Object.assign({type: "button", onclick: go}, a)) : el("span", Object.assign({role: "img"}, a));   // HUB624: the reason is the hover text again
-}
-function projectKey(){
+function projectKey(kind){
+  if(kind === "lights") return el("p",{class:"pkey plkey", "aria-label":"What the lights mean"}, ...Object.keys(PLIGHTS).map(k => el("span",{}, projectLight(k), PLIGHTS[k][1])));   // HUB1166: the Projects tab's key
   return el("p",{class:"pkey", "aria-label":"What the dots mean"}, ...Object.keys(PSTATES).map(k => el("span",{title:PSTATE_DEF[k]}, el("span",{class:"pdot " + k}), PSTATES[k])));
 }
 // HUB479: streams paused or resumed by the user, apart from the Pace (usage.streams_paused; card "hub", field "streams.paused")
@@ -6297,7 +6348,7 @@ function streamsPauseThemes(st, keys, themeMap){
 function streamsPauseNow(){ return streamsPauseState(hubStatus && hubStatus.usage && typeof hubStatus.usage === "object" ? hubStatus.usage : null, [...changes.values()]); }
 function streamsPauseKeys(){ return [...projects].sort((a, b) => (Number(a[1].order) || 0) - (Number(b[1].order) || 0)).map(([k]) => k); }
 function streamsPausedFor(k){ return streamsPauseNow().of(k); }
-// HUB1081: the rows of those themes for the Pause projects table and the Sync popup, with a state like a project's
+// HUB1081: the rows of those themes for the Projects tab's themes table and the Sync popup, with a state like a project's
 function streamsPauseThemeRows(){
   const ps = Object.fromEntries(projectStates().map(r => [r.k, r]));
   return streamsPauseThemes(streamsPauseNow(), streamsPauseKeys(), themes).map(t => {
@@ -6308,13 +6359,12 @@ function streamsPauseThemeRows(){
     return Object.assign({}, t, {name, pname: pn, st, hover: PSTATES[st.k] + ": " + st.reason});
   });
 }
-function pauseThemeName(t){ return el("th",{scope:"row", class:"spname"}, t.name, el("span",{class:"spof"}, " · theme of " + t.pname)); }
 function streamsPausedList(){ return streamsPausedOf(streamsPauseNow(), streamsPauseKeys()).list; }
 function streamsPausedNow(){ return streamsPausedOf(streamsPauseNow(), streamsPauseKeys()).every; }   // every project paused
 function streamsPausedSet(v, k){
   if(readOnly){ toast("This view is read-only."); return; }
   change({id: "hub", upd: null}, k ? "streams.paused." + k : "streams.paused", v === true);
-  renderPaceTab(); renderStreams(); renderSyncPop();
+  renderProjectsTab(); renderPaceTab(); renderStreams(); renderSyncPop();
   const b = document.getElementById(k ? "streams-pause-" + k : "streams-pause"); if(b) b.focus({preventScroll:true});
 }
 // HUB492: which pause changes of this page are still on their way: {all: bool, keys: Set of project keys}
@@ -6369,49 +6419,236 @@ function hibernateConfirm(){
       el("div",{class:"hibacts"}, cancel, ok)));
   document.body.append(ov); cancel.focus();
 }
-// the Pace tab's pause controls (HUB571; they were the Streams tab's), one per project and one for every project: separate from the Pace, which keeps
-// its limits and everything else as set. HUB492: a table (project, state, streams, a switch), a row
-// on its way carries the syncing sheen, "Pause all projects" at the frame's bottom right.
-function streamsPauseBox(){
-  const keys = streamsPauseKeys(), st = streamsPauseNow(), sp = streamsPausedOf(st, keys), every = sp.every, some = sp.list.length > 0;
-  const pend = streamsPausePending();
-  const pname2 = k => String((projects.get(k) || {}).name || k);
-  const ps = Object.fromEntries(projectStates().map(r => [r.k, r]));
-  const rows = keys.map(k => { const p = st.of(k), going = pend.all || pend.keys.has(k), r = ps[k];
-    return el("tr",{class:"spproj" + (p ? " paused" : "") + (going ? " pending" : ""), "data-project":k},
-      el("td",{class:"spdot"}, projectDot(r)),
-      el("th",{scope:"row", class:"spname"}, pname2(k)),
-      el("td",{class:"spn"}, String(r.n)),
-      el("td",{class:"spsw"}, el("button",{type:"button", role:"switch", id:"streams-pause-" + k, class:"spswitch", disabled:readOnly ? true : null,
-        "aria-checked":String(p), "aria-label":"Pause " + pname2(k) + " streams", title:(going ? (p ? "Pausing " : "Resuming ") : p ? "Resume " : "Pause ") + pname2(k) + " streams",
-        onclick:() => streamsPausedSet(!p, k)}, el("span",{class:"knob"})))); });
-  // HUB1081: under its project, a theme that keeps a pause of its own (a project merged into this one): the same row, its own switch
-  const trows = streamsPauseThemeRows().map(t => { const going = pend.all || pend.keys.has(t.k), held = t.byProject && !t.own;
-    return el("tr",{class:"spproj sptheme" + (t.paused ? " paused" : "") + (going ? " pending" : ""), "data-project":t.project, "data-theme":t.k},
-      el("td",{class:"spdot"}, projectDot(t)),
-      pauseThemeName(t),
-      el("td",{class:"spn"}, ""),
-      el("td",{class:"spsw"}, el("button",{type:"button", role:"switch", id:"streams-pause-" + t.k, class:"spswitch", disabled:readOnly || held ? true : null,
-        "aria-checked":String(t.paused), "aria-label":"Pause " + t.name + " streams (a theme of " + t.pname + ")",
-        title:held ? "Paused with " + t.pname : (going ? (t.own ? "Pausing " : "Resuming ") : t.own ? "Resume " : "Pause ") + t.name + " streams",
-        onclick:() => streamsPausedSet(!t.own, t.k)}, el("span",{class:"knob"})))); });
-  const allRows = rows.flatMap((r, i) => [r, ...trows.filter(tr => tr.getAttribute("data-project") === keys[i])]);
-  return el("section",{class:"spause" + (some ? " paused" : ""), "aria-labelledby":"spause-h"},   // HUB604: no key (projectKey) here
-    el("p",{class:"note"}, "A paused project starts no new stream or card build and its Lead starts none, whatever the Pace allows; streams already running finish their work. The Pace and its limits stay as set."),
-    el("table",{class:"sptable"},
-      el("thead",{}, el("tr",{}, el("th",{scope:"col", class:"spdot"}, "State"), el("th",{scope:"col"}, "Project"), el("th",{scope:"col", class:"spn"}, "Streams"), el("th",{scope:"col", class:"spsw"}, "Paused"))),
-      el("tbody",{}, ...allRows)),
-    el("div",{class:"spfoot"},
-      el("button",{type:"button", id:"streams-pause", class:"pbtn" + (pend.all ? " pending" : ""), disabled:readOnly ? true : null, "aria-pressed":String(every),
-        onclick:() => streamsPausedSet(!every)}, every ? "Resume all projects" : "Pause all projects"),
-      hibernateButton()),
+// HUB1166: the Pace tab's last frame is Hibernate alone: the pause switches (HUB479, HUB488, HUB492, HUB571) are on the Projects tab
+function hibernateBox(){
+  return el("section",{class:"spause", "aria-labelledby":"spause-h"},
+    el("p",{class:"note"}, "Pausing a project, or all of them, is now on the ",
+      el("a",{href:"#projects", id:"pauselink", title:"Pause or resume projects in the Projects tab", onclick:ev => { ev.preventDefault(); showTab("projects"); }}, "Projects tab"), "."),
+    el("div",{class:"spfoot"}, hibernateButton()),
     hibernateNote());
 }
-// HUB492: the Pace note under the Streams Gantt, with the live Pace's name and a link to the Pace tab (HUB571)
+// ---------- HUB1166: the Projects tab, first in the tab bar (the mock-up signed off on HUB1086): every project at once, in
+// the projects' order. Above them "Pause all projects" and the key of the lights; per project a header (its health light,
+// name, activity in words, Lead, Pace allowance, builds now, its pause switch), the light's reasons, the cards by column
+// (each figure opens the Board filtered to it), waiting on the user, blockers, releases, the flow of the last 7 days and a
+// row per theme. The figures, the light and its reasons are the status export's `projects` (hub/projectstatus.py, one
+// rule set in Python); the six column figures are counted from the cards this page holds, so they are the Board's own;
+// the pause state, the streams running and the activity words are the page's live ones (a pause on its way shows at once).
+const PLIGHTS = {green: ["Green", "nothing needs attention"], amber: ["Amber", "needs a look"], red: ["Red", "stuck or failing"], grey: ["Grey", "paused"]};
+function projectLight(k, why){
+  const key = PLIGHTS[k] ? k : "grey";
+  return el("span",{class:"plight " + key, title: why || (PLIGHTS[key][0] + ": " + PLIGHTS[key][1])}, PLIGHTS[key][0]);
+}
+function projectsNow(){   // the export's summary: {doc, by: {project key: its block}}
+  const d = hubStatus && hubStatus.projects && typeof hubStatus.projects === "object" ? hubStatus.projects : null;
+  const by = {};
+  for(const x of d && Array.isArray(d.projects) ? d.projects : []) if(x && x.key) by[String(x.key)] = x;
+  return {doc: d, by};
+}
+// >>> projects-tab-rules (tests/test_app.py runs this block)
+const PLIGHT_KEYS = ["green", "amber", "red", "grey"];
+// a project's light and reasons as the tab shows them. s: its block of the summary (or null: an export from before it),
+// paused: the page's live pause state, st: its projectState {k, reason}. Paused is grey whatever else is true; with no
+// summary the state dot's own reasons set the light (Error red, Issue / No Lead amber).
+function projectLightOf(s, paused, st){
+  const own = s && Array.isArray(s.reasons) ? s.reasons.map(String).filter(x => x && x !== "streams paused") : [];
+  if(paused) return {light: "grey", reasons: ["Streams paused by the user", ...own]};
+  if(s) return {light: PLIGHT_KEYS.includes(s.rule_light) ? s.rule_light : PLIGHT_KEYS.includes(s.light) && s.light !== "grey" ? s.light : own.length ? "amber" : "green", reasons: own};
+  if(st && st.k === "error") return {light: "red", reasons: [st.reason]};
+  if(st && st.k === "issue") return {light: "amber", reasons: [st.reason]};
+  return {light: "green", reasons: []};
+}
+// the activity in words (Active / Ready / Paused): n streams running, paused, ready: Next up cards that can start
+function projectActivity(n, paused, ready){
+  const pl = (x, w) => x + " " + w + (x === 1 ? "" : "s");
+  if(paused) return {k: "paused", text: "Paused" + (n ? ": " + pl(n, "stream") + " running finish their work" : "")};
+  if(n > 0) return {k: "active", text: "Active: " + pl(n, "stream") + " running"};
+  return {k: "ready", text: "Ready: " + (ready > 0 ? pl(ready, "card") + " ready to start" : "no cards ready")};
+}
+// the Board's filters for one figure. f: the summary's filter {project, theme, col, waiting, blocked, idle}; has: {projects, themes} (Maps)
+function boardFilterOf(f, has){
+  f = f || {};
+  return {j: f.project && has.projects.has(f.project) ? String(f.project) : "", t: f.theme && has.themes.has(f.theme) ? String(f.theme) : "",
+    e: "", xp: "", p: "", y: "", qo: f.waiting === "user" || f.waiting === "art" || f.waiting === "any", qk: f.waiting === "user" || f.waiting === "art" ? f.waiting : "",
+    bl: f.blocked === true, wt: false, x: f.idle === true, dd: Number(f.done_days) > 0 ? Number(f.done_days) : 0, col: f.col ? String(f.col) : ""};
+}
+// a card Done within the last `days` days (its column_since, as hub/projectstatus.py counts Done 7 days)
+function doneWithin(c, days, now){
+  if(!c || c.col !== "done") return false;
+  const t = Date.parse(c.colSince || "");
+  return !isNaN(t) && (now == null ? Date.now() : now) - t <= days * 86400000;
+}
+// hours as the tab says them: under two days in hours, then days
+function pjAge(hh){ const n = Number(hh); return hh == null || isNaN(n) ? "" : n < 48 ? Math.round(n) + " h" : Math.round(n / 24) + " d"; }
+function pjHours(hh){   // a duration in hours: "5 h 20 m", "40 m", "3 d 4 h"
+  const n = Number(hh); if(hh == null || isNaN(n)) return "";
+  const m = Math.round(n * 60), d = Math.floor(m / 1440), hr = Math.floor((m % 1440) / 60), mi = m % 60;
+  return d ? d + " d" + (hr ? " " + hr + " h" : "") : hr ? hr + " h" + (mi ? " " + mi + " m" : "") : mi + " m";
+}
+// <<< projects-tab-rules
+const PJ_COLS = ["back", "refining", "next", "prog", "built", "test"];   // the figures' columns, then Done in the last 7 days
+// the figures of one project: [name, the filter it opens] (themes: those of the page and of the summary the page knows)
+function pjFigDefs(k, tkeys){
+  const d = [...PJ_COLS.map(c => ["col." + c, {project: k, col: c}]), ["done7", {project: k, col: "done", done_days: 7}],
+    ["dec", {project: k, waiting: "user"}], ["art", {project: k, waiting: "art"}], ["blk", {project: k, blocked: true}], ["idle", {project: k, col: "prog", idle: true}]];
+  for(const t of tkeys) d.push(...["prog", "next", "built"].map(c => ["t." + t + "." + c, {project: k, theme: t, col: c}]),
+    ["t." + t + ".wait", {project: k, theme: t, waiting: "any"}], ["t." + t + ".done7", {project: k, theme: t, col: "done", done_days: 7}]);
+  return d;
+}
+// every figure counted from the cards this page holds with the Board's own test (matches) for the filter it opens, so a
+// figure equals the Board view it opens: {project: {ready, n: {name: count}, f: {name: filter}}}; ready: Next up cards
+// that can start (not blocked, no open question)
+function pjFigures(pn){
+  const out = {}, has = {projects, themes};
+  for(const [k] of projects){
+    const tk = new Set([...themes].filter(([, t]) => t && t.project === k).map(([x]) => x)), s = pn && pn.by[k];
+    for(const t of s && Array.isArray(s.themes) ? s.themes : []) if(t && themes.has(t.key)) tk.add(t.key);
+    const defs = pjFigDefs(k, [...tk]).map(([n, f]) => ({n, f, F: Object.assign({q: ""}, boardFilterOf(f, has))}));
+    out[k] = {ready: 0, n: Object.fromEntries(defs.map(d => [d.n, 0])), f: Object.fromEntries(defs.map(d => [d.n, d.f])), defs};
+  }
+  for(const c of cards.values()){
+    const o = out[cardProject(c)]; if(!o) continue;
+    if(c.col === "next" && !c.blk && !openQ(c)) o.ready++;
+    const th = cardTheme(c);
+    for(const d of o.defs) if((!d.F.col || c.col === d.F.col) && (!d.F.t || d.F.t === th) && matchesWith(c, d.F)) o.n[d.n]++;
+  }
+  return out;
+}
+// the Board filtered to one figure's cards (its project, theme and the questions / blocked / issue filter), its column in view
+function boardGo(f){
+  const b = boardFilterOf(f, {projects, themes}), col = b.col; delete b.col;
+  if(filt.q){ const q = $("#q"); q.value = ""; q.dispatchEvent(new Event("input")); }
+  Object.assign(filt, b);
+  if(col && filt.hide[col]){ filt.hide = Object.assign({}, filt.hide, {[col]: false}); const cb = $("#fc-" + col); if(cb) cb.checked = true; fcount(); }
+  if(col && collapsed.has(col)){ collapsed.delete(col); ls("kb.collapsed", [...collapsed]); }   // Done is folded by default: its cards are shown
+  for(const id of ["fp", "fy"]) $("#" + id).value = "";
+  for(const [id, key] of [["fq", "qo"], ["fbl", "bl"], ["fwt", "wt"], ["fx", "x"]]) $("#" + id).checked = !!filt[key];
+  if(projSel) projSel.value = b.j;
+  qIdx = -1; ls("kb.filters", filt);
+  showTab("board"); render(); qUpdate(false); qBtnState(); ffcount();
+  const sec = col ? document.querySelector('#board .col[data-col="' + col + '"]') : null;
+  if(sec && sec.scrollIntoView) sec.scrollIntoView({block:"nearest", inline:"center"});
+}
+function pjNum(n, f, what, fig){   // a figure that opens the Board filtered to it (fig: its name, data-fig)
+  return el("button",{type:"button", class:"pjnum", "data-fig":fig || null, title:"Open the Board filtered to " + what, onclick:() => boardGo(f)}, String(n == null ? 0 : n));
+}
+// the Projects tab at one project (the Sync popup's dots)
+function showProject(k){
+  showTab("projects");
+  const b = document.getElementById("pj-" + k);
+  if(b && b.scrollIntoView){ b.scrollIntoView({block:"start"}); const hd = b.querySelector("h2"); if(hd && hd.focus) hd.focus({preventScroll:true}); }
+}
+function pjSwitch(id, on, going, name, set, held){   // a pause switch with its word: Running / Paused
+  return el("span",{class:"pjsw"}, el("span",{class:"pjswl"}, going ? (on ? "Pausing" : "Resuming") : on ? "Paused" : "Running"),
+    el("button",{type:"button", role:"switch", id, class:"spswitch", disabled:readOnly || held ? true : null, "aria-checked":String(on), "aria-label":"Pause " + name + " streams",
+      title:held || ((going ? (on ? "Pausing " : "Resuming ") : on ? "Resume " : "Pause ") + name + " streams"), onclick:set}, el("span",{class:"knob"})));
+}
+function pjRow(k, ...v){ return el("div",{class:"pjrow"}, el("span",{class:"pjk"}, k), el("span",{class:"pjv"}, ...v)); }
+function projectBlock(r, s, fg, pend, trows){
+  const k = r.k, p0 = projects.get(k) || {}, name = r.name, paused = streamsPausedFor(k), going = pend.all || pend.keys.has(k);
+  const lt = projectLightOf(s, paused, r.st);
+  const have = cards.size > 0 && !!fg, fn = x => have ? fg.n[x] || 0 : null, ff = x => have ? fg.f[x] : null;   // the page's figures (none before the board is read)
+  const act = projectActivity(r.n, paused, have ? fg.ready : 0);
+  const lead = s && s.lead && typeof s.lead === "object" ? s.lead : null, core = leadRow(k, p0, leadRows());
+  const leadNm = lead && lead.name || leadName(k, p0), leadSt = lead ? String(lead.state || "") : leadState(core, Date.now());
+  const LEAD_WORD = {active: "awake", snoozed: "asleep", not_needed: "not needed", none: "none yet"};
+  // 1. the header
+  const head = el("div",{class:"pjhead" + (going ? " pending" : "")},
+    projectLight(lt.light, lt.reasons.join("; ") || "Nothing needs attention"),
+    el("h2",{tabindex:"-1"}, name),
+    el("span",{class:"pjact"}, el("span",{class:"pdot " + act.k, role:"img", "aria-label":PSTATES[act.k]}), act.text),
+    el("span",{class:"pjmeta", title: lead && lead.why || null}, "Lead ", el("b",{}, leadNm || "-"), leadSt ? " · " + (LEAD_WORD[leadSt] || leadSt) : ""),
+    el("span",{class:"pjmeta"}, "Pace ", el("b",{}, s && s.allowance != null ? "allows " + s.allowance : "-")),
+    el("span",{class:"pjmeta"}, "Builds now ", el("b",{}, String(r.n))),
+    pjSwitch("streams-pause-" + k, paused, going, name, () => streamsPausedSet(!paused, k)));
+  const why = el("ul",{class:"pjwhy", "aria-label":"Why the light is " + PLIGHTS[lt.light][0]}, ...(lt.reasons.length ? lt.reasons : ["Nothing needs attention"]).map(x => el("li",{}, x)));
+  // 2. cards by column: the page's own cards (the Board's counts); an export's figure only while the page holds none
+  const lim = s && s.unmerged_limit != null ? Number(s.unmerged_limit) : MOVE_RULES && MOVE_RULES.unmerged && MOVE_RULES.unmerged.on && MOVE_RULES.unmerged.max > 0 ? Number(MOVE_RULES.unmerged.max) : null;
+  const nOf = c => have ? fn("col." + c) : s && s.columns && s.columns[c] ? Number(s.columns[c].n) || 0 : 0;
+  const tile = (c, fig, n, label, extra, over) => el("button",{type:"button", class:"pjfig" + (over ? " over" : ""), style:"--cc:var(--c-" + c + ")", "data-col":c, "data-fig":fig,
+    title:"Open the Board filtered to " + name + ": " + label, onclick:() => boardGo(ff(fig) || (fig === "done7" ? {project: k, col: "done", done_days: 7} : {project: k, col: c}))},
+    el("b",{}, String(n), extra ? el("small",{}, " " + extra) : null), el("span",{}, label));
+  const cols = el("div",{class:"pjcols", role:"group", "aria-label":"Cards by column"},
+    ...PJ_COLS.map(c => { const n = nOf(c), built = c === "built" && lim != null; return tile(c, "col." + c, n, COL_NAME[c] || c, built ? "of " + lim : "", built && n >= lim); }),
+    tile("done", "done7", have ? fn("done7") : s && s.done_7d ? Number(s.done_7d.n) || 0 : 0, "Done 7 days", "", false));
+  // 3. waiting on the user
+  const dec = s && s.decisions || null, art = s && s.art || null, man = s && s.manual || null;
+  const wait = el("div",{class:"pjsec"}, el("h3",{}, "Waiting on the user"),
+    pjRow("Decisions", pjNum(have ? fn("dec") : dec ? dec.n : 0, {project: k, waiting: "user"}, name + ": cards with an open question (Artwork sign-offs apart)", "dec"), dec && dec.oldest_h != null ? " oldest " + pjAge(dec.oldest_h) : ""),
+    pjRow("Art sign-offs", pjNum(have ? fn("art") : art ? art.n : 0, {project: k, waiting: "art"}, name + ": Artwork cards waiting for a sign-off", "art")),
+    pjRow("Manual actions", el("button",{type:"button", class:"pjnum", title:"Open Decisions: the Manual actions are listed there", onclick:() => showTab("decisions")}, String(man ? man.n : 0))));
+  // 4. blockers: blocked and idle cards, the three oldest with their reason
+  const blk = s && s.blocked || null, idle = s && s.idle || null, nb = have ? fn("blk") : blk ? Number(blk.n) || 0 : 0, ni = have ? fn("idle") : idle ? Number(idle.n) || 0 : 0;
+  const blockers = el("div",{class:"pjsec"}, el("h3",{}, "Blockers"),
+    !nb && !ni ? el("div",{class:"pjrow"}, el("b",{}, "none"))
+      : el("div",{class:"pjrow"}, el("span",{class:"pjk"}, pjNum(nb, {project: k, blocked: true}, name + ": blocked cards", "blk"), el("b",{}, " blocked · "), pjNum(ni, {project: k, col: "prog", idle: true}, name + ": cards in Development the Issue filter shows (idle, not synced or refused)", "idle"), el("b",{}, " idle"))),
+    ...(blk && Array.isArray(blk.oldest) ? blk.oldest : []).slice(0, 3).map(o => { const t = Date.parse(o.since || "");
+      return el("div",{class:"pjrow pjblk"}, el("span",{class:"pjk"}, el("button",{type:"button", class:"pjnum", title:"Open " + o.id, onclick:() => openCard(String(o.id))}, String(o.id)), isNaN(t) ? "" : " · " + pjAge((Date.now() - t) / 3600000)),
+        el("span",{class:"pjv pjmu"}, String(o.reason || ""))); }));
+  // 5. releases
+  const rel = s && s.release || null, last = rel && rel.last || {}, nx = rel && rel.next || {};
+  const NEXT_WORD = {forming: "forming", gating: "gating", held: "held", passed: "passed", none: "not started"};
+  const releases = el("div",{class:"pjsec"}, el("h3",{}, "Releases"),
+    pjRow("Last", last.version ? String(last.version) + (isNaN(Date.parse(last.date || "")) ? "" : " · " + (pjAge(Math.max(0, Date.now() - Date.parse(last.date)) / 3600000) + " ago")) : "none yet"),
+    pjRow("Next", (NEXT_WORD[nx.state] || "not started") + (nx.state && nx.state !== "none" && nx.why ? " · " + nx.why : "")));
+  // 6. the flow of the last 7 days (the figures of pm.py measures --project)
+  const fl = s && s.flow || null, met = fl ? Number(fl.targets_met) || 0 : 0, notMet = fl ? Number(fl.targets_not_met) || 0 : 0;
+  const rwT = ((measuresNow() || {}).targets || []).find(t => t && t.key === "rework_pct"), rwGoal = rwT && rwT.target != null ? rwT.target : null;   // the hub's own target (D76)
+  const flow = el("div",{class:"pjsec"}, el("h3",{}, "Flow, last 7 days"),
+    pjRow("Cards done", fl ? String(fl.done == null ? 0 : fl.done) : "-"),
+    pjRow("Next up \u2192 Done", fl && fl.next_done_h != null ? "median " + pjHours(fl.next_done_h) : fl ? "no cards done" : "-"),
+    pjRow("Repeat builds", fl && fl.rework_pct != null ? fl.rework_pct + " %" + (rwGoal != null ? " (target " + rwGoal + " %)" : "") : "-"),
+    pjRow("Targets", fl && met + notMet ? met + " of " + (met + notMet) + " met" : "-"));
+  // 7. a row per theme: the summary's rows (an export from before it: the page's themes of this project); the figures are
+  // the page's own for a theme the page knows, the summary's (no Board link) for one it does not
+  const srows0 = s && Array.isArray(s.themes) ? s.themes : [...themes].filter(([, t]) => t && t.project === k).sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99))
+    .map(([tk, t]) => ({key: tk, name: t.name || tk, light: "", reasons: []}));
+  const srows = srows0.map(t => { const known = have && t && t.key && themes.has(t.key), fig = x => known ? {n: fn("t." + t.key + "." + x), filter: ff("t." + t.key + "." + x), fig: "t." + t.key + "." + x} : t[x === "wait" ? "waiting" : x === "done7" ? "done_7d" : x] ? Object.assign({nolink: true}, t[x === "wait" ? "waiting" : x === "done7" ? "done_7d" : x]) : null;
+    return Object.assign({}, t, {prog: fig("prog"), next: fig("next"), built: fig("built"), waiting: fig("wait"), done_7d: fig("done7")}); });
+  const own = Object.fromEntries(trows.map(t => [t.k, t]));
+  const tnum = (t, fig, what) => el("td",{class:"num"}, !fig ? "-" : fig.nolink ? String(fig.n == null ? 0 : fig.n) : pjNum(fig.n, fig.filter || {project: k, theme: t.key}, name + " · " + (t.name || t.key) + ": " + what, fig.fig));
+  const anyOwn = trows.length > 0;
+  const tbody = srows.map(t => { const o = own[t.key], tp = paused || (o && o.paused);
+    const tl = tp ? "grey" : PLIGHT_KEYS.includes(t.rule_light) ? t.rule_light : PLIGHT_KEYS.includes(t.light) ? t.light : "";
+    const tw = tp ? (o && o.own ? "paused" : "paused with " + name) : (pjThemeReasons(t).length ? pjThemeReasons(t).join("; ") : "\u2014");   // not grey: never the summary's "streams paused" (a resume on its way)
+    const tgo = o ? pend.all || pend.keys.has(o.k) : false, held = o && o.byProject && !o.own;
+    return el("tr",{class:"pjtheme" + (tgo ? " pending" : ""), "data-project":k, "data-theme":t.key},
+      el("td",{}, tl ? projectLight(tl, tw) : "-"), el("th",{scope:"row"}, String(t.name || t.key)),
+      tnum(t, t.prog, "in Development"), tnum(t, t.next, "Next up"), tnum(t, t.built, "Developed"), tnum(t, t.waiting, "cards with an open question"), tnum(t, t.done_7d, "Done in the last 7 days"),
+      el("td",{class:"pjmu"}, tw),
+      // HUB1081: a theme that keeps a pause of its own (a project merged into this one) has its own switch
+      anyOwn ? el("td",{class:"pjtsw"}, o ? pjSwitch("streams-pause-" + o.k, o.paused, tgo, o.name + " (a theme of " + name + ")", () => streamsPausedSet(!o.own, o.k), held ? "Paused with " + name : "") : "") : null); });
+  const themesTbl = srows.length ? el("div",{class:"pjtbl"}, el("table",{class:"st pjthemes"},
+    el("thead",{}, el("tr",{}, el("th",{scope:"col"}, "Light"), el("th",{scope:"col"}, "Theme"), ...["In progress", "Next up", "Developed", "Waiting on user", "Done 7 d"].map(x => el("th",{scope:"col", class:"num"}, x)), el("th",{scope:"col"}, "Why"),
+      anyOwn ? el("th",{scope:"col"}, "Paused") : null)),
+    el("tbody",{}, ...tbody))) : null;
+  return el("section",{class:"pjblock" + (paused ? " paused" : ""), id:"pj-" + k, "data-project":k, "data-light":lt.light, style:"--h:" + (Number(p0.hue) >= 0 ? Number(p0.hue) : 210), "aria-label":name},
+    head, why, cols, el("div",{class:"pjgrid"}, wait, blockers, releases, flow), themesTbl);
+}
+function renderProjectsTab(){
+  const tabEl = document.getElementById("projects"); if(!tabEl || tabEl.hidden) return;   // nothing is counted while another tab shows
+  const pend = streamsPausePending(), pn = projectsNow(), figs = pjFigures(pn);
+  rebuildPanel("projects", ["pj", loaded, readOnly, pn.doc, streamsNow(), streamsPauseKeys(), streamsPausedList(), streamsPauseThemeRows().map(t => [t.k, t.project, t.own, t.paused]),
+    projectStates().map(r => [r.k, r.name, r.st.k, r.n, r.st.reason]), [pend.all, [...pend.keys].sort()], Object.entries(figs).map(([k, o]) => [k, o.ready, o.n]), [...projects].map(([k, p]) => [k, p.hue, p.order, p.lead]),
+    [...themes].map(([k, t]) => [k, t.name, t.project, t.order]), (measuresNow() || {}).targets, MOVE_RULES && MOVE_RULES.unmerged, leadRows().map(x => [x.key, x.lead_state]), Math.floor(Date.now() / 600000)], host => {
+    const keys = streamsPauseKeys(), every = streamsPausedOf(streamsPauseNow(), keys).every, trows = streamsPauseThemeRows();
+    // 0. above the projects: the all-projects pause switch and the key of the lights
+    host.append(el("div",{class:"pjtop"},
+      el("button",{type:"button", id:"streams-pause", class:"pbtn" + (pend.all ? " pending" : ""), disabled:readOnly ? true : null, "aria-pressed":String(every),
+        onclick:() => streamsPausedSet(!every)}, every ? "Resume all projects" : "Pause all projects"),
+      el("p",{class:"note"}, "A paused project starts no new stream or build; running streams finish."),
+      projectKey("lights")));
+    const rows = projectStates();
+    if(!rows.length){ host.append(el("p",{class:"note"}, "No projects in the export yet.")); return; }
+    for(const r of rows) host.append(projectBlock(r, pn.by[r.k] || null, figs[r.k] || null, pend, trows.filter(t => t.project === r.k)));
+  });
+}
+// HUB492: the Pace note under the Streams Gantt, with the live Pace's name and a link to the Pace tab (HUB571) and to the Projects tab for pausing (HUB1166)
 function streamsPaceNote(){
   const pace = usageNow().pace, pname = (PACES.find(x => x[0] === pace) || PACES[1])[1];
   return el("p",{class:"note sppace"}, "The Pace is " + pname + ": it sets how many streams may run when they are not paused. ",
-    el("a",{href:"#pace", title:"Change the Pace or pause projects in the Pace tab", onclick:ev => { ev.preventDefault(); showTab("pace"); }}, "Change the Pace or pause projects in the Pace tab"));
+    el("a",{href:"#pace", title:"Change the Pace in the Pace tab", onclick:ev => { ev.preventDefault(); showTab("pace"); }}, "Change the Pace in the Pace tab"), "; ",
+    el("a",{href:"#projects", title:"Pause or resume projects in the Projects tab", onclick:ev => { ev.preventDefault(); showTab("projects"); }}, "pause projects in the Projects tab"));
 }
 var streamsInfoOpen = false;   // HUB492: the Streams legend's info stays open across the tab's redraws
 function usageNow(){
@@ -6889,7 +7126,7 @@ function usageSection(host){
     el("h3",{}, "Budget"),
     budgetPanel(u, wins, cr, ex, pace),   // HUB437: one curve of the whole budget, then the Sync popup's breakdown
     el("div",{class:"ubreak"}, ...usageBreakdownRows(usageFigures())),
-    el("h2",{id:"spause-h"}, "Pause and Hibernate"), streamsPauseBox());   // HUB571: from the Streams tab; the frame is labelled by this heading
+    el("h2",{id:"spause-h"}, "Hibernate"), hibernateBox());   // HUB1166: pausing is on the Projects tab; the frame is labelled by this heading
 }
 // HUB210: the hub dropped the pace to Conservative by itself when the API credits started being used; said under the
 // pace until one is picked again (the export's pace_auto is then gone)
@@ -7175,7 +7412,7 @@ function sectionPanels(host, wide){
   }
 }
 // HUB571 (the user, 2026-11-27): the Pace tab, left of Machines: the Pace with its limits and the default stream model,
-// the usage, and the Pause and Hibernate frame (from the Exarch and Streams tabs; HUB606)
+// the usage, and the Hibernate frame (HUB606; HUB1166: the pause switches moved to the Projects tab)
 // HUB714 (D71): the flow measures of hub/pm/measures.py (status export `measures`, the same figures as `pm.py
 // measures`): the four targets of D76, the advice, then the weeks, newest first. Nothing here changes the Pace.
 function measuresNow(){ const m = hubStatus && hubStatus.measures; return m && typeof m === "object" && Array.isArray(m.weeks) ? m : null; }
@@ -7203,10 +7440,10 @@ function measuresSection(host){
 }
 function renderPaceTab(){
   rebuildPanel("pace", ["p", loaded, hubStatus && hubStatus.usage, hubStatus && hubStatus.measures, usageNow().pace, hubLimits(), hubLimits("conservative"), hubLimits("moderate"), hubLimits("turbo"), defaultModel(), readOnly,
-    machineLimits(), streamsNow(), streamsPausedList(), streamsPauseKeys(), streamsPauseThemes(streamsPauseNow(), streamsPauseKeys(), themes).map(t => [t.k, t.paused]), projectStates().map(r => [r.k, r.st.k, r.n, r.st.reason]), (p => [p.all, [...p.keys].sort()])(streamsPausePending()), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
+    machineLimits(), streamsNow(), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
     usageSection(host);      // HUB172: the pace first; HUB193: the limits inside it, right under the pace
     measuresSection(host);   // HUB714: the flow measures and the advice, under the pace (the user sets the Pace)
-    sectionPanels(host, ["Pause and Hibernate", "Flow measures"]);
+    sectionPanels(host, ["Hibernate", "Flow measures"]);
   });
 }
 function renderHubTab(){
@@ -8685,7 +8922,7 @@ document.addEventListener("touchmove", ev => { if(gDrag && gDrag.active) ev.prev
 document.addEventListener("contextmenu", ev => { if(gDrag) ev.preventDefault(); });   // nor opens the long-press menu
 
 // ---------- tabs (the address's #board / #status picks one, so a bookmark opens there)
-const TABS = ["board", "gantt", "streams", "decisions", "pace", "status", "hub", "queues", "releases", "archive", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105)
+const TABS = ["projects", "board", "gantt", "streams", "decisions", "pace", "status", "hub", "queues", "releases", "archive", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105; HUB1166: Projects first)
 // ---------- published artifacts of this work (export/board.json `artifacts`: {id: {t, url, kind, card, session, pub,
 // del}}): pages a Claude session published. The user marks one for deletion here; the coordinator session deletes it.
 const artDocs = new Map();
@@ -9964,19 +10201,13 @@ function renderSyncPop(){
     const two = [wk, five].filter(Boolean);
     if(two.length && at >= 0) usage.splice(at, 1, ...two.map(row));
     else if(two.length) usage.splice(0, 0, ...two.map(row)); }
-  // HUB495: one frame and table as the Pace tab's Pause projects: state dot (its hover is the reason; a click opens the Pace tab, HUB571), project, streams
-  const go = () => { syncPopOpen(false); showTab("pace"); };
-  const prows = projectStates().map(r => el("tr",{class:"spproj", "data-project":r.k},
-    el("td",{class:"spdot"}, projectDot(r, go)), el("th",{scope:"row", class:"spname"}, r.name), el("td",{class:"spn"}, String(r.n))));
-  for(const t of streamsPauseThemeRows()){   // HUB1081: a theme with a pause of its own, under its project
-    const at = prows.findIndex(x => x.getAttribute("data-project") === t.project && !x.getAttribute("data-theme"));
-    const more = prows.filter(x => x.getAttribute("data-project") === t.project).length;
-    prows.splice(at + more, 0, el("tr",{class:"spproj sptheme", "data-project":t.project, "data-theme":t.k},
-      el("td",{class:"spdot"}, projectDot(t, go)), pauseThemeName(t), el("td",{class:"spn"}, "")));
-  }
-  const rows = prows.length ? [el("div",{class:"spplain"},   // HUB535: a plain table, not the blue framed look
-    el("table",{class:"sptable"}, el("thead",{}, el("tr",{}, el("th",{scope:"col", class:"spdot"}, "State"), el("th",{scope:"col"}, "Project"), el("th",{scope:"col", class:"spn"}, "Streams"))), el("tbody",{}, ...prows)),
-    projectKey())] : [];
+  // HUB1167: the health summary (no state-dot table any more): a line per project (light, name, the first reason), its
+  // themes beneath only when not green; a click opens the Projects tab at that project; the key of the lights under it
+  const goTo = k => () => { syncPopOpen(false); showProject(k); };
+  const hl = syncHealthLines(syncHealthInput()).map(x => el("li",{class:"sphl" + (x.theme ? " sphtheme" : ""), "data-project":x.project, "data-theme":x.theme || null},
+    el("button",{type:"button", class:"sphgo", title:"Open the Projects tab at " + x.pname + (x.all.length ? "\n" + x.all.join("\n") : ""), onclick:goTo(x.project)},
+      projectLight(x.light, x.all.join("; ") || null), el("span",{class:"sphname"}, x.name), el("span",{class:"sphwhy"}, x.why))));
+  const rows = hl.length ? [el("ul",{class:"sphealth", "aria-label":"Health of each project"}, ...hl), projectKey("lights")] : [];
   const known = s.state !== "unknown";   // no exarch section in the export yet: neither on nor off
   const tg = el("button",{type:"button", class:"toggle" + (s.on && known ? "" : " off"), role:"switch", "aria-checked":String(s.on && known), id:"exarchsw",
     "aria-describedby":"exarchwarn", disabled:readOnly || !known ? true : null,
@@ -9995,6 +10226,50 @@ function renderSyncPop(){
   p.dataset.sig = sig;
   p.replaceChildren(...kids);
   p.scrollTop = keep;
+}
+// >>> sync-health (tests/test_app.py runs this block)
+// HUB1167: the Sync popup's health summary lines from [{k, name, light, reasons, themes: [{key, name, light, reasons}]}]
+// (the project's light and reasons as the Projects tab shows them; a theme's the same): a line per project with its first
+// reason ("nothing needs attention" when it has none), then only its themes that are not green, each with its first reason.
+// A line: {project, theme (absent on a project's line), pname, name, light, why, all: every reason}
+function syncHealthLines(ps){
+  const out = [], first = (r, light) => r.length ? r[0] : light === "grey" ? "paused" : "nothing needs attention";
+  for(const p of ps || []){
+    const r = (p.reasons || []).map(String).filter(Boolean), pname = String(p.name || p.k);
+    out.push({project: p.k, pname, name: pname, light: p.light || "green", why: first(r, p.light), all: r});
+    for(const t of p.themes || []){
+      if(!t || !t.light || t.light === "green") continue;
+      const tr = (t.reasons || []).map(String).filter(Boolean);
+      out.push({project: p.k, theme: t.key, pname, name: String(t.name || t.key), light: t.light, why: first(tr, t.light), all: tr});
+    }
+  }
+  return out;
+}
+// a theme's light as the Projects tab's themes table sets it: grey when paused (its own pause or its project's), else
+// the summary's rule light; "" when the summary gives none (an export from before it)
+function themeLightOf(t, paused, own){
+  const tp = paused || !!(own && own.paused), ok = ["green", "amber", "red", "grey"];
+  if(tp) return {light: "grey", reasons: [own && own.own ? "This theme's streams are paused" : "Paused with its project"]};
+  const light = ok.includes(t && t.rule_light) ? t.rule_light : ok.includes(t && t.light) ? t.light : "";
+  return {light, reasons: pjThemeReasons(t)};
+}
+// a theme's reasons from the summary when it is not shown grey: without "streams paused", which the summary puts first
+// for a theme paused by its own key and which contradicts the page's live pause state while a resume is on its way
+// (projectLightOf does the same for a project)
+function pjThemeReasons(t){
+  return t && Array.isArray(t.reasons) ? t.reasons.map(String).filter(x => x && x !== "streams paused") : [];
+}
+// <<< sync-health
+// the summary's input from the page: each project's light by projectLightOf (the live pause state), its themes' by themeLightOf
+function syncHealthInput(){
+  const pn = projectsNow(), trows = streamsPauseThemeRows();
+  return projectStates().map(r => {
+    const s = pn.by[r.k] || null, paused = streamsPausedFor(r.k), lt = projectLightOf(s, paused, r.st);
+    const own = Object.fromEntries(trows.filter(t => t.project === r.k).map(t => [t.k, t]));
+    const ts = s && Array.isArray(s.themes) ? s.themes : Object.values(own).map(t => ({key: t.k, name: t.name}));
+    return {k: r.k, name: r.name, light: lt.light, reasons: lt.reasons,
+      themes: ts.filter(t => t && t.key).map(t => Object.assign({key: t.key, name: t.name || (themes.get(t.key) || {}).name || t.key}, themeLightOf(t, paused, own[t.key])))};
+  });
 }
 const EXARCH_OFF_WARN = "Turning Exarch AI off stops planning and Lead wakes, and halts the running Leads' work. Running work finishes its current step, keeps its branch and goes back to Next up within 10 min.";
 // ---- HUB332: the Pace and Exarch AI's runs in the Sync popup; the same runs table on the Hub tab (EXARCH F)
