@@ -1041,7 +1041,7 @@ svg.burn{display:block; width:100%; height:auto} .ubreak{display:grid; gap:3px; 
 .rlinks{margin:6px 0; font-size:.9rem}
 .rlinks .rcards{margin:4px 0 0}
 .gline.tok{border-left:2px dotted var(--gtok); z-index:1} .gline.tok span{color:var(--gtok)}
-.gline.tok.plan, .gtoksw.plan{--gtok:var(--p2)} .gline.tok.credits, .gtoksw.credits{--gtok:var(--p1)}
+.gline.tok.plan, .gtoksw.plan{--gtok:var(--p2)} .gline.tok.credits, .gtoksw.credits{--gtok:var(--p1)} .gline.tok.openai, .gtoksw.openai{--gtok:var(--p4)}
 .gline.tok.refresh, .gtoksw.refresh{--gtok:#228b22} .gline.tok.refresh{border-left-style:solid}  /* HUB278: forest green */
 .glegend i.gtoksw.refresh{border-left-style:solid}
 .glegend i.gtoksw{width:0; height:12px; border-radius:0; background:none; border-left:2px dotted var(--gtok)}
@@ -6752,14 +6752,16 @@ function tokLevel(pct){
   return p >= 90 ? "tk-blue" : p >= 50 ? "tk-green" : p >= 30 ? "tk-yellow" : p >= 10 ? "tk-orange" : "tk-red";
 }
 // >>> runway (tests/test_app.py runs this block)
-// HUB204-HUB206: the hub's runway (hub/usage.py runway): when the plan runs out, then the API credits after it.
-// "Runs out" is both used up; a plan that runs out while the credits bridge to its refresh lasts.
+// HUB204-HUB206: the hub's runway (hub/usage.py runway): when the plan runs out, then the API credits after it,
+// then (HUB1025) the OpenAI credits after those. "Runs out" is all used up; a plan that runs out while the credits
+// bridge to its refresh lasts.
 function usageRunway(u){
   const r = u && u.runway && typeof u.runway === "object" ? u.runway : null;
   if(!r) return null;
   const t = k => r[k] && !isNaN(Date.parse(r[k])) ? r[k] : null;
   return {plan: t("plan_out_at"), planLabel: String(r.plan_label || "the plan"), refresh: t("plan_refresh_at"),
-    credits: t("credits_out_at"), out: t("out_at"), guess: !!r.credits_rate_guess, why: String(r.why || "")};
+    credits: t("credits_out_at"), out: t("out_at"), guess: !!r.credits_rate_guess, why: String(r.why || ""),
+    openai: t("openai_out_at"), openaiGuess: !!r.openai_rate_guess};
 }
 function runoutText(u, w){   // the Tokens pill's end: " · runs out <when>" (the plan and the credits), else how it lasts
   const r = usageRunway(u);
@@ -6768,7 +6770,7 @@ function runoutText(u, w){   // the Tokens pill's end: " · runs out <when>" (th
   if(r.plan) return " · plan out " + fmtTime(r.plan) + ", API credits last";
   return " · lasts";
 }
-function runwayLines(u){   // the Gantt's token lines: [{t, k: "plan" | "credits" | "refresh", label, tip}]
+function runwayLines(u){   // the Gantt's token lines: [{t, k: "plan" | "credits" | "openai" | "refresh", label, tip}]
   const r = usageRunway(u), out = [];
   if(!r) return out;
   // HUB278: the plan's tokens come back here (a forest green line); the API credits only drain until then, so their
@@ -6778,11 +6780,21 @@ function runwayLines(u){   // the Gantt's token lines: [{t, k: "plan" | "credits
     tip: "The plan's tokens run out here at the present rate (" + r.planLabel + (r.refresh ? ", refreshes " + fmtTime(r.refresh) : "") + ")"});
   if(r.credits && !(refresh && Date.parse(r.credits) >= refresh)) out.push({t: Date.parse(r.credits), k: "credits", label: "API credits out",
     tip: "The Claude API credits (the overflow streams, capped a month) run out here" + (r.guess ? ", at an assumed rate: no overflow run measured this month" : " at this month's rate")});
+  // HUB1025: the OpenAI credits (HUB1017's third funding step) drain after the Claude API credits; drawn as theirs is
+  if(r.openai && !(refresh && Date.parse(r.openai) >= refresh)) out.push({t: Date.parse(r.openai), k: "openai", label: "OpenAI credits out",
+    tip: "The OpenAI credits (after the Claude API credits, capped a month) run out here" + (r.openaiGuess ? ", at an assumed rate: no run measured this month" : " at this month's rate")});
   if(refresh) out.push({t: refresh, k: "refresh", label: "Plan tokens refresh",
     tip: "The plan's tokens refresh here (" + r.planLabel + "); the API credits stop being used from then"});
   return out;
 }
 // <<< runway
+// HUB1025: the OpenAI credits (HUB1017), the export's usage.credits.openai: spent, held and free under their cap
+function usageOpenai(u){
+  const c = u && u.credits && typeof u.credits === "object" && u.credits.openai && typeof u.credits.openai === "object" ? u.credits.openai : null;
+  if(!c) return null;
+  const n = k => Math.max(0, Number(c[k]) || 0);
+  return {on: !!c.on, cap: n("cap_usd"), spent: n("spent_usd"), held: n("reserved_usd"), left: n("left_usd"), running: n("runs_running"), runs: n("runs_month")};
+}
 // the API credit side of the budget (HUB161): the overflow streams' month spend against the cap (hub/overflow.py),
 // aggregate numbers only
 function usageCredits(u){
@@ -6847,14 +6859,14 @@ function exarchLine(s, now){
   return {value: word + "; " + tick + "; " + runs, state: s.state, t};
 }
 // HUB387/HUB395: the value table, one short line per cell: the pace's allowance, the runway, each plan limit and the API credits
-function nowRunoutRows(u, rw, when, wins, c){
+function nowRunoutRows(u, rw, when, wins, c, o){   // o: usageOpenai (HUB1025)
   const rows = [];
   if(u && u.allowance) rows.push({k: "Now", value: String(u.allowance),
     means: "Streams the pace lets start now",
     changes: "Pace change, a stream starting or ending, a new reading"});
   if(rw && rw.why){
     const v = rw.out ? when(rw.out) : rw.plan ? "plan " + when(rw.plan) + ", then credits" : "lasts";
-    rows.push({k: "Runs out", value: v, means: "Plan, then API credits, at this rate",
+    rows.push({k: "Runs out", value: v, means: "Plan, then Claude API credits, then OpenAI credits, at this rate",
       changes: "Each reading, each credit spent" + (rw.refresh ? "; plan refreshes " + when(rw.refresh) : "")});
   }
   for(const w of wins || []) rows.push({k: w.label, value: Math.round(Number(w.pct) || 0) + " % used",
@@ -6863,6 +6875,10 @@ function nowRunoutRows(u, rw, when, wins, c){
   if(c) rows.push({k: "API credits", value: "$" + c.left.toFixed(2) + " free of $" + c.cap.toFixed(0),
     means: !c.on ? "Overflow off: no key file" : "$" + c.spent.toFixed(2) + " spent, $" + c.held.toFixed(2) + " held by " + c.running + " run" + (c.running === 1 ? "" : "s") + "; used once a plan limit is",
     changes: "An overflow run starts or ends; the month turns (" + c.month + ")"});
+  if(o) rows.push({k: "OpenAI credits", value: "$" + o.left.toFixed(2) + " free of $" + o.cap.toFixed(0),
+    means: (!o.on ? "OpenAI off; " : "") + "$" + o.spent.toFixed(2) + " spent, $" + o.held.toFixed(2) + " held by " + o.running + " run" + (o.running === 1 ? "" : "s")
+      + " (" + o.runs + " this month); used once the Claude API credits are",
+    changes: "An OpenAI run starts or ends; the month turns"});
   return rows;
 }
 // HUB877: the usage panel's Fable off line, the export's usage.fable_off ("Fable off: weekly Fable limit at N %, until ...", null while
@@ -6873,7 +6889,7 @@ function fableOffText(u){
 }
 // <<< hub-tab
 function nowRunoutTable(u, rw, wins, c){
-  const rows = nowRunoutRows(u, rw, fmtTime, wins, c);
+  const rows = nowRunoutRows(u, rw, fmtTime, wins, c, usageOpenai(u));
   return rows.length ? el("div",{class:"tblwrap"}, el("table",{class:"st nowrun"},
     el("thead",{}, el("tr",{}, el("th",{}, ""), el("th",{}, "Value"), el("th",{}, "What it means"), el("th",{}, "When it changes"))),
     el("tbody",{}, rows.map(r => el("tr",{}, el("th",{scope:"row"}, r.k), el("td",{}, r.value), el("td",{}, r.means), el("td",{}, r.changes)))))) : null;
@@ -8345,7 +8361,7 @@ function ganttKey(shown){
       el("span",{}, el("i",{style:"border-right:3px dotted var(--p1)"}), "blocked outside the plan: no end"),
       el("span",{}, el("i",{style:"height:6px;background:color-mix(in srgb,var(--muted) 14%,transparent);border:1px dotted var(--muted)"}), "epic: nothing worked on or planned"),
       el("span",{}, "\u{1F4E6} release"), el("span",{}, el("i",{style:"width:2px;background:var(--accent)"}), "now"),
-      el("span",{}, el("i",{class:"gtoksw plan"}), "plan tokens run out"), el("span",{}, el("i",{class:"gtoksw credits"}), "API credits run out"), el("span",{}, el("i",{class:"gtoksw refresh"}), "plan tokens refresh"),
+      el("span",{}, el("i",{class:"gtoksw plan"}), "plan tokens run out"), el("span",{}, el("i",{class:"gtoksw credits"}), "API credits run out"), el("span",{}, el("i",{class:"gtoksw openai"}), "OpenAI credits run out"), el("span",{}, el("i",{class:"gtoksw refresh"}), "plan tokens refresh"),
       el("span",{}, el("i",{style:"background:var(--p1)"}), "over the limit")));
 }
 document.addEventListener("click", ev => {   // a click outside the open key closes it
