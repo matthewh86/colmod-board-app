@@ -10661,7 +10661,7 @@ function aiDraw(){
   else if(ai.tab === "dev") $("#aidev").replaceChildren(devicesSec());   // HUB381: moved here from the Sync popup (HUB380)
   else if(ai.tab === "notes") aiDrawNotes();
   else aiDrawArch();
-  aiSave(); renderExarchHeader();
+  aiSave(); renderExarchHeader(); presKick();
 }
 function aiDrawChat(c, row, leads){
   const locked = exLocked(); $("#aichat").classList.toggle("locked", locked);
@@ -11068,11 +11068,14 @@ async function aiAsk(text, conv){   // conv: the chat it goes to (a queued messa
   const doc = {conv: c.conv, n, text, history, ts: at, plan: aiPlanOn(), chat: c.kind, stream: aiStream(c)};   // HUB396: Plan in every chat; its cards go on its own stream
   if(c.kind === "lead"){ doc.lead = c.lead; doc.project = c.project; }
   if(ai.revise && ai.revise.conv === c.conv){ doc.revise = ai.revise; const pm = c.msgs.find(m => m.plan && m.n === ai.revise.n); if(pm) pm.plan.done = "revise"; ai.revise = null; }
+  pres.asks++;   // HUB1290: no beat is written beside a message (two writes at once: GitHub refuses one)
   try{
     const send = exReady() ? await exSealAsk(c, doc) : doc;   // HUB338: encrypted
+    await presQuiet();
     await gh(`contents/inbox/assistant/${c.conv}__${n}.json`, {method: "PUT",
       body: {message: `assistant: ${c.conv} ${n}\n\nHub-Source: user\nHub-Machine: phone`, content: b64(JSON.stringify(send) + "\n"), branch: branch()}});
   }catch(e){ aiLand(c, n, {text: "The message could not be sent (" + (e.status || e.why || "offline") + ").", unsent: true}); return; }   // unsent: its queue waits for the next Send
+  finally{ pres.asks--; }
   aiPoll(c.conv);
 }
 function aiLand(c, n, r){   // a reply into its own chat (shown or not); a moved message goes to the chat it belongs in
@@ -11111,10 +11114,10 @@ async function aiPoll(conv){   // every 4 s while waiting (every 30 s once late)
       const oldest = Math.min(...waits.map(m => Date.parse(m.sent || m.at) || Date.now()));
       const last = Date.now() - oldest > AI_POLL_UNTIL_MS;   // an answer queued for hours: one look per opened drawer or page
       if(!last) await new Promise(r => setTimeout(r, Date.now() - oldest > AI_WAIT_MS ? 30000 : 4000));
-      try{
-        const gen = ai.gen, got = await aiFetch(c, r => c.msgs.some(m => m.wait && m.n === r.n));
+      if(!presCovers(conv)) try{   // HUB1290: the open thread's own poll lands its answers
+        const waiting = r => c.msgs.some(m => m.wait && m.n === r.n), gen = ai.gen, got = await aiFetch(c, waiting);
         if(gen !== ai.gen) return;
-        for(const r of got) aiLand(c, r.n, r);
+        for(const r of got) if(waiting(r)) aiLand(c, r.n, r);   // still waiting: the thread's poll may have landed it meanwhile
       }catch(e){ /* not written yet (404), or a blip: look again */ }
       for(const m of c.msgs) if(m.wait && !m.late && Date.now() - (Date.parse(m.sent || m.at) || Date.now()) > AI_WAIT_MS){ m.late = true; aiQueueDrain(c); aiDraw(); }
       if(last) return;
@@ -11122,7 +11125,9 @@ async function aiPoll(conv){   // every 4 s while waiting (every 30 s once late)
   } finally { ai.polling.delete(conv); }
 }
 async function aiFetch(c, want){   // the chat's replies of its export file (those `want` names)
-  const d = await (await gh(`contents/export/assistant/${c.conv}.json?ref=${branch()}`, {raw: true})).json();
+  return aiReplies(c, await (await gh(`contents/export/assistant/${c.conv}.json?ref=${branch()}`, {raw: true})).json(), want);
+}
+async function aiReplies(c, d, want){   // the replies `want` names of a chat file read already, opened
   const out = [];
   for(const r of (Array.isArray(d.replies) ? d.replies : []).filter(r => r && r.n != null)){
     if(!r.ct){ if(want(r)) out.push(r); continue; }
@@ -11222,6 +11227,100 @@ function aiRestart(){   // what an earlier visit still waits for: answers, and a
     if(c.msgs.some(m => m.plan && m.plan.wait)) aiReread(c);
   }
 }
+// >>> presence (tests/test_app_hub1290.py runs this block)
+// HUB1290: while a plan's thread or a Lead's chat is open and visible, the page beats every 50 s and reads the thread
+// every 3 s (docs/APP_DESK.md "Presence beat"). The beat is sealed like a message under the number "beat" and has one
+// file per chat, written over each time (GitHub wants the blob sha of the file it replaces); the node removes an old one.
+// Nothing is written or read while the drawer is closed, another tab of it is shown or the page is hidden. The poll is a
+// conditional request (a 304 costs no API quota) and slows to 15 s after 3 failures in a row, until one succeeds.
+const PRES_BEAT_MS = 50000, PRES_POLL_MS = 3000, PRES_SLOW_MS = 15000, PRES_FAILS = 3;
+const PRES_OPEN = ["drafting", "ready", "queued"];   // hub/exarch/plan.py OPEN
+const pres = {conv: "", run: 0, t: null, etag: null, seen: false, fails: 0, beats: new Map(), shas: new Map(), seq: 0, work: null, asks: 0};   // seq: the time of each beat, so another page's or device's later beat is not taken for an old one
+function presThread(c, plans){   // what a beat names: the Lead of a Lead's chat, the Plan card of a plan's chat; null: no thread
+  if(!c) return null;
+  if(c.kind === "lead") return c.lead ? {kind: "lead", lead: c.lead} : null;
+  const p = (Array.isArray(plans) ? plans : []).filter(r => r && r.conv === c.conv && r.card && PRES_OPEN.includes(r.state)).pop();
+  return p ? {kind: "plan", card: String(p.card)} : null;
+}
+function presOpen(){   // the thread the user has in front of them: {c, thread}, or null
+  if(!conn || document.hidden || $("#aipanel").hidden || (ai.tab !== "chat" && ai.tab !== "leads") || exLocked()) return null;
+  const c = aiConv(), thread = presThread(c, (exarchNow().x || {}).plans);
+  return thread ? {c, thread} : null;
+}
+function presCovers(conv){ if(pres.conv !== conv) return false; const o = presOpen(); return !!o && o.c.conv === conv; }
+function presStop(){ pres.run++; pres.conv = ""; pres.etag = null; pres.seen = false; pres.fails = 0; clearTimeout(pres.t); }
+function presKick(){   // after every draw of the drawer and when the page is shown or hidden: starts, moves or stops the loop
+  const o = presOpen();
+  if(o && o.c.conv === pres.conv) return;
+  presStop();
+  if(o){ pres.conv = o.c.conv; presLoop(pres.run); }
+}
+async function presLoop(run){
+  while(run === pres.run){
+    const o = presOpen();
+    if(!o || o.c.conv !== pres.conv){ presStop(); return; }
+    await presPoll(o.c, run);
+    if(run !== pres.run) return;
+    presBeat(o.c.conv);
+    await new Promise(r => { pres.t = setTimeout(r, pres.fails >= PRES_FAILS ? PRES_SLOW_MS : PRES_POLL_MS); });
+  }
+}
+async function presPoll(c, run){
+  const gen = ai.gen, live = () => run === pres.run && gen === ai.gen;
+  const at = n => c.msgs.findIndex(m => m.role === "assistant" && m.n === n), waits = n => c.msgs.some(m => m.wait && m.n === n);
+  const newer = n => /^refplan[0-9]{1,6}$/.test(c.conv) && at(n) < 0 && Number(n) > c.n;   // a refinement plan's next revision; elsewhere an unknown reply may be one the user cleared
+  const want = r => waits(r.n) || newer(r.n) || (at(r.n) >= 0 && itemsOf(c.msgs[at(r.n)]).length > 0);
+  try{
+    const r = await gh(`contents/export/assistant/${c.conv}.json?ref=${branch()}`, {raw: true, etag: pres.etag});
+    if(!live()) return;
+    if(r.status !== 304){
+      const got = await aiReplies(c, await r.json(), want);
+      if(!live()) return;
+      let drawn = false;
+      for(const x of got){
+        if(waits(x.n) || newer(x.n)){
+          if(x.queued && !waits(x.n)) continue;
+          aiLand(c, x.n, x); c.n = Math.max(c.n, Number(x.n) || 0);
+        } else if(at(x.n) >= 0 && !x.failed && !x.queued){ c.msgs[at(x.n)] = aiReplyMsg(x, c.msgs[at(x.n)], id => changes.has(id)); drawn = true; }
+      }
+      pres.etag = r.headers.get("ETag");   // only once its replies are shown: a failed read is asked for whole again
+      if(drawn) aiDraw();
+    }
+    pres.seen = true; pres.fails = 0;
+  }catch(e){
+    if(live() && !(e.status === 404 && aiBusy(c))) pres.fails++;   // 404 while the first answer is awaited: not written yet
+  }
+}
+function presBeat(conv){   // at most one every PRES_BEAT_MS per chat, once its file exists (the node knows no other thread)
+  const s = exarchNow().state;
+  if(readOnly || !exReady() || pres.work || pres.asks || !pres.seen || pres.fails || s === "off" || s === "halting") return;
+  if(Date.now() - (pres.beats.get(conv) || 0) < PRES_BEAT_MS) return;
+  pres.beats.set(conv, Date.now());
+  pres.work = presSend(conv).catch(() => {}).then(() => { pres.work = null; });   // a refused or lost beat: the next one goes in 50 s
+}
+async function presSend(conv){
+  const o = presOpen(); if(!o || o.c.conv !== conv) return;
+  const send = await exSealAsk(o.c, Object.assign({conv, n: "beat", ts: new Date().toISOString(), beat: true, seq: pres.seq = Math.max(pres.seq + 1, Date.now())}, o.thread));
+  const shut = () => !presCovers(conv) || pres.asks;   // closed, hidden or a message on its way meanwhile
+  const path = `contents/inbox/assistant/${conv}__beat.json`;
+  const put = async sha => {
+    const r = await gh(path, {method: "PUT", body: Object.assign({message: `assistant: ${conv} beat\n\nHub-Source: user\nHub-Machine: phone`,
+      content: b64(JSON.stringify(send) + "\n"), branch: branch()}, sha ? {sha} : {})});
+    pres.shas.set(conv, String(((await r.json()).content || {}).sha || ""));
+  };
+  if(shut()) return;
+  try{ await put(pres.shas.get(conv)); }
+  catch(e){
+    if(![404, 409, 422].includes(e.status)) throw e;   // the file is another than this page last wrote, or gone: read which, once
+    let sha = "";
+    try{ sha = String((await (await gh(path + `?ref=${branch()}`)).json()).sha || ""); }catch(x){ if(x.status !== 404) throw x; }
+    pres.shas.delete(conv);
+    if(!shut()) await put(sha);
+  }
+}
+async function presQuiet(){ if(pres.work) await Promise.race([pres.work, new Promise(r => setTimeout(r, 5000))]); }   // a beat being written ends first, 5 s at most
+document.addEventListener("visibilitychange", presKick);
+// <<< presence
 // ---- open and close: the drawer grows out of the compass (HUB254) and shrinks back into it
 function aiClip(r, pr){ const px = x => Math.max(0, x) + "px";
   return "inset(" + px(r.top - pr.top) + " " + px(pr.right - r.right) + " " + px(pr.bottom - r.bottom) + " " + px(r.left - pr.left) + " round 999px)"; }
@@ -11231,7 +11330,7 @@ function aiOpen(v){
   if(!v){
     if(p.hidden) return;
     ai.why = ""; ai.whyItems = [];   // HUB417: seen
-    const done = () => { p.hidden = true; document.body.classList.remove("ai-open"); b.setAttribute("aria-expanded", "false"); b.focus(); renderExarchHeader(); };
+    const done = () => { p.hidden = true; document.body.classList.remove("ai-open"); b.setAttribute("aria-expanded", "false"); b.focus(); renderExarchHeader(); presKick(); };
     if(still || !ai.rect) return done();
     p.animate([{clipPath:"inset(0px 0px 0px 0px round 0px)"}, {clipPath:aiClip(ai.rect, p.getBoundingClientRect())}],
       {duration:200, easing:"ease-in"}).onfinish = done;
