@@ -1733,7 +1733,7 @@ function pendTab(ch){
   const f = String(ch.field);
   if(ch.card === "hub" && (f === "streams.paused" || f.startsWith("streams.paused."))) return "projects";   // HUB492; HUB1166: the pause switches are on the Projects tab
   if(ch.card === "hub" && f === "hibernate") return "pace";   // HUB606: Hibernate stays on the Pace tab
-  if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model" || f.startsWith("exarch.kind_models.") || f.startsWith("machine."))) return "pace";   // HUB571, HUB726, HUB883
+  if(ch.card === "hub" && (f === "pace" || f.startsWith("limit.") || f === "exarch.model" || f.startsWith("exarch.kind_models.") || f.startsWith("machine.") || f === "overflow.openai.default")) return "pace";   // HUB571, HUB726, HUB883, HUB1137
   if(ch.card === "hub" && f.startsWith("jobs.run.")) return "status";   // HUB506: a machine's Jobs toggle (Machines tab)
   if(f.startsWith("ans.") || f.startsWith("rule.") || f.startsWith("step.") || sessDocs.has(ch.card)) return "decisions";
   return "board";
@@ -1755,7 +1755,7 @@ function changeText(ch){
   if(f === "triage") return "triage " + (v || "none");   // HUB947
   if(f === "type") return "type: " + String(v);   // HUB349
   if(f === "project") return "project: " + (projects.get(v)?.name || String(v));   // HUB350
-  if(f === "model") return "model: " + String(v || "auto");   // HUB337
+  if(f === "model") return "model: " + (openaiPin(v) ? modelName(v) : String(v || "auto"));   // HUB337; HUB1137: an OpenAI pin by its name
   if(f === "blocked") return v ? "blocked: " + String(v).slice(0, 80) : "unblocked";
   if(f === "order") return "new order";
   if(f === "release") return "released to the rules";   // HUB678
@@ -1772,6 +1772,7 @@ function changeText(ch){
   if(f.startsWith("streams.paused.")) return f.slice(15) + " streams " + (v ? "paused" : "resumed");   // HUB488
   if(f.startsWith("jobs.run.")) return f.slice(9) + " jobs " + (v ? "on" : "off");   // HUB506
   if(f === "exarch.model") return "default model: " + String(v);
+  if(f === "overflow.openai.default") return "default OpenAI model: " + (v === "choose" ? "Auto (OpenAI chooses)" : (openaiModels().find(e => e.key === v) || {name: String(v)}).name);   // HUB1137
   if(f.startsWith("exarch.kind_models.")) return f.slice(19) + " runs model: " + String(v);   // HUB883
   if(f.startsWith("machine.")) return ((MACHINE_LIMITS.find(L => "machine." + L.k === f) || {}).name || f.slice(8)) + ": " + String(v);   // HUB726
   if(f === "exarch.plan") return "plan " + (v && v.act === "approve" ? "approved" : "discarded");
@@ -2934,7 +2935,7 @@ function cardEl(c, full=false){
     if(readOnly) tr.append(el("span",{}, triV || "(none)"));
     else for(const t of TRIAGES) tr.append(el("button",{type:"button", class:"tribtn", "aria-pressed":String(triV===t), onclick:ev=>{ev.stopPropagation(); edPut(c, "tri", triV===t ? "" : t, c.tri || ""); renderModal();}}, t));
     more.append(tr);
-    if(c.col !== "done") more.append(modelRow(c));   // HUB337
+    if(c.col !== "done") { more.append(modelRow(c)); more.append(openaiRow(c)); }   // HUB337; HUB1137: the OpenAI line under it
     const sel = el("select",{"aria-label":"Column", onclick:ev=>ev.stopPropagation(), onchange:ev=>{
       const why = nextProblem(c, ev.target.value);   // HUB622: the old value stays, the reason beside it
       COL_WHY = why ? {id: c.id, why} : null;
@@ -2993,7 +2994,33 @@ function cardEl(c, full=false){
 
 // ---------- HUB337: the stream model (docs/mockups/exarch-ai.html section 4): the card's own in the card view, the default on the Hub tab
 const MODELS = ["auto", "sonnet", "opus", "fable"];
-function modelName(v){ const m = String(v || "auto").toLowerCase(); return MODELS.includes(m) ? m[0].toUpperCase() + m.slice(1) : String(v); }
+function modelName(v){ const m = String(v || "auto").toLowerCase(); if(openaiPin(m)) return openaiPinName(openaiPin(m)); return MODELS.includes(m) ? m[0].toUpperCase() + m.slice(1) : String(v); }
+// HUB1137 (HUB1018 spec B): the OpenAI model controls. The list (keys and names, weakest first), the on state, the cap
+// and what is left come from the export's usage.credits.openai (hub/overflow.py openai_summary); a card's pin is its
+// `model` "openai" (the OpenAI default), "openai:<key>" or "openai:choose"; the default is overflow.openai.default
+function openaiCredits(){ const c = hubStatus && hubStatus.usage && hubStatus.usage.credits, o = c && c.openai; return o && typeof o === "object" ? o : null; }
+function openaiModels(){ const o = openaiCredits(); return o && Array.isArray(o.models) ? o.models.filter(e => e && typeof e.key === "string" && e.key).map(e => ({key: e.key, name: String(e.name || e.key)})) : []; }
+function openaiOn(){ const o = openaiCredits(); return !!(o && o.on === true); }
+function openaiPin(v){ const m = /^openai(?::([a-z0-9][a-z0-9._-]{0,39}))?$/.exec(String(v || "").trim().toLowerCase()); return m ? (m[1] ? "openai:" + m[1] : "openai") : ""; }
+function openaiPinName(pin){
+  const k = pin.slice(7);
+  if(!k) return "OpenAI (default)";
+  if(k === "choose") return "OpenAI chooses";
+  const e = openaiModels().find(x => x.key === k);
+  return e ? e.name : "OpenAI (" + k + ", not in the list)";
+}
+function openaiDefault(){   // the OpenAI default: the change on its way, else the node's setting in the export ("" none)
+  const o = openaiCredits();
+  let k = o && typeof o.default === "string" ? o.default : "";
+  for(const ch of changes.values()) if(ch.card === "hub" && ch.field === "overflow.openai.default") k = String(ch.value || "");
+  return k;
+}
+function openaiNote(){   // the card view's OpenAI note (DEC-899: HUB1138 not built, so a pinned card spends only at the third step)
+  const o = openaiCredits();
+  if(!openaiOn() || !o) return "OpenAI is off: a pinned card waits until it is on";
+  const usd = n => Number(n || 0).toFixed(2).replace(/\.00$/, "");
+  return "Spends OpenAI credits: " + usd(o.left_usd) + " USD free of " + usd(o.cap_usd) + " this month, only once the plan and the Claude API credits are used up";
+}
 function defaultModel(){   // the Hub's default stream model: the change on its way, else the node's setting in the export
   let m = hubStatus && hubStatus.exarch && hubStatus.exarch.model;
   for(const ch of changes.values()) if(ch.card === "hub" && ch.field === "exarch.model") m = ch.value;
@@ -3004,12 +3031,23 @@ function modelSeg(cur, label, pick, autoText, big){
     disabled:readOnly ? true : null, onclick:ev => { ev.stopPropagation(); if(m !== cur) pick(m); }}, m === "auto" && autoText ? autoText : modelName(m))));
 }
 function modelRow(c){   // the card view: the model Exarch AI builds this card with
-  const own = MODELS.includes(c.model) ? c.model : "auto", cur = edVal(c, "model", own), dflt = defaultModel();
+  const own = modelOwn(c), cur = edVal(c, "model", own), dflt = defaultModel();   // HUB1137: an OpenAI pin presses no Claude button
   const run = exarchNow().runs.find(r => r.card === c.id && r.state === "running" && r.kind === "build");
   const said = [own !== "auto" ? "Set on the card; logged in its activity." : null,
     run ? "Running on " + String(run.model_name || modelName(run.model_key || run.model)) + (run.started ? " since " + fmtTime(run.started) : "") + "." : null].filter(Boolean).join(" ");
   return el("div",{class:"row"}, el("span",{class:"lbl"}, "Model"), modelSeg(cur, "Model", m => { edPut(c, "model", m, own); renderModal(); }, dflt === "auto" ? "Auto" : "Auto (" + modelName(dflt) + ")"),
     said ? el("span",{class:"small mu"}, said) : null);
+}
+function modelOwn(c){ return openaiPin(c.model) || (MODELS.includes(c.model) ? c.model : "auto"); }   // the card's stored model, as the App compares it
+function openaiRow(c){   // HUB1137: the card view's OpenAI line under the Claude Model row (signed mock-up HUB1334)
+  const own = modelOwn(c), cur = openaiPin(edVal(c, "model", own)), list = openaiModels();
+  const vals = ["openai", ...list.map(e => "openai:" + e.key)];
+  const lost = !!cur && cur !== "openai:choose" && !vals.includes(cur);   // a pin to a key no longer in the list: never Auto
+  const seg = el("span",{class:"seg mdl", role:"group", "aria-label":"OpenAI model"}, ...vals.map((v, i) => el("button",{type:"button", "aria-pressed":String(v === cur),
+    disabled:readOnly ? true : null, onclick:ev => { ev.stopPropagation(); if(v !== cur){ edPut(c, "model", v, own); renderModal(); } }}, i ? list[i - 1].name : "OpenAI (default)")));
+  return el("div",{class:"row oairow"}, el("span",{class:"lbl"}, "OpenAI"), seg,
+    cur && !vals.includes(cur) ? el("b",{class:"small oaipin"}, openaiPinName(cur)) : null,
+    el("span",{class:"small mu oainote"}, (lost ? "the user picks again" : openaiNote()) + "."));
 }
 // HUB535: what each option of the default model does; the box below the control says the hovered (or focused) one, like the Pace's
 const MODEL_HELP = {
@@ -3025,14 +3063,28 @@ function defaultModelSec(){   // the Hub tab, under the pace
     for(const sp of help.children){ const on = sp.dataset.k === k; sp.classList.toggle("on", on); sp.setAttribute("aria-hidden", String(!on)); }
     help.classList.toggle("preview", k !== cur);
   };
-  const seg = modelSeg(cur, "Default stream model", m => { change({id: "hub", upd: null}, "exarch.model", m); renderPaceTab(); }, null, true);
+  const seg = modelSeg(cur, "Default Claude model", m => { change({id: "hub", upd: null}, "exarch.model", m); renderPaceTab(); }, null, true);
   [...seg.children].forEach((b, i) => {
     const k = MODELS[i]; b.setAttribute("aria-describedby", "model-help");
     b.addEventListener("pointerenter", () => say(k)); b.addEventListener("focus", () => say(k)); b.addEventListener("blur", () => say(cur));
   });
   seg.addEventListener("pointerleave", () => { const f = document.activeElement; say(seg.contains(f) && f.dataset ? MODELS[[...seg.children].indexOf(f)] || cur : cur); });
   say(cur);
-  return [el("h3",{}, "Default stream model"), el("div",{}, seg), help];
+  return [el("h3",{}, "Default Claude model"), el("div",{}, seg), help];   // HUB1137: "Default stream model" before (signed mock-up HUB1334)
+}
+// HUB1137 (HUB1018 spec B, DEC-900 separate): the Default OpenAI model, under the Claude one: Auto is "choose" (the model
+// is picked per card by its size; the brackets name the middle entry, the one a card of 1 to 3 h gets), then one button
+// per entry of the node's list. Sends overflow.openai.default on card hub, by key, so reordering the list keeps it
+function openaiDefaultSec(){
+  const list = openaiModels(), cur = openaiDefault(), mid = list.length ? list[(list.length - 1) >> 1] : null;
+  const vals = ["choose", ...list.map(e => e.key)];
+  const seg = el("span",{class:"seg mdl big", role:"group", "aria-label":"Default OpenAI model"}, ...vals.map((k, i) => el("button",{type:"button", "aria-pressed":String(k === cur),
+    disabled:readOnly || !list.length ? true : null, onclick:ev => { ev.stopPropagation(); if(k !== cur){ change({id: "hub", upd: null}, "overflow.openai.default", k); renderPaceTab(); } }},
+    i ? list[i - 1].name : mid ? "Auto (" + mid.name + ")" : "Auto")));
+  const why = !list.length ? "No OpenAI model list on this node (overflow.openai.models): there is nothing to choose. "
+    : !vals.includes(cur) ? "The default OpenAI model is not in the list: the user picks again. " : "";
+  return [el("h3",{}, "Default OpenAI model"), el("div",{}, seg),
+    el("p",{class:"note pacehelp oaihelp"}, why + "Used only at the OpenAI step, when a card is pinned to \"OpenAI (default)\". A card's own pin wins. Saved by key, so reordering the list keeps it. A key no longer in the list is refused.")];
 }
 // HUB883: the model each kind of Exarch AI run starts on (exarch.kind_models.<kind> on card hub, hub/exarch/packet.py
 // model_of); Default is the kind's own model. Every worker kind but the merger; card builds keep the default model above
@@ -7185,7 +7237,7 @@ function usageSection(host){
   const {u, pace, wins} = usageNow();
   const rw = usageRunway(u), cr = usageCredits(u), ex = usageExtra(u);
   addKids(host, el("h2",{}, "Pace"),
-    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection(), machineSection()), el("div",{class:"modelcol"}, ...defaultModelSec(), ...kindModelsSec())),   // HUB395: the limits and the default model under the pace
+    el("div",{class:"pacelim"}, el("div",{class:"pacecol"}, paceSelector(pace, "pace"), limitsInfoFrame(), paceAutoHint(u, pace)), el("div",{class:"limcol"}, limitsSection(), machineSection()), el("div",{class:"modelcol"}, ...defaultModelSec(), ...openaiDefaultSec(), ...kindModelsSec())),   // HUB395: the limits and the default model under the pace
     el("h2",{}, "Usage"),
     fableOffText(u) ? el("p",{class:"note fableoff", role:"status"}, "⚠️ " + fableOffText(u)) : null,   // HUB877
     ex ? el("div",{class:"row small"}, extraBudgetInput(u)) : null,   // HUB602: the Budget value selector right under the Usage heading
@@ -7506,7 +7558,7 @@ function measuresSection(host){
 }
 function renderPaceTab(){
   rebuildPanel("pace", ["p", loaded, hubStatus && hubStatus.usage, hubStatus && hubStatus.measures, usageNow().pace, hubLimits(), hubLimits("conservative"), hubLimits("moderate"), hubLimits("turbo"), defaultModel(), readOnly,
-    machineLimits(), streamsNow(), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow())], host => {
+    machineLimits(), streamsNow(), (h => [h.on, h.going, h.h && h.h.state, h.h && h.h.detail])(hibernateNow()), openaiDefault()], host => {   // HUB1137: a pending OpenAI default redraws it
     usageSection(host);      // HUB172: the pace first; HUB193: the limits inside it, right under the pace
     measuresSection(host);   // HUB714: the flow measures and the advice, under the pace (the user sets the Pace)
     sectionPanels(host, ["Hibernate", "Flow measures"]);
