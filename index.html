@@ -1222,6 +1222,7 @@ body.dwresizing, body.dwresizing *{cursor:ew-resize !important; user-select:none
 .aimsg .md code{font-family:ui-monospace,Consolas,monospace; font-size:.8rem; background:var(--sunk); padding:0 3px; border-radius:3px; overflow-wrap:anywhere}
 .aimsg .md pre{overflow-x:auto; background:var(--sunk); padding:6px 8px; border-radius:6px; white-space:pre} .aimsg .md pre code{background:none; padding:0; overflow-wrap:normal}
 .factdo{margin-top:2px; white-space:normal} .nowrun th[scope=row]{text-align:left; white-space:nowrap}   /* HUB387 */
+.nowrunc{margin-top:8px} .nowrunc + .note{margin:4px 0 0}   /* HUB1139: the Sync popup's compact value table */
 .aimsg .cmark{font-size:.7rem} .aimsg .undo{margin-left:8px}   /* HUB390 */
 .aimsg .mtime{justify-self:end; font-size:.7rem; font-variant-numeric:tabular-nums} .aimsg.user .mtime{display:block; text-align:right}   /* HUB381 */
 .aimsg .aicard,.hl .aicard{font:inherit; font-weight:600; color:var(--ink); background:none; border:0; border-bottom:1px dashed var(--muted); border-radius:0; padding:0; cursor:pointer; display:inline}
@@ -6845,7 +6846,8 @@ function usageOpenai(u){
   const c = u && u.credits && typeof u.credits === "object" && u.credits.openai && typeof u.credits.openai === "object" ? u.credits.openai : null;
   if(!c) return null;
   const n = k => Math.max(0, Number(c[k]) || 0);
-  return {on: !!c.on, cap: n("cap_usd"), spent: n("spent_usd"), held: n("reserved_usd"), left: n("left_usd"), running: n("runs_running"), runs: n("runs_month")};
+  return {on: !!c.on, cap: n("cap_usd"), spent: n("spent_usd"), held: n("reserved_usd"), left: n("left_usd"), running: n("runs_running"), runs: n("runs_month"),
+    rate: Number(c.rate_usd_h) > 0 ? Number(c.rate_usd_h) : null};   // HUB1139: the measured spend an hour, for the budget curve
 }
 // the API credit side of the budget (HUB161): the overflow streams' month spend against the cap (hub/overflow.py),
 // aggregate numbers only
@@ -6933,6 +6935,18 @@ function nowRunoutRows(u, rw, when, wins, c, o){   // o: usageOpenai (HUB1025)
     changes: "An OpenAI run starts or ends; the month turns"});
   return rows;
 }
+// HUB1139 (mock-up HUB1140, placement B): the overall Runs out order in one line, "plan <when> → API <when> → OpenAI <when>",
+// from the hub's runway (usageRunway): a step is named only when it runs out before the plan's refresh; "lasts" closes a
+// line that does not run out; null with no runway
+function runoutOrder(rw, when){
+  if(!rw) return null;
+  const refresh = rw.refresh ? Date.parse(rw.refresh) : null, before = t => t && !(refresh && Date.parse(t) >= refresh), parts = [];
+  if(rw.plan) parts.push("plan " + when(rw.plan));
+  if(before(rw.credits)) parts.push("API " + when(rw.credits));
+  if(before(rw.openai)) parts.push("OpenAI " + when(rw.openai));
+  if(!rw.out) parts.push("lasts");
+  return parts.join(" → ");
+}
 // HUB877: the usage panel's Fable off line, the export's usage.fable_off ("Fable off: weekly Fable limit at N %, until ...", null while
 // Fable is on), with what it means; null while Fable is on
 function fableOffText(u){
@@ -6946,20 +6960,32 @@ function nowRunoutTable(u, rw, wins, c){
     el("thead",{}, el("tr",{}, el("th",{}, ""), el("th",{}, "Value"), el("th",{}, "What it means"), el("th",{}, "When it changes"))),
     el("tbody",{}, rows.map(r => el("tr",{}, el("th",{scope:"row"}, r.k), el("td",{}, r.value), el("td",{}, r.means), el("td",{}, r.changes)))))) : null;
 }
+// HUB1139 (mock-up HUB1140, placement C): the Sync popup's compact value table: the same rows less the plan limits (the popup's
+// usage lines show those), the Value column only; what a row means and when it changes are its hover text
+function nowRunoutCompact(u, rw, c){
+  const rows = nowRunoutRows(u, rw, fmtTime, [], c, usageOpenai(u));
+  return rows.length ? [el("table",{class:"st nowrun nowrunc"},
+    el("thead",{}, el("tr",{}, el("th",{}, ""), el("th",{}, "Value"))),
+    el("tbody",{}, rows.map(r => el("tr",{title: r.means + "\n" + r.changes}, el("th",{scope:"row"}, r.k), el("td",{}, r.value))))),
+    el("p",{class:"note"}, "What each means and when it changes: hover a row.")] : [];
+}
 // >>> usage-graphs (tests/test_app.py runs this block)
 // HUB437 (the user's design, 2026-11-24): ONE curve of what is left of the whole usage budget, left to right in time. The height is a share
 // of the whole budget, 100 % at the top, in three sections burned in order: the plan (green, yellow under 25 %), the API credits (orange),
 // the usage credits (red); each section is labelled in its own unit. The 5-hour windows are cyan, the plan's weekly refresh a forest green
 // dotted bar. History is solid, the forecast (from the chosen pace's planned use) dashed. Replaces HUB427's separate burndown graphs.
+// HUB1139 (mock-up HUB1140, placement B): while the OpenAI credits are on and capped they are a fourth section (the page's accent blue) between the
+// API credits and the usage credits, burned after the API credits; the forecast's run-out points are ringed on the curve and a callout names
+// the Runs out order with its times. The OpenAI credits have no history in the export: their past is drawn at the present amount.
 const BG_HR = 36e5, BG_FIVE = 5 * BG_HR, BG_STEP = BG_HR / 4, BG_DAY = 864e5;
 const BG_KEEP = 5;                                 // the plan's last 5 % is kept for the user (HUB227): the cutover to the API credits comes here
 const BG_PLAN_USD = 200, BG_API_USD = 200, BG_EXTRA_USD = 100;   // share sizing: the plan counts 200 USD; the caps are read from the data where they exist
 const BG_STREAM_USE = .145;                        // assumed: one development stream uses about this share of a 5-hour window
 const BG_ZOOMS = {"1d": [.5, .5, "1 day"], "2d": [1, 1, "2 days"], "7d": [3, 4, "7 days"], "30d": [15, 15, "Month"]};   // [days back, days ahead]
 const BG_PACES = [["conservative", "Conservative"], ["moderate", "Moderate"], ["turbo", "Turbo"]];
-function budgetSections(apiCap, exCap){   // each section's share of the whole, [bottom, top] in percent
-  const T = BG_PLAN_USD + apiCap + exCap, e = exCap / T * 100, a = apiCap / T * 100;
-  return {extra: [0, e], api: [e, e + a], plan: [e + a, 100]};
+function budgetSections(apiCap, exCap, oaCap){   // each section's share of the whole, [bottom, top] in percent; openai (HUB1139) has no height without a cap
+  const oc = Number(oaCap) > 0 ? Number(oaCap) : 0, T = BG_PLAN_USD + apiCap + exCap + oc, e = exCap / T * 100, o = oc / T * 100, a = apiCap / T * 100;
+  return {extra: [0, e], openai: [e, e + o], api: [e + o, e + o + a], plan: [e + o + a, 100]};
 }
 function shareY(v, logY){   // a share of the whole (0-100) to a height 0-100: linear, or a true log10 axis with a 1 % floor
   v = Math.max(0, Math.min(100, Number(v) || 0));
@@ -6974,7 +7000,7 @@ function histPts(list){
   return (Array.isArray(list) ? list : []).map(p => [Date.parse(p && p[0]), Number(p && p[1])]).filter(p => !isNaN(p[0]) && isFinite(p[1])).sort((a, b) => a[0] - b[0]);
 }
 // the data the model needs, from the export's usage (windows, history_export's history, the credits and usage credits); null without a weekly window
-function budgetInput(u, wins, cr, ex, now){
+function budgetInput(u, wins, cr, ex, now, oa){   // oa: usageOpenai (HUB1139), counted only while on and capped, as in the hub's runway
   const wk = (wins || []).find(w => /^weekly/i.test(w.label)), five = (wins || []).find(w => /5-hour/i.test(w.label));
   const R1 = wk ? Date.parse(wk.resets_at || "") : NaN;
   if(!wk || isNaN(R1)) return null;
@@ -6986,7 +7012,9 @@ function budgetInput(u, wins, cr, ex, now){
   const apiCap = cr && cr.cap > 0 ? cr.cap : BG_API_USD, exCap = ex && ex.limit > 0 ? ex.limit : BG_EXTRA_USD;
   const weeks = Math.max(1, (now - (R1 - 7 * BG_DAY)) / BG_FIVE);   // the 5-hour windows so far this week; a full window's cost to the week is assumed from the week's use at half use
   const rate = u && u.credits && Number(u.credits.rate_usd_h) > 0 ? Number(u.credits.rate_usd_h) : null;
+  const oaCap = oa && oa.on && oa.cap > 0 ? oa.cap : 0;
   return {now, R1, wkPct, wkH, five: W0 != null, W0, p5, usedAt: hit ? hit[0] : null, apiCap, exCap,
+    oaCap, oaLeft: oaCap ? Math.max(0, Math.min(oaCap, Number(oa.left) || 0)) : 0, oaRate: oaCap && oa.rate > 0 ? oa.rate : null,
     apiH: histPts(u && u.credits && u.credits.spend_hist), exH: histPts(h.extra),
     apiLeft: cr && cr.cap > 0 ? Math.max(0, cr.left != null ? cr.left : cr.cap - cr.spent) : apiCap,
     exLeft: ex ? Math.max(0, ex.limit > 0 ? (ex.left != null ? ex.left : ex.limit - ex.spent) : exCap - ex.spent) : exCap,
@@ -7015,18 +7043,19 @@ function budgetPace(base, pace, lim, demand){
   const held = idle && !turbo && dn > 0, none = idle || (!turbo && streams === 0);   // held: streams wait, the pace allows none
   return Object.assign({}, base, {pace, name, streams, limit, drawn: whatIf ? drawn : 0, turbo, whatIf, idle, held,
     fF: whatIf ? (turbo ? 1 : Math.max(0, Math.min(1, streams * BG_STREAM_USE))) : Math.max(0, Math.min(1, streams * BG_STREAM_USE)),
-    rAf: none ? 0 : turbo && whatIf ? rate * 1.6 : rate, rUf: turbo && whatIf ? 2 : 0});
+    rAf: none ? 0 : turbo && whatIf ? rate * 1.6 : rate, rUf: turbo && whatIf ? 2 : 0,
+    rOf: none ? 0 : (turbo && whatIf ? 1.6 : 1) * (base.oaRate || rate)});   // HUB1139: the OpenAI credits at their own measured rate, else the API credits'
 }
 function budgetCaption(S){
   if(S.held) return "Forecast (dashed): " + S.name + ", the pace allows none now, so no development use is forecast; the curve stays flat. Pick another pace to see a what-if.";
   if(S.idle) return "Forecast (dashed): No streams active, so no development use is forecast; the curve stays flat. Pick another pace to see a what-if.";
   const rates = "; a stream is assumed to use " + (BG_STREAM_USE * 100).toFixed(1) + " % of a window, a full window " + S.c.toFixed(1) + " % of the week, API credits "
-    + S.rAf.toFixed(1) + " USD an hour" + (S.turbo && S.whatIf ? ", usage credits " + S.rUf + " USD an hour" : "") + (S.assumed.rate ? " (assumed)" : "") + ".";
+    + S.rAf.toFixed(1) + " USD an hour" + (S.oaCap > 0 ? ", OpenAI credits " + S.rOf.toFixed(1) + " USD an hour" : "") + (S.turbo && S.whatIf ? ", usage credits " + S.rUf + " USD an hour" : "") + (S.assumed.rate ? " (assumed)" : "") + ".";
   if(S.whatIf) return "What if (dashed, not the plan): " + S.name + ", " + (S.turbo ? "no stream limit, every window used up" : S.streams + " development " + (S.streams === 1 ? "stream" : "streams") + " + " + S.drawn + " drawn art") + rates;
   return "Forecast (dashed): " + S.name + ", " + S.streams + " development " + (S.streams === 1 ? "stream" : "streams") + " running or queued now" + (S.turbo ? "" : " (the pace allows " + S.limit + ")") + rates;
 }
 function budgetModel(S){
-  const {now, R1} = S, sec = budgetSections(S.apiCap, S.exCap), R0 = R1 - 7 * BG_DAY;
+  const {now, R1} = S, sec = budgetSections(S.apiCap, S.exCap, S.oaCap), R0 = R1 - 7 * BG_DAY;
   const tS = Math.min(now, Math.max(R0, S.wkH.length ? S.wkH[0][0] : now));
   const clampP = p => Math.max(0, Math.min(100, p));
   // the windows
@@ -7046,6 +7075,7 @@ function budgetModel(S){
   // the rows: past from the history, future from the planned use
   const times = []; for(let t = tS; t < now; t += BG_STEP) times.push(t); times.push(now); for(let t = now + BG_STEP; t < R1; t += BG_STEP) times.push(t); times.push(R1);
   const rows = []; let P = 100 - S.wkPct, A = S.apiLeft, U = S.exLeft, prev = now;
+  let O = S.oaCap > 0 ? S.oaLeft : 0, was = null; const outs = {api: null, openai: null};   // HUB1139: the OpenAI credits; when the forecast uses up the API credits, then them
   const exFirst = S.exH.length ? S.exH[0][1] : S.exCap - S.exLeft;
   for(const t of times){
     const fut = t > now;
@@ -7057,23 +7087,36 @@ function budgetModel(S){
     let src;
     if(fut){
       const dt = (t - prev) / BG_HR, used = w && w.used, f = w && w.cur && !w.used ? S.fF : w ? w.f : S.fF;
-      if(P > BG_KEEP + 1e-9 || (A <= 0 && U <= 0 && P > 0)) src = "plan"; else if(A > 1e-9) src = "api"; else if(U > 1e-9) src = "extra"; else src = "none";
+      if(P > BG_KEEP + 1e-9 || (A <= 0 && O <= 0 && U <= 0 && P > 0)) src = "plan"; else if(A > 1e-9) src = "api"; else if(O > 1e-9) src = "openai"; else if(U > 1e-9) src = "extra"; else src = "none";
       if(dt > 0){
         if(src === "plan") P = Math.max(BG_KEEP, P - dt * (used ? (off < w.d ? S.c / w.d : 0) : S.c * f / 5));
         else if(src === "api") A = Math.max(0, A - dt * S.rAf);
+        else if(src === "openai") O = Math.max(0, O - dt * (S.rOf || 0));
         else if(src === "extra") U = Math.max(0, U - dt * S.rUf);
       }
     }
-    src = P > BG_KEEP + 1e-9 ? "plan" : A > 1e-9 ? "api" : U > 1e-9 ? "extra" : "none";
-    const wd = sec.plan[1] - sec.plan[0], ad = sec.api[1] - sec.api[0];
-    const y = src === "plan" ? sec.plan[0] + (P - BG_KEEP) / (100 - BG_KEEP) * wd : src === "api" ? sec.api[0] + A / S.apiCap * ad : src === "extra" ? U / S.exCap * sec.extra[1] : 0;
-    rows.push({t, P, A, U, src, y, fut: t > now, flat: !!(w && w.used && off >= w.d && src === "plan")});
+    src = P > BG_KEEP + 1e-9 ? "plan" : A > 1e-9 ? "api" : O > 1e-9 ? "openai" : U > 1e-9 ? "extra" : "none";
+    if(fut && was === "api" && src !== "api" && outs.api == null) outs.api = t;
+    if(fut && was === "openai" && src !== "openai" && outs.openai == null) outs.openai = t;
+    was = src;
+    const wd = sec.plan[1] - sec.plan[0], ad = sec.api[1] - sec.api[0], od = sec.openai[1] - sec.openai[0];
+    const y = src === "plan" ? sec.plan[0] + (P - BG_KEEP) / (100 - BG_KEEP) * wd : src === "api" ? sec.api[0] + A / S.apiCap * ad
+      : src === "openai" ? sec.openai[0] + O / S.oaCap * od : src === "extra" ? U / S.exCap * sec.extra[1] : 0;
+    rows.push({t, P, A, O, U, src, y, fut: t > now, flat: !!(w && w.used && off >= w.d && src === "plan")});
     prev = t;
   }
   const rowAt = t => { let r = rows[0]; for(const q of rows) if(q.t <= t) r = q; return r; };
   for(const w of wins){ const rs = rowAt(w.s), re = rowAt(w.e); w.live0 = rs.src === "plan"; w.impact = w.used || re.src !== "plan"; }
   const cut = rows.find(r => r.fut && r.src !== "plan");
-  return {rows, wins, R0, R1, tS, sec, cutover: cut ? cut.t : null, end: rows[rows.length - 1], rowAt};
+  return {rows, wins, R0, R1, tS, sec, cutover: cut ? cut.t : null, outs, end: rows[rows.length - 1], rowAt};
+}
+// HUB1139: the forecast's Runs out order, the callout's two lines: when the plan reaches its last BG_KEEP %, then when the API credits and the
+// OpenAI credits are used up, each named only when the forecast gets there before the refresh; null while the plan lasts
+function budgetWhen(t){ return new Date(t).toLocaleString(undefined, {weekday: "short", hour: "2-digit", minute: "2-digit"}); }   // the forecast ends within the week: the day and the time, as on the time axis
+function budgetRunout(m){
+  if(!m.cutover) return null;
+  const then = [m.outs.api ? "API " + budgetWhen(m.outs.api) : "", m.outs.openai ? "OpenAI " + budgetWhen(m.outs.openai) : ""].filter(Boolean);
+  return ["Runs out: plan " + budgetWhen(m.cutover), then.length ? "then " + then.join(" · ") : "then the credits last to the refresh"];
 }
 function budgetViewOff(S, m, zoom, off){   // scrolling: the view may move until a tenth of it still shows the data
   const Z = BG_ZOOMS[zoom || "2d"], span = (Z[0] + Z[1]) * BG_DAY;
@@ -7085,9 +7128,11 @@ function budgetDay(t){ return new Date(t).toLocaleDateString(undefined, {month: 
 function budgetFacts(S, m){
   const nr = m.rowAt(S.now), out = ["Plan: " + Math.round(nr.P) + " % left, refreshes " + fmtTime(S.R1),
     "API credits: $" + Math.round(nr.A) + " left of $" + Math.round(S.apiCap), "Usage credits: $" + Math.round(nr.U) + " left of $" + Math.round(S.exCap)];
+  if(S.oaCap > 0) out.splice(2, 0, "OpenAI credits: $" + Math.round(nr.O) + " left of $" + Math.round(S.oaCap));   // HUB1139
+  const ro = budgetRunout(m); if(ro) out.push(ro.join(", "));
   if(S.five) out.push("5-hour window: " + (S.p5 >= 99.5 ? "used up" : Math.round(S.p5) + " % used") + ", next window " + fmtTime(S.W0));
   out.push((S.whatIf ? "What if on " : "Forecast on ") + S.name + (S.held ? " (the pace allows none now)" : S.idle ? " (no streams active)" : "") + ": " + (m.cutover ? "the plan reaches its last " + BG_KEEP + " % about " + fmtTime(m.cutover) + ", then the API credits carry the work" : "the plan lasts to its refresh")
-    + "; at the refresh " + Math.round(m.end.P) + " % of the plan, $" + Math.round(m.end.A) + " API credits and $" + Math.round(m.end.U) + " usage credits are left");
+    + "; at the refresh " + Math.round(m.end.P) + " % of the plan, $" + Math.round(m.end.A) + " API credits" + (S.oaCap > 0 ? ", $" + Math.round(m.end.O) + " OpenAI credits" : "") + " and $" + Math.round(m.end.U) + " usage credits are left");
   return out;
 }
 // o: {zoom, showAll (null = the scale's default), off (ms the view is scrolled), logY}; returns the graph's elements (legend, controls, svg, caption, numbers)
@@ -7098,24 +7143,28 @@ function budgetGraph(S, m, o){
   const W = 560, L = 46, R = 34, T = 14, PH = 170, SY = T + PH + 5, SH = 12, H = SY + SH + 16, pw = W - L - R;
   const x = t => +(L + (Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * pw).toFixed(1), hs = v => shareY(v, logY);
   const y = v => +(T + (1 - hs(v) / 100) * PH).toFixed(1), yh = h => +(T + (1 - h / 100) * PH).toFixed(1);   // y: a share of the whole budget on the chosen scale; yh: a plot height in percent (the 5-hour window)
-  const col = r => r.src === "plan" ? (r.P < 25 ? "var(--warn-y)" : "var(--ok)") : r.src === "api" ? "var(--warn-o)" : "var(--warn-r)";
-  const kids = [], eA = sec.api[0], eP = sec.plan[0];
-  [[sec.plan, "var(--ok)", "PLAN %"], [sec.api, "var(--warn-o)", "API CREDITS USD"], [sec.extra, "var(--warn-r)", "USAGE CREDITS USD"]].forEach(([s, c, name]) => {
+  const col = r => r.src === "plan" ? (r.P < 25 ? "var(--warn-y)" : "var(--ok)") : r.src === "api" ? "var(--warn-o)" : r.src === "openai" ? "var(--accent)" : "var(--warn-r)";
+  const kids = [], eA = sec.api[0], eP = sec.plan[0], oa = S.oaCap > 0, eO = sec.openai[0], edges = oa ? [eP, eA, eO] : [eP, eA];   // HUB1139: eO, the OpenAI section's lower edge
+  [[sec.plan, "var(--ok)", "PLAN %"], [sec.api, "var(--warn-o)", "API CREDITS USD"], oa ? [sec.openai, "var(--accent)", "OPENAI CREDITS USD"] : null,
+    [sec.extra, "var(--warn-r)", "USAGE CREDITS USD"]].filter(Boolean).forEach(([s, c, name]) => {
     kids.push(sv("rect", {x: L, y: y(s[1]), width: pw, height: y(s[0]) - y(s[1]), fill: c, "fill-opacity": .045}),
       sv("text", {x: L + 4, y: y(s[1]) + 9, fill: c, "font-size": 7.5, "font-weight": 600, "letter-spacing": ".06em", opacity: .85}, name));
   });
   kids.push(sv("rect", {x: L, y: T, width: pw, height: PH, fill: "none", stroke: "var(--line)"}));
-  for(const v of [eP, eA]) kids.push(sv("line", {x1: L, x2: L + pw, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-dasharray": "1 3"}));
+  for(const v of edges) kids.push(sv("line", {x1: L, x2: L + pw, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-dasharray": "1 3"}));
   const yl = (v, txt, dy) => kids.push(sv("text", {x: L - 4, y: y(v) + dy, "text-anchor": "end", fill: "var(--muted)", "font-size": 8.5}, txt));
-  yl(100, "100 %", 3); yl(eP, BG_KEEP + " %", -2); yl(eP, "$" + Math.round(S.apiCap), 8); yl(eA, "$0", -2); yl(eA, "$" + Math.round(S.exCap), 8); yl(0, "$0", 0);
+  yl(100, "100 %", 3); yl(eP, BG_KEEP + " %", -2); yl(eP, "$" + Math.round(S.apiCap), 8); yl(eA, "$0", -2);
+  if(oa){ yl(eA, "$" + Math.round(S.oaCap), 8); if(y(eO) - y(eA) > 18) yl(eO, "$0", -2); }   // a thin section has no room for its $0
+  yl(eO, "$" + Math.round(S.exCap), 8); yl(0, "$0", 0);
   // the right side: ticks in the share of the whole budget (the same on both scales), the section edges bold; a // break where the unit changes
-  const ticks = [...new Set([..."100 60 50 25 20 10 5 1".split(" ").map(Number), +eP.toFixed(1), +eA.toFixed(1)])];
+  const ticks = [...new Set([..."100 60 50 25 20 10 5 1".split(" ").map(Number), ...edges.map(v => +v.toFixed(1))])];
   for(const v of ticks){
-    const edge = Math.abs(v - eP) < .05 || Math.abs(v - eA) < .05;
+    const edge = edges.some(e => Math.abs(v - e) < .05);
+    if(oa && !edge && edges.some(e => Math.abs(y(v) - y(e)) < 7)) continue;   // HUB1139: with a fourth section the edges are no round shares: no plain tick under an edge's label
     kids.push(sv("line", {x1: L + pw, x2: L + pw + 3, y1: y(v), y2: y(v), stroke: edge ? "var(--ink)" : "var(--muted)"}),
       sv("text", {class: "bshare", x: L + pw + 5, y: y(v) + 3, fill: edge ? "var(--ink)" : "var(--muted)", "font-size": 8, "font-weight": edge ? 700 : 400}, v + " %"));
   }
-  for(const v of [eP, eA]) for(const x0 of [L, L + pw]) kids.push(sv("path", {class: "bbreak", d: "M" + (x0 - 4) + "," + (y(v) + 3) + " l8,-5 M" + (x0 - 4) + "," + (y(v) + 6) + " l8,-5", stroke: "var(--ink)", "stroke-width": 1.2, fill: "none"}));
+  for(const v of edges) for(const x0 of [L, L + pw]) kids.push(sv("path", {class: "bbreak", d: "M" + (x0 - 4) + "," + (y(v) + 3) + " l8,-5 M" + (x0 - 4) + "," + (y(v) + 6) + " l8,-5", stroke: "var(--ink)", "stroke-width": 1.2, fill: "none"}));
   // area runs: one polygon per run of one source colour; history solid, forecast light
   const runs = []; let cur = null;
   for(const r of rows){
@@ -7178,8 +7227,21 @@ function budgetGraph(S, m, o){
   });
   if(now >= t0 && now <= t1) kids.push(sv("line", {class: "bnow", x1: x(now), x2: x(now), y1: T, y2: SY + SH, stroke: "var(--ink)", "stroke-width": 1.6}),
     sv("text", {x: x(now) + 3, y: T + PH - 4, fill: "var(--ink)", "font-size": 9, "font-weight": 700}, "now"));
+  // HUB1139 (mock-up HUB1140, placement B): the forecast's run-out points ringed on the curve in the colour of what ran out, and a callout
+  // beside the first that names the Runs out order and its times
+  const ro = budgetRunout(m);
+  if(ro){
+    for(const [t, c] of [[m.cutover, "var(--ok)"], [m.outs.api, "var(--warn-o)"], [m.outs.openai, "var(--accent)"]].filter(q => q[0] != null && q[0] >= t0 && q[0] <= t1))
+      kids.push(sv("circle", {class: "brunmark", cx: x(t), cy: y(m.rowAt(t).y), r: 3, fill: "var(--surface)", stroke: c, "stroke-width": 1.5}));
+    const bw = Math.max(ro[0].length * 4.6, ro[1].length * 4.1) + 10, bx = +Math.max(L + 2, Math.min(L + pw - bw - 2, x(m.cutover) + 6)).toFixed(1);
+    const by = +Math.max(T + 2, Math.min(T + PH - 26, y(m.rowAt(m.cutover).y) - 30)).toFixed(1);
+    kids.push(sv("g", {class: "brunout"}, sv("rect", {x: bx, y: by, width: +bw.toFixed(1), height: 24, rx: 3, fill: "var(--surface)", stroke: "var(--warn-y)"}),
+      sv("text", {x: bx + 5, y: by + 10, fill: "var(--ink)", "font-size": 8, "font-weight": 700}, ro[0]),
+      sv("text", {x: bx + 5, y: by + 20, fill: "var(--ink)", "font-size": 7.5}, ro[1])));
+  }
   const nr = m.rowAt(now), facts = budgetFacts(S, m);
   const leg = [["Plan", "var(--ok)", Math.round(nr.P) + " %"], ["API credits", "var(--warn-o)", "$" + Math.round(nr.A) + " of $" + Math.round(S.apiCap)], ["Usage credits", "var(--warn-r)", "$" + Math.round(nr.U) + " of $" + Math.round(S.exCap)]];
+  if(oa) leg.splice(2, 0, ["OpenAI credits", "var(--accent)", "$" + Math.round(nr.O) + " of $" + Math.round(S.oaCap)]);
   if(S.five) leg.push(["5-hour window", "var(--cyan)", S.p5 >= 99.5 ? "used up, back " + fmtTime(S.W0) : Math.round(S.p5) + " % used"]);
   return [el("div", {class: "bhead"}, leg.map(l => el("span", {class: "bkey"}, el("i", {style: "background:" + l[1]}), l[0] + " ", el("b", {}, l[2])))),
     el("div", {class: "bzoom", role: "group", "aria-label": "Time scale"}, Object.entries(BG_ZOOMS).map(([k, z]) => el("button", {type: "button", class: k === zoom ? "on" : "", "data-zoom": k}, z[2])),
@@ -7199,7 +7261,7 @@ function streamDemand(){
   return [...cards.values()].filter(c => (c.col === "prog" || c.col === "assign" || c.col === "next") && cardKind(c) !== "Release" && gPool(c) === "stream").length;
 }
 function budgetPanel(u, wins, cr, ex, curPace){
-  const base = budgetInput(u, wins, cr, ex, Date.now());
+  const base = budgetInput(u, wins, cr, ex, Date.now(), usageOpenai(u));   // HUB1139: with the OpenAI credits
   if(!base) return el("p",{class:"note"}, "No usage reading yet.");
   const host = el("div",{class:"bgraph bug"}), cache = new Map();
   const allowed = k => budgetAllowed(u, k, hubLimits(k).streams);   // HUB797: one number a pace, for its label and its forecast
@@ -7244,6 +7306,7 @@ function usageSection(host){
     el("h3",{}, "Budget"),
     budgetPanel(u, wins, cr, ex, pace),   // HUB437: one curve of the whole budget, then the Sync popup's breakdown
     el("div",{class:"ubreak"}, ...usageBreakdownRows(usageFigures())),
+    (t => t ? [el("h3",{}, "Runs out"), t] : [])(nowRunoutTable(u, rw, wins, cr)),   // HUB1139 (mock-up HUB1140, placement C): the value table, on screen again under its own heading
     el("h2",{id:"spause-h"}, "Hibernate"), hibernateBox());   // HUB1166: pausing is on the Projects tab; the frame is labelled by this heading
 }
 // HUB210: the hub dropped the pace to Conservative by itself when the API credits started being used; said under the
@@ -10361,6 +10424,15 @@ function usageFigures(){
     out.push({k: "api", label: "API credits", lvl: tokLevel(pc(c.left)), tip: creditLine(c) + "\nReal: the cap less what is spent. Budget: the cap less what is spent and what running runs hold until they end.",
       value: pc(real) + " % / $" + real.toFixed(2) + " (Real) | " + pc(c.left) + " % / $" + c.left.toFixed(2) + " (Budget) of $" + c.cap.toFixed(0)});
   }
+  const o = usageOpenai(u);   // HUB1139 (mock-up HUB1140, placement A): the OpenAI credits (HUB1017), directly after the API credits
+  if(o && (o.on || o.cap > 0)){   // no line where OpenAI is neither set up nor capped; no warning level while it is off
+    const pc = v => o.cap ? Math.round(100 * v / o.cap) : 0, real = Math.max(0, o.cap - o.spent);
+    out.push({k: "openai", label: "OpenAI credits", lvl: o.on && o.cap ? tokLevel(pc(o.left)) : "",
+      tip: "OpenAI credits: $" + o.spent.toFixed(2) + " spent, $" + o.held.toFixed(2) + " held by running runs until they end, $" + o.left.toFixed(2) + " free of $" + o.cap.toFixed(0)
+        + (o.on ? "" : " (OpenAI off)") + "\nThe third funding step: used once the Claude API credits are.\nReal: the cap less what is spent. Budget: what is still free (less what running runs hold and the cap's margin).",
+      value: pc(real) + " % / $" + real.toFixed(2) + " (Real) | " + pc(o.left) + " % / $" + o.left.toFixed(2) + " (Budget) of $" + o.cap.toFixed(0)
+        + (o.on ? " · used after the API credits" : " · OpenAI off")});
+  }
   const x = usageExtra(u);   // HUB272: the usage credits, apart from the API credits; HUB290: a stale reading says its age
   if(x){
     const lvl = x.rising ? "tk-red" : x.left != null && x.limit ? extraLevel(100 * x.left / x.limit) : "";
@@ -10471,6 +10543,10 @@ function renderSyncPop(){
     const two = [wk, five].filter(Boolean);
     if(two.length && at >= 0) usage.splice(at, 1, ...two.map(row));
     else if(two.length) usage.splice(0, 0, ...two.map(row)); }
+  // HUB1139 (mock-up HUB1140): the overall Runs out order as one line under the figures (placement B), then the compact value table (C)
+  { const u = usageNow().u, rw = usageRunway(u), order = runoutOrder(rw, fmtTime);
+    if(order) usage.push(kv(el("span",{class:"row"}, ico("circle-check", "ok", "Fine"), "Runs out"), order, {class:"kv kvu", title: "When the plan, then the Claude API credits, then the OpenAI credits run out at the present rate" + (rw.why ? "\n" + rw.why : "")}));
+    usage.push(...nowRunoutCompact(u, rw, usageCredits(u))); }
   // HUB1167: the health summary (no state-dot table any more): a line per project (light, name, the first reason), its
   // themes beneath only when not green; a click opens the Projects tab at that project; the key of the lights under it
   const goTo = k => () => { syncPopOpen(false); showProject(k); };
@@ -10903,12 +10979,14 @@ function aiDrawFilt(c){
     el("button",{type:"button", "aria-pressed":String(ai.mfilt === k), onclick:() => { ai.mfilt = k; aiDraw.jump = true; aiDraw(); }}, name)));
 }
 // HUB381: a message's or status line's own time, local, with the full date on hover
-function aiTime(at){
+function aiTime(at, stamps){
   const d = new Date(at || ""); if(!at || isNaN(d)) return null;
-  return el("time",{class:"small mu mtime", datetime:d.toISOString(), title:d.toLocaleString()}, d.toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit"}));
+  const hops = aiHopsText(stamps);   // HUB1259: each hop of the message on hover
+  return el("time",{class:"small mu mtime", datetime:d.toISOString(), title:d.toLocaleString() + (hops ? "\n" + hops : "")}, d.toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit"}));
 }
 function aiMsg(c, m){
-  const box = aiMsg0(c, m), t = m.role === "moved" || m.wait ? null : aiTime(m.at);
+  if(m.role === "assistant" && !m.wait && m.stamps && !m.shownAt) m.shownAt = new Date().toISOString();   // HUB1259: first rendered
+  const box = aiMsg0(c, m), t = m.role === "moved" || m.wait ? null : aiTime(m.at, m.role === "assistant" ? m.stamps : null);
   box.dataset.k = aiMsgKey(m);   // HUB536: what a notification selects
   if(t) box.append(t);
   return box;
@@ -11081,13 +11159,51 @@ function planSays(p){
   if(p.pend) return (p.done === "approve" ? "Approved" : "Discarded") + ": on its way to the node";
   return p.done === "approve" ? "Approved" + (p.wait ? ": its cards come here as drafts" : "") : p.done === "discard" ? "Discarded" : "Revising";
 }
+// HUB1259: a message's round-trip stamps (hub/exarch/desk.py): the UTC times of each hop, shown on hover over its time
+const AI_HOPS = [["sent", "sent"], ["reached", "reached the board"], ["applied", "taken"], ["run_start", "run started"],
+  ["run_end", "run ended"], ["pushed", "pushed"], ["shown", "shown"]];
+function aiStamps(s){   // the row's stamps object, only a kind and ISO strings; null without one
+  if(!s || typeof s !== "object" || !["desk", "lead", "plan"].includes(s.kind)) return null;
+  const out = {kind: s.kind};
+  for(const [k] of AI_HOPS) if(typeof s[k] === "string" && s[k].length <= 40 && !isNaN(Date.parse(s[k]))) out[k] = s[k];
+  return out;
+}
+function aiHopsText(s){   // each hop and the seconds from the one before; "" for a row with no stamps
+  if(!s || !s.kind) return "";
+  const lines = []; let prev = null;
+  for(const [k, label] of AI_HOPS){
+    if(!s[k]) continue;
+    const t = Date.parse(s[k]);
+    lines.push(label + " " + new Date(t).toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit", second:"2-digit"}) + (prev != null ? " (+" + Math.round((t - prev) / 1000) + " s)" : ""));
+    prev = t;
+  }
+  return lines.join("\n");
+}
+function aiShownPrev(c){   // the newest 10 replies shown here whose row has no shown stamp yet: {n: time}, or null
+  const rows = c.msgs.filter(m => m.role === "assistant" && !m.wait && m.n != null && m.stamps && m.shownAt && !m.stamps.shown).slice(-10);
+  if(!rows.length) return null;
+  const out = {}; for(const m of rows) out[String(m.n)] = m.shownAt;
+  return out;
+}
+function aiStampsWant(c, r){   // a row already shown whose pushed or shown stamp is new (a sealed one: shown not held yet)
+  const m = c.msgs.find(x => x.role === "assistant" && !x.wait && x.n === r.n && x.stamps);
+  if(!m) return false;
+  if(r.ct) return !!(m.shownAt && !m.stamps.shown);
+  const s = aiStamps(r.stamps);
+  return !!s && (!!s.shown && !m.stamps.shown || !!s.pushed && !m.stamps.pushed);
+}
+function aiStampsTake(c, r){   // only the stamps change: no new reply, notification, scroll or unread mark
+  const m = c.msgs.find(x => x.role === "assistant" && !x.wait && x.n === r.n && x.stamps), s = aiStamps(r.stamps);
+  if(m && s) m.stamps = Object.assign({}, m.stamps, s);
+}
 // a reply of the chat's file as the drawer's message; `old` (the message it replaces) keeps what was tapped here while its
 // change is on its way (`live(id)`), and a title being edited; otherwise the node's states rule
 function aiReplyMsg(r, old, live){
   const msg = {role: "assistant", n: r.n, text: String(r.text || ""), cards: Array.isArray(r.cards) ? r.cards : [], at: r.at || new Date().toISOString(), console: r.console === "waiting" || r.console === "read" ? r.console : "",
     tier: r.tier, tokens: r.tokens, by: r.by || r.model || "", paid: r.paid || "",
     plan: r.plan && typeof r.plan === "object" ? Object.assign({}, r.plan) : null,
-    drafts: aiItems331(r, "draft"), proposals: aiItems331(r, "proposal")};
+    drafts: aiItems331(r, "draft"), proposals: aiItems331(r, "proposal"), stamps: aiStamps(r.stamps)};
+  if(old && old.shownAt) msg.shownAt = old.shownAt;   // HUB1259: first shown here, kept
   if(!old) return msg;
   for(const k of ["drafts", "proposals"]) for(const x of msg[k] || []){
     const o = (Array.isArray(old[k]) ? old[k] : []).find(y => y && y.id && y.id === x.id);
@@ -11134,6 +11250,7 @@ async function aiAsk(text, conv){   // conv: the chat it goes to (a queued messa
   c.msgs.push({role: "user", text, at, n}); c.msgs.push({role: "assistant", text: "", wait: true, n, sent: at, at});
   aiDraw.jump = true; aiDraw();
   const doc = {conv: c.conv, n, text, history, ts: at, plan: aiPlanOn(), chat: c.kind, stream: aiStream(c)};   // HUB396: Plan in every chat; its cards go on its own stream
+  doc.stamps = {sent: at}; const sp = aiShownPrev(c); if(sp) doc.stamps.shown_prev = sp;   // HUB1259: kept here until the row comes back with shown
   if(c.kind === "lead"){ doc.lead = c.lead; doc.project = c.project; }
   if(ai.revise && ai.revise.conv === c.conv){ doc.revise = ai.revise; const pm = c.msgs.find(m => m.plan && m.n === ai.revise.n); if(pm) pm.plan.done = "revise"; ai.revise = null; }
   pres.asks++;   // HUB1290: no beat is written beside a message (two writes at once: GitHub refuses one)
@@ -11183,9 +11300,9 @@ async function aiPoll(conv){   // every 4 s while waiting (every 30 s once late)
       const last = Date.now() - oldest > AI_POLL_UNTIL_MS;   // an answer queued for hours: one look per opened drawer or page
       if(!last) await new Promise(r => setTimeout(r, Date.now() - oldest > AI_WAIT_MS ? 30000 : 4000));
       if(!presCovers(conv)) try{   // HUB1290: the open thread's own poll lands its answers
-        const waiting = r => c.msgs.some(m => m.wait && m.n === r.n), gen = ai.gen, got = await aiFetch(c, waiting);
+        const waiting = r => c.msgs.some(m => m.wait && m.n === r.n), gen = ai.gen, got = await aiFetch(c, r => waiting(r) || aiStampsWant(c, r));
         if(gen !== ai.gen) return;
-        for(const r of got) if(waiting(r)) aiLand(c, r.n, r);   // still waiting: the thread's poll may have landed it meanwhile
+        for(const r of got){ if(waiting(r)) aiLand(c, r.n, r); else aiStampsTake(c, r); }   // still waiting: the thread's poll may have landed it meanwhile; HUB1259: a stamp-only change is taken quietly
       }catch(e){ /* not written yet (404), or a blip: look again */ }
       for(const m of c.msgs) if(m.wait && !m.late && Date.now() - (Date.parse(m.sent || m.at) || Date.now()) > AI_WAIT_MS){ m.late = true; aiQueueDrain(c); aiDraw(); }
       if(last) return;
@@ -11337,7 +11454,8 @@ async function presPoll(c, run){
   const gen = ai.gen, live = () => run === pres.run && gen === ai.gen;
   const at = n => c.msgs.findIndex(m => m.role === "assistant" && m.n === n), waits = n => c.msgs.some(m => m.wait && m.n === n);
   const newer = n => /^refplan[0-9]{1,6}$/.test(c.conv) && at(n) < 0 && Number(n) > c.n;   // a refinement plan's next revision; elsewhere an unknown reply may be one the user cleared
-  const want = r => waits(r.n) || newer(r.n) || (at(r.n) >= 0 && itemsOf(c.msgs[at(r.n)]).length > 0);
+  const items = n => at(n) >= 0 && itemsOf(c.msgs[at(n)]).length > 0;
+  const want = r => waits(r.n) || newer(r.n) || items(r.n) || aiStampsWant(c, r);   // HUB1259: aiPoll skips the open thread, so its stamps come here
   try{
     const r = await gh(`contents/export/assistant/${c.conv}.json?ref=${branch()}`, {raw: true, etag: pres.etag});
     if(!live()) return;
@@ -11349,7 +11467,8 @@ async function presPoll(c, run){
         if(waits(x.n) || newer(x.n)){
           if(x.queued && !waits(x.n)) continue;
           aiLand(c, x.n, x); c.n = Math.max(c.n, Number(x.n) || 0);
-        } else if(at(x.n) >= 0 && !x.failed && !x.queued){ c.msgs[at(x.n)] = aiReplyMsg(x, c.msgs[at(x.n)], id => changes.has(id)); drawn = true; }
+        } else if(!items(x.n)) aiStampsTake(c, x);   // only its stamps changed: quietly
+        else if(!x.failed && !x.queued){ c.msgs[at(x.n)] = aiReplyMsg(x, c.msgs[at(x.n)], id => changes.has(id)); drawn = true; }
       }
       pres.etag = r.headers.get("ETag");   // only once its replies are shown: a failed read is asked for whole again
       if(drawn) aiDraw();
