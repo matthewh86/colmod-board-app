@@ -168,15 +168,20 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .linkbtn{border:0; background:none; color:var(--accent); cursor:pointer; padding:0; font:inherit; font-size:.8rem; text-decoration:underline}
 .floatbtns{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:1 / -1; grid-row:1 / -1; align-self:start; justify-self:end; margin-right:14px; z-index:4; display:flex; gap:6px}   /* HUB361/HUB408: New and Select float over the board's top right and stay in view when the page scrolls */
 .floatbtns .fbtn{box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.qfloat{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:2; grid-row:1 / -1; align-self:start; justify-self:start; margin-left:8px; z-index:4; display:flex; align-items:center; gap:4px; width:auto; max-width:calc(100% - 16px); padding:0 4px 0 3px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.18)}   /* HUB410: narrow, over the board's top left */
+.qfloat{position:relative; display:flex; align-items:center; gap:4px; width:auto; min-width:0; padding:0 4px 0 3px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.18)}   /* HUB410: narrow, over the board's top left */
 .qfloat[hidden],.fsrch[hidden]{display:none}
 .qfloat{box-sizing:border-box; height:var(--tbh)}   /* HUB500: as high as the Search button */
 /* HUB442/HUB443: Search is a square icon button (top left, where the bar opens), New the one filled accent button, Select an
    outlined checkbox button in normal weight; all three on the shared .fbtn style */
 .fbtn .bi{width:14px; height:14px; flex:none}
-.fsrch{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:2; grid-row:1 / -1; align-self:start; justify-self:start; margin-left:8px; z-index:4; width:30px; height:30px; padding:0; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.main.ecol .fsrch{grid-column:2}
-@media (max-width:720px){ .fsrch{grid-column:1; margin-left:100px} }   /* HUB456: clear of the Filters button on the same line */
+.fsrch{flex:none; width:30px; height:30px; padding:0; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.18)}
+/* HUB961: the board toolbar floats over the board's top left, left to right swimlanes (view settings), filters (the funnel), find;
+   the search box opens in the find button's place. All three buttons are 30 px squares of the shared --tbh height. */
+.qtools{position:sticky; top:calc(env(safe-area-inset-top,0px) + 47px); grid-column:2; grid-row:1 / -1; align-self:start; justify-self:start; margin-left:8px; z-index:4; display:flex; align-items:center; gap:6px; max-width:calc(100% - 16px); box-sizing:border-box}
+.main.ecol .qtools{grid-column:2}
+.qtools > .fwrap > .fbtn, .qtools .qfbtn, .qtools .fsrch{box-sizing:border-box; width:var(--tbh); height:var(--tbh); min-height:var(--tbh); padding:0; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.qtools .qfpop select{width:100%; font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 8px}
+@media (max-width:720px){ .main > .qtools, .main.ecol > .qtools{grid-column:1; margin-left:100px; width:calc(100% - 108px); gap:4px} }   /* HUB456: clear of the panel button on the same line */
 .floatbtns .fbtn.fnew,.floatbtns .fbtn.fnew:not(:disabled):hover{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600}
 .floatbtns .fbtn.fnew:not(:disabled):hover{filter:brightness(1.1)}
 .floatbtns .fbtn.fsel{font-weight:400}
@@ -190,21 +195,19 @@ button.prim.prim.prim.prim,button.prim.prim.prim.prim:hover,button.prim.prim.pri
 .qfilt{position:relative; flex:none; display:flex}
 .qfbtn{position:relative; display:flex; align-items:center; justify-content:center}
 .qfbtn[aria-expanded="true"]{border-color:var(--accent); color:var(--accent)}
-.qfbtn .fcount{position:absolute; top:-5px; right:-6px; line-height:14px; padding:0 4px}
-.qfpop{left:auto; right:0; top:calc(100% + 6px)}
+.qfbtn .fcount,.qtools #fcount{position:absolute; top:-5px; right:-6px; line-height:14px; padding:0 4px; white-space:nowrap}
+.qtools #fcols{position:relative}
+.qfpop{left:0; right:auto; top:calc(100% + 6px)}   /* HUB961: opens under the funnel, over the board */
 .qnav{flex:none; width:26px; height:26px; padding:0; line-height:1}
 .qnav:hover{color:var(--accent); border-color:var(--accent)}
 .qcount{flex:none; font-size:.75rem; color:var(--muted); font-variant-numeric:tabular-nums; min-width:2.2em; text-align:right}
 .card.qhit{outline:3px solid var(--accent); outline-offset:2px}
-.main.ecol .qfloat{grid-column:2}
 .ffbox{display:grid; gap:6px; padding:6px 0}
 .ffbox select{width:100%; font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 8px}
 .ffbox .ffclr{justify-content:center}   /* HUB759: the last item of the filter box */
 .qfpop .frow{display:flex; align-items:center; gap:6px}   /* HUB494: a filter and its count */
-.epics h2 .fwrap{margin-left:auto; text-transform:none; letter-spacing:0}
-.epics h2 .fpop{left:auto; right:0}
 .epics h2 .fcount{text-transform:none; letter-spacing:0}
-.main.ecol .epics h2 .fwrap, .main.ecol .epics .ffbox{display:none}
+.main.ecol .epics .ffbox{display:none}
 .main{--tbh:30px; position:relative; display:grid; grid-template-columns:var(--ew,200px) minmax(0,1fr); grid-template-rows:calc(var(--tbh) + 10px) auto; gap:12px; row-gap:0; margin-top:12px; align-items:start}   /* HUB455: row 1 is a blank band for the floating buttons (Filters, Search, New, Select), the panel's filters and the columns start below it; --tbh is the one height of those four buttons (HUB456) */
 /* HUB216: the projects panel's right border: a visible line in the gap, dragged to resize the panel (kept per viewer) */
 .eresize{position:absolute; top:0; bottom:0; left:calc(var(--ew,200px) + 1px); width:10px; cursor:col-resize; touch-action:none; z-index:4}
@@ -232,12 +235,11 @@ body.autoscrolling, body.autoscrolling *{cursor:all-scroll !important}
 }
 .main > .board{grid-column:2; grid-row:2}
 /* HUB456: Filters sits on the same line as Search, New and Select and has their height: the shared --tbh */
-.fsrch,.floatbtns .fbtn,.epics h2 .fbtn,.epics h2 .ecbtn{box-sizing:border-box; height:var(--tbh); min-height:var(--tbh)}
+.fsrch,.floatbtns .fbtn,.epics h2 .fbtn,.epics h2 .ecbtn,.qtools .fbtn{box-sizing:border-box; height:var(--tbh); min-height:var(--tbh)}
 .epics h2{min-height:var(--tbh)}
-@media (max-width:720px){ .main > .board{grid-column:1; grid-row:2} .main > .epics{grid-row:1} .main{grid-template-rows:auto auto} .qfloat{grid-column:1} .main{grid-template-columns:1fr} .eresize{display:none} .board{grid-template-columns:1fr; overflow:visible; cursor:auto; min-height:0} }
+@media (max-width:720px){ .main > .board{grid-column:1; grid-row:2} .main > .epics{grid-row:1} .main{grid-template-rows:auto auto} .main{grid-template-columns:1fr} .eresize{display:none} .board{grid-template-columns:1fr; overflow:visible; cursor:auto; min-height:0} }
 /* HUB758: narrow: the open box starts where the Search button sits (one spot opens and hides it), panel folded or open */
-@media (max-width:720px){ .main > .fsrch, .main.ecol > .fsrch, .main > .qfloat, .main.ecol > .qfloat{grid-column:1; margin-left:100px}
-  .main > .qfloat{width:calc(100% - 108px); min-width:0; gap:2px} .qfloat .qwrap{flex:1 1 0; width:auto; min-width:0} .qfloat .qnav{width:22px} .qfloat .qcount{min-width:0} }
+@media (max-width:720px){ .qtools .qfloat{flex:1 1 0; min-width:0; gap:2px} .qfloat .qwrap{flex:1 1 0; width:auto; min-width:0} .qfloat .qnav{width:22px} .qfloat .qcount{min-width:0} }
 /* HUB302: swimlanes: a band per lane, the columns repeating inside it (docs/mockups/swimlanes.html, option A) */
 .board.lanes{display:block; cursor:auto}
 .lane{background:var(--surface); border:1px solid var(--line); border-radius:8px; margin-bottom:10px; overflow:hidden; min-width:calc(var(--ncol,8) * 270px)}
@@ -406,6 +408,7 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .epics h2{margin:0; padding:0 2px; font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); display:flex; align-items:center; gap:6px}
 .epics > h2{margin-bottom:8px}   /* HUB1123: more space below the Filters button bar */
 .ecbtn{min-width:26px; min-height:26px; padding:0 4px; line-height:1}
+.ecbtn .picon{font-size:15px; line-height:1}   /* HUB961: the Projects panel's card index dividers */
 .ecbtn:hover{color:var(--ink); border-color:var(--accent)}
 .main.ecol{grid-template-columns:30px minmax(0,1fr)}
 .main.ecol .epics h2{flex-direction:column; padding:0}
@@ -1378,24 +1381,10 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
   <section class="status" id="pipeline" role="tabpanel" aria-labelledby="tab-pipeline" hidden></section>   <!-- HUB998: Pipeline health -->
   <section class="status" id="decisions" role="tabpanel" aria-labelledby="tab-decisions" hidden></section>
   <div id="view-board" role="tabpanel" aria-labelledby="tab-board">
-    <div class="bar" id="bar" hidden>   <!-- HUB409: holds the Filters contents and the view settings; the panel takes them over -->
-      <b id="ffcount" class="fcount" hidden></b>
-        <div id="ffpop" class="ffbox" role="group" aria-label="Filters">
-          <select id="fp" aria-label="Priority filter"><option value="">All priorities</option><option value="P0">P0 Urgent</option><option value="1">P1 Critical</option><option value="2">P2 High</option><option value="3">P3 Normal</option><option value="4">P4 Low</option><option value="0">No priority</option></select>
-          <select id="fy" aria-label="Issue type filter"><option value="">All types</option></select>
+    <div class="bar" id="bar" hidden>   <!-- HUB409: holds the panel's Clear Filters box while the panel is folded (HUB961: the view settings and the priority and type filters are in the board toolbar) -->
+        <div id="ffpop" class="ffbox" role="group" aria-label="Clear the filters">
           <button type="button" id="ffclr" class="fbtn ffclr" title="Clear priority, type, theme, epic and the search box's ticked filters; the search text stays" disabled>Clear Filters</button>
         </div>
-      <span class="fwrap">
-        <button type="button" id="fcols" class="fbtn" aria-haspopup="true" aria-expanded="false" title="View settings: swimlanes and which columns show">
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2 4.5h12M2 11.5h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="11.5" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/></svg>
-          <span class="sr">View settings</span><b id="fcount" class="fcount" hidden></b>
-        </button>
-        <div id="fpop" class="fpop" role="group" aria-label="View settings" hidden>
-          <div class="fh">Swimlanes</div>
-          <select id="fl" aria-label="Swimlanes" title="Swimlanes: a band per project, epic, priority, area, status, stream or custom lane, the columns repeating inside each (HUB302)"><option value="">No lanes</option><option value="project">Lanes: project</option><option value="epic">Lanes: epic</option><option value="pri">Lanes: priority</option><option value="area">Lanes: area</option><option value="status">Lanes: status</option><option value="stream">Lanes: stream</option><option value="custom">Lanes: custom</option></select>
-          <div id="flopts" class="flopts" hidden></div>
-        </div>
-      </span>
     </div>
     <form class="setup" id="setup" hidden>
       <h2>Connect to the board</h2>
@@ -1413,22 +1402,37 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
         <button type="button" id="newbtn" class="fbtn fnew" title="Create a card, epic, theme or project"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>New</span></button>
         <button type="button" id="selbtn" class="fbtn fsel" aria-pressed="false" title="Select several cards to reorder or move them together"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.2 8.2l2 2 3.6-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Select</span></button>
       </div>
-      <button type="button" id="qbtn" class="fbtn fsrch" aria-label="Search" title="Search the cards (Ctrl+F)"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-      <div class="qfloat" id="qfloat" role="search" hidden>   <!-- HUB410: Ctrl+F reveals it; Enter / Shift+Enter step through the results -->
-        <span class="qwrap"><button type="button" class="qhide" id="qhide" aria-label="Hide search" title="Hide search"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><input id="q" type="search" placeholder="Search id, title, note…" aria-label="Search"><button type="button" class="qclr" id="qclr" aria-label="Clear search" title="Clear search" hidden>×</button></span>
+      <div class="qtools" id="qtools">   <!-- HUB961: the board toolbar, left to right: swimlanes (view settings), filters, find; the search box opens in place of find -->
+        <span class="fwrap">
+          <button type="button" id="fcols" class="fbtn" aria-haspopup="true" aria-expanded="false" title="View settings: swimlanes and which columns show">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2 4.5h12M2 11.5h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="11.5" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="sr">View settings</span><b id="fcount" class="fcount" hidden></b>
+          </button>
+          <div id="fpop" class="fpop" role="group" aria-label="View settings" hidden>
+            <div class="fh">Swimlanes</div>
+            <select id="fl" aria-label="Swimlanes" title="Swimlanes: a band per project, epic, priority, area, status, stream or custom lane, the columns repeating inside each (HUB302)"><option value="">No lanes</option><option value="project">Lanes: project</option><option value="epic">Lanes: epic</option><option value="pri">Lanes: priority</option><option value="area">Lanes: area</option><option value="status">Lanes: status</option><option value="stream">Lanes: stream</option><option value="custom">Lanes: custom</option></select>
+            <div id="flopts" class="flopts" hidden></div>
+          </div>
+        </span>
         <span class="qfilt">
-          <button type="button" class="qnav qfbtn" id="qffbtn" aria-label="Search filters" aria-haspopup="true" aria-expanded="false" title="Filter: open questions, blocked, waiting on, issue"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><b id="qffcount" class="fcount" hidden></b></button>
-          <div id="qffpop" class="fpop qfpop" role="group" aria-label="Search filters" hidden>
+          <button type="button" class="fbtn qfbtn" id="qffbtn" aria-label="Filters" aria-haspopup="true" aria-expanded="false" title="Filters: open questions, blocked, waiting on, issue, priority and type"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><b id="qffcount" class="fcount" hidden></b></button>
+          <div id="qffpop" class="fpop qfpop" role="group" aria-label="Filters" hidden>
             <div class="frow"><label><input type="checkbox" id="fq"> Open questions <b id="fqcount" class="fcount"></b></label></div>
             <div class="frow"><label title="Cards that cannot move forward"><input type="checkbox" id="fbl"> Blocked <b id="fblcount" class="fcount"></b></label></div>
             <div class="frow"><label title="Cards only delayed by another card, a decision or a step (HUB951)"><input type="checkbox" id="fwt"> Waiting on <b id="fwtcount" class="fcount"></b></label></div>
             <div class="frow"><label title="Cards not synced, refused by the board, or idle"><input type="checkbox" id="fx"> Issue <b id="fxcount" class="fcount"></b></label></div>
+            <select id="fp" aria-label="Priority filter"><option value="">All priorities</option><option value="P0">P0 Urgent</option><option value="1">P1 Critical</option><option value="2">P2 High</option><option value="3">P3 Normal</option><option value="4">P4 Low</option><option value="0">No priority</option></select>
+            <select id="fy" aria-label="Issue type filter"><option value="">All types</option></select>
           </div>
         </span>
-        <span class="qcount" id="qcount" aria-live="polite"></span>
-        <button type="button" class="qnav" id="qprev" aria-label="Previous result" title="Previous result (Shift+Enter)">&#9650;</button>
-        <button type="button" class="qnav" id="qnext" aria-label="Next result" title="Next result (Enter)">&#9660;</button>
-        <button type="button" class="qnav" id="qclose" aria-label="Close search" title="Close search (Esc)">&#10005;</button>
+        <button type="button" id="qbtn" class="fbtn fsrch" aria-label="Search" title="Search the cards (Ctrl+F)"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        <div class="qfloat" id="qfloat" role="search" hidden>   <!-- HUB410: Ctrl+F reveals it; Enter / Shift+Enter step through the results -->
+          <span class="qwrap"><button type="button" class="qhide" id="qhide" aria-label="Hide search" title="Hide search"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><input id="q" type="search" placeholder="Search id, title, note…" aria-label="Search"><button type="button" class="qclr" id="qclr" aria-label="Clear search" title="Clear search" hidden>×</button></span>
+          <span class="qcount" id="qcount" aria-live="polite"></span>
+          <button type="button" class="qnav" id="qprev" aria-label="Previous result" title="Previous result (Shift+Enter)">&#9650;</button>
+          <button type="button" class="qnav" id="qnext" aria-label="Next result" title="Next result (Enter)">&#9660;</button>
+          <button type="button" class="qnav" id="qclose" aria-label="Close search" title="Close search (Esc)">&#10005;</button>
+        </div>
       </div>
       <nav class="epics" id="epics" aria-label="Projects, themes and epics"></nav>
       <div class="eresize" id="eresize" role="separator" aria-orientation="vertical" aria-label="Width of the projects panel" tabindex="0" title="Drag to resize the projects panel (arrow keys too; double-click resets it)"></div>
@@ -3876,6 +3880,7 @@ function render(){
   const t = $("#tally"); t.textContent = "";
   if(loaded){
     const qs = all.filter(c => openQ(c) && c.col !== "park").length;   // Parked cards' questions are not counted (HUB112)
+    render.boardQs = qs;   // HUB961: read by a second press on the Board tab
     tabBadge("tab-board", "Board", qs);   // the cards with open questions: a red circle on the Board tab (the user, 2026-11-17)
   }
   markSyncTabs(); renderSyncOnly(); renderHealthBanner();   // HUB68: the count itself is the sync pill beside the checked time
@@ -3969,9 +3974,8 @@ function setNoEpic(p){ if(filt.e === NO_EPIC && (filt.xp || "") === p){ filt.e =
 function setTheme(t){ filt.t = t; if(filt.e === NO_EPIC){ filt.e = ""; filt.xp = ""; } else if(filt.e && epicTheme(filt.e)!==t) filt.e = ""; syncFilters(); }   // an epic of another theme, or Ungrouped, is dropped
 function setEpic(k){ filt.e = k; filt.xp = ""; if(k) filt.t = epicTheme(k); syncFilters(); }                        // an epic sets its theme
 function syncFilters(){ ls("kb.filters",filt); render(); }
-const FF_BOX = $("#ffpop"), FF_COUNT = $("#ffcount"), FF_SETTINGS = $("#fcols").closest(".fwrap");   // HUB409: kept here, put into the panel by renderEpics
-function FILTER_ICON(){ const n = document.createElementNS("http://www.w3.org/2000/svg", "svg"); n.setAttribute("viewBox","0 0 16 16"); n.setAttribute("width","15"); n.setAttribute("height","15"); n.setAttribute("aria-hidden","true");
-  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d","M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z"); p.setAttribute("fill","none"); p.setAttribute("stroke","currentColor"); p.setAttribute("stroke-width","1.5"); p.setAttribute("stroke-linejoin","round"); n.append(p); return n; }
+const FF_BOX = $("#ffpop");   // HUB409: kept here, put into the panel by renderEpics (HUB961: only Clear Filters; the other filters and the view settings are in the board toolbar)
+const PANEL_ICON = "\u{1F5C2}\uFE0F";   // HUB961 (mock-up HUB970): the Projects panel's symbol, the card index dividers
 // >>> panel-rules (tests/test_app.py runs this block)
 // HUB760: a theme's project: its own `project`, else that of its live epics (the HUB378 rule; with a project chosen
 // only its epics and those with none are looked at); "" = none known. `eps` = sortedEpics().
@@ -4001,11 +4005,11 @@ function renderEpics(all){
   const folded = !!filt.ecol;
   box.closest(".main").classList.toggle("ecol", folded);
   box.append(el("h2",{}, el("button",{type:"button", class:"ecbtn", "aria-expanded":String(!folded),
-      title: folded ? "Show the filters, projects and epics" : "Fold the filters to the side", "aria-label": folded ? "Show the filters, projects and epics" : "Fold the filters to the side",
-      onclick:()=>{ filt.ecol = !folded; ls("kb.filters", filt); render(); }}, FILTER_ICON()), el("span",{},"Filters"), FF_COUNT, FF_SETTINGS));   // HUB409: the pullout is a filter icon; the settings button sits at the right
+      title: folded ? "Show the projects, themes and epics" : "Fold the projects panel to the side", "aria-label": folded ? "Show the projects, themes and epics" : "Fold the projects panel to the side",
+      onclick:()=>{ filt.ecol = !folded; ls("kb.filters", filt); render(); }}, el("span",{class:"picon", "aria-hidden":"true"}, PANEL_ICON)), el("span",{},"Projects")));   // HUB961: the panel is Projects with the card index dividers
   if(!folded) box.append(FF_BOX);
   fillProjects();   // HUB148/HUB516: the switcher sits beside the title (placeProjSel); built whether the panel is folded or open
-  if(folded){ $("#bar").append(FF_BOX, FF_COUNT, FF_SETTINGS); box.scrollTop = 0; return; }   // folded: the controls wait in the hidden holder
+  if(folded){ $("#bar").append(FF_BOX); box.scrollTop = 0; return; }   // folded: the controls wait in the hidden holder
   // HUB188: an epic or a theme shows an edit icon that opens its editor (always, HUB1123; none when read-only)
   const editBtn = (kind, k, v) => readOnly ? null : el("button",{type:"button", class:"eedit", title:"Edit this " + kind,
       "aria-label":"Edit the " + kind + " " + (v.name || k), onclick:ev=>{ ev.stopPropagation(); openMetaEdit(kind, k); }}, "✎");
@@ -4084,9 +4088,9 @@ function qFold(){ qDrop(false); $("#qfloat").hidden = true; $("#qbtn").hidden = 
 function qOpen(){ const f = $("#qfloat"); f.hidden = false; $("#qbtn").hidden = true; $("#qbtn").classList.remove("on"); const q = $("#q"); q.focus(); q.select(); qUpdate(false); }
 function qCollapse(){ if($("#q").value) return; qFold(); }   // HUB500: a click outside folds the box back to its button; with a search text it stays open (HUB562)
 document.addEventListener("mousedown", ev=>{
-  if($("#qfloat").hidden) return;
   if(!ev.target.closest(".qfilt, #qprev, #qnext")) qDrop(false);   // the up / down arrows step through the ticked filters' cards
-  if(!ev.target.closest("#qfloat, #qbtn")) qCollapse();
+  if($("#qfloat").hidden) return;
+  if(!ev.target.closest("#qtools")) qCollapse();   // HUB961: the swimlanes and filter buttons beside the box keep it open
 });
 function qClose(){ const q = $("#q"); if(q.value){ q.value = ""; q.dispatchEvent(new Event("input")); } qFold(); }
 $("#q").addEventListener("input", e=>{ filt.q=e.target.value; qIdx = -1; $("#qclr").hidden = !filt.q; ls("kb.filters",filt); render(); qUpdate(false); });
@@ -4184,7 +4188,7 @@ for(const col of COLS){   // which columns show
   $("#fpop").append(el("label",{}, cb, " "+col.name));
 }
 fcount();
-// The board menu: View settings (#fcols / #fpop); the filters are the Filters panel (#ffpop, HUB409).
+// The board menu: View settings (#fcols / #fpop); the filters are the funnel's (#qffpop, HUB961), Clear Filters is in the Projects panel (#ffpop).
 const FMENUS = [["#fcols","#fpop"]];
 function closeFMenus(except){ for(const [b,p] of FMENUS) if(p!==except && !$(p).hidden){ $(p).hidden = true; $(b).setAttribute("aria-expanded","false"); } }
 for(const [b,p] of FMENUS) $(b).addEventListener("click", ev=>{ ev.stopPropagation(); closeFMenus(p); $(p).hidden = !$(p).hidden; $(b).setAttribute("aria-expanded", String(!$(p).hidden)); });
@@ -4194,12 +4198,12 @@ document.addEventListener("keydown", ev=>{ if(ev.key === "Escape") for(const [b,
 const FSTEP = {fq: ["Open questions", openQ], fbl: ["Blocked", cardBlocked], fwt: ["Waiting on", cardWaiting], fx: ["Issue", cardIssue]};
 function fstepCards(k){ return [...cards.values()].filter(c => inProject(c) && FSTEP[k][1](c)); }
 function ffcount(){   // HUB500: the counts leave out Parked and Done cards
-   const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); const b = $("#ffcount"); b.hidden = !n; b.textContent = n ? String(n) : "";
-   const m = (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.wt ? 1 : 0) + (filt.x ? 1 : 0) + (filt.dd > 0 ? 1 : 0), s = $("#qffcount");
+   const n = (filt.p!=="" && filt.p!=null ? 1 : 0) + (filt.y ? 1 : 0); for(const k of Object.keys(FSTEP)) $("#" + k + "count").textContent = String(fstepCards(k).filter(c => c.col !== "park" && c.col !== "done").length); 
+   const m = n + (filt.qo ? 1 : 0) + (filt.bl ? 1 : 0) + (filt.wt ? 1 : 0) + (filt.x ? 1 : 0) + (filt.dd > 0 ? 1 : 0), s = $("#qffcount");
    // HUB1166: a Projects tab figure's "Done in the last days" filter counts too
    s.hidden = !m; s.textContent = m ? String(m) : "";
-   $("#ffclr").disabled = !(n || m || filt.t || filt.e); }   // HUB759: nothing to clear
-$("#ffpop").addEventListener("change", ffcount); ffcount();
+   $("#ffclr").disabled = !(m || filt.t || filt.e); }   // HUB961: m counts priority and type too   // HUB759: nothing to clear
+$("#qffpop").addEventListener("change", ffcount); ffcount();   // HUB961: priority and type sit in the funnel
 // HUB759: Clear Filters: every filter but the search text, the project and the view settings
 $("#ffclr").addEventListener("click", ()=>{
   Object.assign(filt, {p:"", y:"", t:"", e:"", qo:false, qk:"", bl:false, wt:false, x:false, dd:0});   // HUB1166: qk, dd
@@ -9732,8 +9736,15 @@ function showTab(name, fromHash){
   renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); renderStreams(); renderPipelineHealth();
   if(tab === "board" && render.boardDirty) render();   // HUB460: the board was not drawn while another tab was shown
 }
+// HUB961: the Board tab pressed while the Board is shown turns the Open questions filter on when its red badge counts any
+// (only the notified cards show), and off again when it is on; with no badge and the filter off the press does nothing new
+function boardTabAgain(){
+  if(!filt.qo && !(render.boardQs > 0)) return;
+  filt.qo = !filt.qo; filt.qk = ""; $("#fq").checked = filt.qo;
+  ls("kb.filters", filt); qIdx = -1; render(); qUpdate(false); qBtnState(); ffcount();
+}
 for(const b of document.querySelectorAll("nav.tabs .tab")){
-  b.addEventListener("click", () => showTab(b.dataset.tab));
+  b.addEventListener("click", () => { if(b.dataset.tab === "board" && filt.tab === "board" && !$("#view-board").hidden) return boardTabAgain(); showTab(b.dataset.tab); });
   b.addEventListener("keydown", ev => {
     if(ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
     const next = TABS[(TABS.indexOf(b.dataset.tab) + (ev.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
