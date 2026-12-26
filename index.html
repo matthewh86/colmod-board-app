@@ -1873,7 +1873,7 @@ function changeSettled(id, ch, sent, exp){
   if(Array.isArray(exp.applied) && exp.applied.includes(id)) return "applied";
   // a queue order, a new or edited thing (HUB120, HUB188), an Exarch AI chat item or Lead state (HUB331) and what is set
   // on Exarch AI itself (exarch.on, .model, .plan, .chat) have no doc in the export to compare with: only `applied` settles them
-  const named = ["queue", "create", "edit", "item", "lead", "grouping", "reapply"].includes(f) || f.startsWith("exarch.") || f === "hibernate" || f === "streams.paused" || f.startsWith("streams.paused.");
+  const named = ["queue", "create", "edit", "item", "lead", "grouping", "reapply"].includes(f) || f.startsWith("exarch.") || f === "hibernate" || f === "overflow.openai.default" || f === "streams.paused" || f.startsWith("streams.paused.");
   if(!named && at > String(ch.ts || "")){   // an export made after the click that shows the same thing
     if(!doc) return "gone";
     if(f === "reopen"){
@@ -3020,11 +3020,11 @@ function openaiDefault(){   // the OpenAI default: the change on its way, else t
   for(const ch of changes.values()) if(ch.card === "hub" && ch.field === "overflow.openai.default") k = String(ch.value || "");
   return k;
 }
-function openaiNote(){   // the card view's OpenAI note (DEC-899: HUB1138 not built, so a pinned card spends only at the third step)
+function openaiNote(){   // the card view's OpenAI note (a pin spends while the plan has room, and while the cap has room)
   const o = openaiCredits();
   if(!openaiOn() || !o) return "OpenAI is off: a pinned card waits until it is on";
   const usd = n => Number(n || 0).toFixed(2).replace(/\.00$/, "");
-  return "Spends OpenAI credits: " + usd(o.left_usd) + " USD free of " + usd(o.cap_usd) + " this month, only once the plan and the Claude API credits are used up";
+  return "Spends OpenAI credits: " + usd(o.left_usd) + " USD free of " + usd(o.cap_usd) + " this month, whenever OpenAI is on and its monthly cap has room, even while the plan has room";
 }
 function defaultModel(){   // the Hub's default stream model: the change on its way, else the node's setting in the export
   let m = hubStatus && hubStatus.exarch && hubStatus.exarch.model;
