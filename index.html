@@ -5956,7 +5956,10 @@ function jobsRow(m){   // the Machines card's Jobs row: a switch, and a warning 
 // >>> health-rules (tests/test_app.py runs this block)
 const HEALTH_SEEN_MIN = 30;                     // a machine unseen for longer raises no banner (its figures are old)
 // the thresholds, as hub/node/health.py (tests/test_app.py checks they match): the tips and a warning without a limit
-const HEALTH_LIMIT = {commit: 0.80, pool: 8, tokens: 1000000, files: 3000000, gate: 2};
+const HEALTH_LIMIT = {commit: 0.80, pool: 32, tokens: 1000000, files: 3000000, gate: 2};
+// HUB1750: the pool warns on its projection (health.py WARN_H); a reboot between gates is advised only when the danger
+// level is REBOOT_H hours away or less, or a figure other than the pool warns
+const HEALTH_WARN_H = 24, REBOOT_H = 6;
 const HEALTH_GATE_MIN = 5;                      // passing hub suite runs needed for a baseline
 // HUB805: a run's type is its kind (release runs apart) and, after a colon, its card's project ("gate:CPM")
 const HEALTH_TYPE = {hub: "Hub suite", gate: "Card gate", suite: "Suite", "release-gate": "Release gate", "release-suite": "Release suite"};
@@ -5982,7 +5985,16 @@ function healthWarnText(w, h){   // a warning in words: the figure and its thres
     const c = hNum(h.commit_gb), l = hNum(h.limit_gb), share = v != null ? v : c != null && l ? c / l : null;
     return `commit ${c != null && l != null ? `${c.toFixed(1)} of ${l.toFixed(1)} GB, ` : ""}${share == null ? "?" : Math.round(share * 100)} % of the limit` + at(Math.round((lim == null ? HEALTH_LIMIT.commit : lim) * 100) + " % of the limit");
   }
-  if(w.key === "pool") return `kernel pool ${v == null ? "?" : v.toFixed(1)} GB, paged plus nonpaged` + at((lim == null ? HEALTH_LIMIT.pool : lim) + " GB");
+  if(w.key === "pool"){
+    const base = `kernel pool ${v == null ? "?" : v.toFixed(1)} GB, paged plus nonpaged`;
+    if(!("hours" in w)) return base + at((lim == null ? HEALTH_LIMIT.pool : lim) + " GB");   // a node from before HUB1750
+    const tags = Array.isArray(w.tags) ? w.tags.filter(t => Array.isArray(t) && typeof t[0] === "string" && hNum(t[1]) != null).slice(0, 3) : [];
+    const level = `${lim == null ? HEALTH_LIMIT.pool : lim} GB${w.assumed ? ", assumed: RAM size not read" : ""}`;
+    const rate = hNum(w.rate), hours = hNum(w.hours);
+    return base + (tags.length ? "; top tags " + tags.map(t => `${t[0]} ${(t[1] / 1024).toFixed(1)} GB`).join(", ") : "")
+      + (hours === 0 ? `; at the danger level (${level})` : rate == null || hours == null ? `; growth rate not known yet (danger level ${level})`
+        : `; growing ${rate.toFixed(1)} GB/h, about ${Math.round(hours)} h to the danger level (${level})`);
+  }
   if(w.key === "tokens") return `${v == null ? "?" : hCount(v)} Toke objects` + at(hCount(lim == null ? HEALTH_LIMIT.tokens : lim));
   if(w.key === "files") return `${v == null ? "?" : hCount(v)} File objects` + at(hCount(lim == null ? HEALTH_LIMIT.files : lim));
   if(w.key === "gate"){
@@ -5998,13 +6010,19 @@ function healthWarnings(machines, now){
   for(const m of Array.isArray(machines) ? machines : []){
     const h = healthOf(m), ws = healthWarns(h);
     if(!ws.length || !healthOnline(m, now)) continue;
-    out.push({machine: String(m.machine), items: ws.map(w => ({key: w.key, text: healthWarnText(w, h)}))});
+    out.push({machine: String(m.machine), items: ws.map(w => ({key: w.key, text: healthWarnText(w, h), w}))});
   }
   return out;
 }
-function healthAction(name){ return `Reboot ${name} between gates: wait until no job or suite runs on it, restart it, then start the node by hand.`; }
+// HUB1750: a pool warning alone advises a reboot only when its projection is REBOOT_H hours or less away (or a node from
+// before it, with no hours); otherwise it says how far away the danger level is
+function healthReboot(items){ return (items || []).some(i => !i.w || i.key !== "pool" || !("hours" in i.w) || (hNum(i.w.hours) != null && i.w.hours <= REBOOT_H)); }
+function healthAction(name, items){
+  if(items && !healthReboot(items)) return `No reboot needed yet: the danger level is more than ${REBOOT_H} h away at this rate; the warning goes when it is over ${HEALTH_WARN_H} h away.`;
+  return `Reboot ${name} between gates: wait until no job or suite runs on it, restart it, then start the node by hand.`;
+}
 function healthBannerLines(machines, now){   // one line a machine: its figures past their thresholds, then what to do
-  return healthWarnings(machines, now).map(x => `${x.machine}: ${x.items.map(i => i.text).join("; ")}. ${healthAction(x.machine)}`);
+  return healthWarnings(machines, now).map(x => `${x.machine}: ${x.items.map(i => i.text).join("; ")}. ${healthAction(x.machine, x.items)}`);
 }
 // the machine card's figures: [{label, value, warn, tip}]; null without health (an old node)
 function healthFigures(h, now){
@@ -6014,7 +6032,12 @@ function healthFigures(h, now){
   const c = hNum(h.commit_gb), l = hNum(h.limit_gb);
   add("Commit", c == null ? "-" : hGb(c) + (l ? ` of ${hGb(l)} (${Math.round(c / l * 100)} %)` : ""), "commit", `Warning at ${Math.round(HEALTH_LIMIT.commit * 100)} % of the commit limit`);
   const p = hNum(h.paged_gb), np = hNum(h.nonpaged_gb);
-  add("Kernel pool", p == null && np == null ? "-" : `paged ${hGb(p)}, nonpaged ${hGb(np)}`, "pool", `Warning at ${HEALTH_LIMIT.pool} GB paged plus nonpaged`);
+  const pj = h.pool && typeof h.pool === "object" ? h.pool : null, dl = pj && hNum(pj.danger) != null ? pj.danger : HEALTH_LIMIT.pool;
+  add("Kernel pool", p == null && np == null ? "-" : `paged ${hGb(p)}, nonpaged ${hGb(np)}`, "pool", pj ? `Warning when the projection reaches the danger level (${dl} GB) within ${HEALTH_WARN_H} h` : "Paged plus nonpaged kernel pool");
+  if(pj) add("Pool growth", hNum(pj.rate) == null ? "not known yet" : `${pj.rate.toFixed(1)} GB/h` + (hNum(pj.hours) != null ? `, ${pj.hours} h to ${dl} GB` : ", not growing"), "",
+    "The larger of the 3 hour and the 30 minute rate since the last reboot");
+  const tg = Array.isArray(h.pool_tags) ? h.pool_tags.filter(t => Array.isArray(t) && typeof t[0] === "string" && hNum(t[1]) != null) : [];
+  if(tg.length) add("Top pool tags", tg.slice(0, 3).map(t => `${t[0]} ${t[1].toFixed(1)} GB`).join(", "), "", "The kernel pool tags holding the most bytes");
   add("Toke objects", hNum(h.tokens) == null ? "-" : hCount(h.tokens), "tokens", `Warning at ${hCount(HEALTH_LIMIT.tokens)}`);
   add("File objects", hNum(h.files) == null ? "-" : hCount(h.files), "files", `Warning at ${hCount(HEALTH_LIMIT.files)}`);
   const boot = Date.parse(h.boot || "");
@@ -6043,6 +6066,18 @@ function healthSeries(d, keys){
 }
 const HEALTH_MEM = [["commit", "Commit", "--u-cpu"], ["limit", "Commit limit", "--muted"], ["paged", "Paged pool", "--u-mem"], ["nonpaged", "Nonpaged pool", "--u-games"]];
 const HEALTH_OBJ = [["tokens", "Toke", "--u-cpu"], ["files", "File", "--u-mem"]];
+// HUB1750: the load file's pooltags (per point {tag: GB} or null; one point in 15 minutes holds them): the series of the
+// HEALTH_TAGS_N largest tags at the newest point, as healthSeries gives them, with spec [[tag, tag, colour]]; null without
+const HEALTH_TAG_COLS = ["--u-cpu", "--u-mem", "--u-games", "--muted"], HEALTH_TAGS_N = HEALTH_TAG_COLS.length, HEALTH_TAG_GAP = 3;
+function healthTagSeries(d){
+  if(!d || !hNum(d.end) || !Array.isArray(d.pooltags)) return null;
+  const pts = d.pooltags, last = [...pts].reverse().find(p => p && typeof p === "object" && !Array.isArray(p));
+  if(!last) return null;
+  const names = Object.keys(last).filter(k => hNum(last[k]) != null).sort((a, b) => last[b] - last[a] || (a < b ? -1 : 1)).slice(0, HEALTH_TAGS_N);
+  const series = {};
+  for(const k of names) series[k] = pts.map(p => p && typeof p === "object" && hNum(p[k]) != null ? p[k] : null);
+  return {step: d.step || 300, end: d.end, len: pts.length, series, spec: names.map((k, i) => [k, k, HEALTH_TAG_COLS[i]])};
+}
 // the load file's gate runs, newest first: [{type, start (ms), seconds, passed, job, name, cards, tests, red}]; null for
 // a file without the list. HUB805: job, name (a release), cards and tests ({passed, total, unit, reused} or null) are
 // empty in a file from before them
@@ -6105,7 +6140,8 @@ function renderHealth(box, machine){   // a fault in a graph must never stop the
 }
 function hKey(c, kind){ const k = el("i",{class:"ukey" + (kind ? " " + kind : "")}); if(kind === "ring") k.style.borderColor = `var(${c})`; else k.style.background = `var(${c})`; return k; }
 function buildHealthLines(d, machine, w, kind){   // the memory (GB) or object count graph, in the usage graph's style
-  const spec = kind === "obj" ? HEALTH_OBJ : HEALTH_MEM, s = healthSeries(d, spec.map(x => x[0]));
+  const ts = kind === "tags" ? healthTagSeries(d) : null;   // HUB1750: the largest pool tags, in GB
+  const spec = kind === "tags" ? (ts ? ts.spec : []) : kind === "obj" ? HEALTH_OBJ : HEALTH_MEM, s = kind === "tags" ? ts : healthSeries(d, spec.map(x => x[0]));
   if(!s) return null;
   const fmt = kind === "obj" ? (v => hNum(v) == null ? "-" : hCount(v)) : hGb;
   const axis = kind === "obj" ? (v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + " M" : v >= 1e3 ? Math.round(v / 1e3) + " k" : String(Math.round(v))) : (v => (v >= 10 ? Math.round(v) : v.toFixed(1)) + "");
@@ -6117,7 +6153,7 @@ function buildHealthLines(d, machine, w, kind){   // the memory (GB) or object c
   const L = 40, R = 8, pw = w - L - R, T = 6, Hh = 100, H = T + Hh + 16, f = v => v.toFixed(1);
   const xt = t => L + pw * (Math.max(win.a, Math.min(win.b, t)) - win.a) / (win.b - win.a), xi = i => xt(t0 + (i + .5) * step);
   const y = v => T + Hh * (1 - Math.min(most, Math.max(0, v)) / most);
-  const what = kind === "obj" ? "kernel pool objects" : "memory in GB";
+  const what = kind === "obj" ? "kernel pool objects" : kind === "tags" ? "largest kernel pool tags in GB" : "memory in GB";
   const lastOf = a => { for(let i = a.length - 1; i >= 0; i--) if(a[i] != null) return a[i]; return null; };
   const peakOf = a => { const x = a.filter(v => v != null); return x.length ? Math.max(...x) : null; };
   const hours = Math.round((win.b - win.a) / 360000) / 10;
@@ -6127,7 +6163,8 @@ function buildHealthLines(d, machine, w, kind){   // the memory (GB) or object c
   for(const [x, label] of winTicks(win, xt, L, pw)) svg.append(sv("line",{x1:f(x), x2:f(x), y1:T, y2:T + Hh, stroke:"var(--line)", "stroke-width":1}), sv("text",{x:f(x), y:H - 3, "text-anchor":"middle"}, label));
   svg.append(...nowLine(win.a, win.b, 0, xt, L, pw, T, T + Hh));
   for(const x of ser){ let p = "", open = false;
-    x.v.forEach((v, i) => { if(v == null){ open = false; return; } p += (open ? "L" : "M") + f(xi(i)) + " " + f(y(v)) + (open ? "" : "h.01"); open = true; });
+    let gap = 0;   // HUB1750: tag points are 15 min apart: a gap of up to HEALTH_TAG_GAP points is joined, a longer one (the node off) is not
+    x.v.forEach((v, i) => { if(v == null){ gap++; open = open && kind === "tags" && gap <= HEALTH_TAG_GAP; return; } gap = 0; p += (open ? "L" : "M") + f(xi(i)) + " " + f(y(v)) + (open ? "" : "h.01"); open = true; });
     svg.append(sv("path",{d:p, fill:"none", stroke:`var(${x.col})`, "stroke-width":x.k === "limit" ? 1.5 : 2, "stroke-dasharray":x.k === "limit" ? "4 3" : null, "stroke-linejoin":"round", "stroke-linecap":"round"})); }
   const cross = sv("line",{x1:0, x2:0, y1:T, y2:T + Hh, stroke:"var(--muted)", "stroke-width":1, visibility:"hidden"});
   const dots = ser.map(x => sv("circle",{r:4, fill:`var(${x.col})`, stroke:"var(--surface)", "stroke-width":2, visibility:"hidden"}));
@@ -6135,9 +6172,14 @@ function buildHealthLines(d, machine, w, kind){   // the memory (GB) or object c
   const tipEl = el("div",{class:"utip", hidden:true});
   const hm = t => new Date(t).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}), day = t => new Date(t).toLocaleDateString([], {day:"numeric", month:"short"});
   let at = -1;
+  const tagHas = j => j >= 0 && j < n && ser.some(x => x.v[j] != null);   // HUB1750: the nearest tag point, first the way the keys move
+  const tagSnap = (i, dir) => { if(dir) for(let d = 0; d <= HEALTH_TAG_GAP; d++) if(tagHas(i + d * dir)) return i + d * dir;
+    for(let d = 0; d <= HEALTH_TAG_GAP; d++) for(const j of [i - d, i + d]) if(tagHas(j)) return j; return i; };
   const hide = () => { at = -1; tipEl.hidden = true; for(const e of [cross, ...dots]) e.setAttribute("visibility", "hidden"); };
   const show = i => {
+    const was = at;
     at = Math.min(n - 1, Math.max(0, i));
+    if(kind === "tags") at = tagSnap(at, was < 0 ? 0 : Math.sign(at - was));   // HUB1750: tag points are 15 min apart
     const x = xi(at), t = t0 + at * step;
     cross.setAttribute("x1", f(x)); cross.setAttribute("x2", f(x)); cross.setAttribute("visibility", "visible");
     ser.forEach((s2, j) => { const v = s2.v[at];
@@ -6149,7 +6191,7 @@ function buildHealthLines(d, machine, w, kind){   // the memory (GB) or object c
   };
   const point = ev => { const r = svg.getBoundingClientRect(); show(winIndex(ev.clientX - r.left, L, pw, win, t0, step)); };
   svg.addEventListener("pointermove", point); svg.addEventListener("pointerdown", point); svg.addEventListener("pointerleave", hide);
-  const title = kind === "obj" ? "Kernel pool objects" : "Memory (GB)";
+  const title = kind === "obj" ? "Kernel pool objects" : kind === "tags" ? "Pool tags (GB)" : "Memory (GB)";
   const plot = el("div",{class:"uplot", tabindex:"0", role:"group", "aria-label":title + " graph of " + machine + ": the left and right arrow keys read each point"}, svg, tipEl);
   plot.style.width = w + "px";
   plot.addEventListener("keydown", ev => { const to = {ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: n - 1}[ev.key];
@@ -6294,7 +6336,7 @@ function drawMachines(host){
       el("div",{class:"ubox", "data-machine":String(m.machine), hidden:true}),
       el("div",{class:"ubox tbox", "data-machine":String(m.machine), hidden:true}),
       el("div",{class:"cbox", "data-machine":String(m.machine), hidden:true}),   // HUB234: its sessions' context size
-      ...["mem", "obj", "gate"].map(k => el("div",{class:"hbox", "data-machine":String(m.machine), "data-kind":k, hidden:true}))));   // HUB794: memory, object counts, gate time
+      ...["mem", "obj", "tags", "gate"].map(k => el("div",{class:"hbox", "data-machine":String(m.machine), "data-kind":k, hidden:true}))));   // HUB794: memory, object counts, gate time; HUB1750: pool tags
     // HUB177: the span is chosen once for every graph here (it was on each token graph only)
     const span = (h, label) => { const b = el("button",{type:"button", class:"tmode" + (tokHours === h ? " on" : ""), "aria-pressed":String(tokHours === h)}, label);
       b.addEventListener("click", () => { if(tokHours !== h){ tokHours = h; renderStatus(); } }); return b; };
