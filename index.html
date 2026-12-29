@@ -517,6 +517,12 @@ ul.tasks li.done span:last-child{text-decoration:line-through; text-decoration-t
 .decs .ch button.pic{display:inline-flex; flex-direction:column; align-items:center; gap:4px; max-width:100%}
 .decs .ch button.pic img, .decs .qimg{display:block; max-width:100%; height:auto; image-rendering:pixelated; border-radius:4px; background:#000}
 .decs .qimg{margin:4px 0}
+.decs .qpics{display:flex; flex-wrap:wrap; gap:10px; margin:4px 0}
+.decs figure.qpic{margin:0; display:flex; flex-direction:column; align-items:center; gap:4px; max-width:100%}
+.decs figure.qpic img{display:block; max-width:min(100%,640px); height:auto; image-rendering:pixelated; border-radius:4px; background:#000; cursor:zoom-in}
+.decs figure.qpic figcaption{font-size:.9em; text-align:center; max-width:min(100%,640px)}
+.decs .ch .mch.pic{flex-direction:column; align-items:center; display:inline-flex; gap:4px; max-width:100%}
+.decs .ch .mch.pic img{display:block; max-width:100%; height:auto; image-rendering:pixelated; border-radius:4px; background:#000}
 .decs .snds{display:flex; flex-direction:column; gap:4px; margin:6px 0}
 .decs .snd{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .decs .snd audio{width:min(100%,360px); height:36px}
@@ -2684,6 +2690,13 @@ function cardTabsEl(c){
   return el("div",{class:"ctabrow", role:"tablist", "aria-label":"Card window"}, tab("card", "Card"), tab("decs", "Decisions", openDecCount(c)));   // HUB960: the open count, a yellow circle, on either tab
 }
 // a picture choice: the choice as it was, and under it a button that enlarges the picture without choosing it
+// HUB1919 (the user, 2026-12-29): a Decision's own pictures and mock-ups ({img, t}), each caption along its bottom
+function qPicsEl(o){
+  const ps = (Array.isArray(o && o.pics) ? o.pics : []).map(p => [p && mediaImg(p.img), p && p.t]).filter(x => x[0]);
+  if(!ps.length) return null;
+  return el("div",{class:"qpics"}, ...ps.map(([src, t]) => el("figure",{class:"qpic"},
+    pic(src, {class:"zoom", alt:t || "picture", loading:"lazy", tabindex:"0", title:"Click to enlarge"}), t ? el("figcaption",{}, t) : null)));
+}
 function zoomChoice(node, label){
   return el("div",{class:"chopt"}, node, el("button",{type:"button", class:"chzoom", title:"Enlarge picture", "aria-label":"Enlarge picture: " + label,
     onclick:ev=>{ ev.preventDefault(); ev.stopPropagation(); const im = node.querySelector("img"); if(im && (im.currentSrc || im.src)) viewImg(im.currentSrc || im.src, label); }}, "\u{1F50D} Zoom"),
@@ -2803,7 +2816,9 @@ function cardEl(c, full=false){
               onchange:ev=>{ const on = ev.target.checked, now = cur().filter(x=>x!==ch.v).concat(on ? [ch.v] : []);
                 const want = now.length ? now : (ansv(o.id+OTHER) ? "__other" : []);
                 edPut(c, "ans."+o.id, want, ans[o.id]); renderModal(); }});
-            const lab = el("label",{class:"mch"+(ch.rec?" rec":"")}, cb, src ? pic(src, {alt:label, loading:"lazy"}) : null, " ", label);
+            // HUB1919: a picture choice's label runs along the bottom of its picture, never beside it
+            const lab = src ? el("label",{class:"mch pic"+(ch.rec?" rec":"")}, pic(src, {alt:label, loading:"lazy"}), el("span",{}, cb, " ", label))
+                            : el("label",{class:"mch"+(ch.rec?" rec":"")}, cb, " ", label);
             row.append(src ? zoomChoice(lab, label) : lab);
           }
         } else
@@ -2830,7 +2845,7 @@ function cardEl(c, full=false){
         });
         const qsrc = mediaImg(o.img);   // e.g. the original, for comparison
         return el("div",{class:"dq"}, el("div",{class:"qt"}, didTag(o), linkify(o.q)), qsrc ? pic(qsrc, {class:"qimg zoom", alt:o.q, loading:"lazy", tabindex:"0", title:"Click to enlarge"}) : null,
-          soundsEl(o), row, other, ruleBox(c, o), o.hint?el("div",{class:"hint"},linkify(o.hint)):null);
+          qPicsEl(o), soundsEl(o), row, other, ruleBox(c, o), o.hint?el("div",{class:"hint"},linkify(o.hint)):null);
       };
       // open decisions in full; answered ones fold into "Earlier decisions" (question -> answer), with the full
       // controls one more click away under "Change an answer"
@@ -2861,7 +2876,7 @@ function cardEl(c, full=false){
         const ta = el("textarea",{id:tid, placeholder:"Your answer (kept until you Save)", onclick:ev=>ev.stopPropagation()});
         ta.value = ansv(x.id) || "";
         ta.addEventListener("input", ()=>edPut(c, "ans."+x.id, ta.value.trim() || null, ans[x.id]));
-        return el("div",{class:"dq"}, el("label",{class:"qt", for:tid}, didTag(x), linkify(x.q)), ta, ruleBox(c, x));
+        return el("div",{class:"dq"}, el("label",{class:"qt", for:tid}, didTag(x), linkify(x.q)), qPicsEl(x), ta, ruleBox(c, x));
       };
       const qDone = pastAtOpen(c, qs.map(x=>"q:"+x.id), k=>!!String(ans[k.slice(2)]||"").trim());
       for(const x of qs) if(!qDone("q:"+x.id)) box.append(qEl(x));
