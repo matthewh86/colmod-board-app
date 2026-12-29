@@ -2205,7 +2205,7 @@ function actSplit(t){
 // idle: a card in a working column with no activity for more than an hour (the board's rule, hub/pm/stages.py):
 // activity = an activity entry, a column move, an edit, or a job for the card (one queued or running = busy).
 // Worked out here from the data already read, so it is current without waiting for the board.
-const IDLE_MIN = 60, WORKING = ["prog", "built", "test"], JOB_BUSY = ["queued", "claimed", "running"];
+const IDLE_MIN = 60, WORKING = ["prog", "built", "test"], JOB_BUSY = ["queued", "claimed", "running", "held"];   // HUB1543: held by a jobs pause = not idle
 function quietMin(c, cols, limit){   // minutes since the card's last activity when over `limit`, else 0
   if(!cols.includes(c.col) || c.blk) return 0;         // a blocked card says why it waits: not idle
   let last = 0;
@@ -5763,7 +5763,7 @@ function tokHourlyMachine(m, h, w){   // one machine: a line per stream, its own
 }
 
 // ---------- machines, jobs and hub state (export/status.json, written by the primary node)
-const TONE = {online:"ok", idle:"ok", up:"ok", done:"ok", busy:"warn", working:"warn", running:"warn", claimed:"warn", queued:"warn",
+const TONE = {online:"ok", idle:"ok", up:"ok", done:"ok", busy:"warn", working:"warn", running:"warn", claimed:"warn", queued:"warn", held:"warn",
               offline:"bad", down:"bad", failed:"bad", lost:"bad", behind:"bad"};
 function stateEl(text){ return el("span",{class:"state " + (TONE[text] || "")}, text); }
 function agoEl(t, after){   // a time that counts on by itself (tickAgo), so the tab need not be rebuilt for it
@@ -7674,7 +7674,7 @@ function renderPaceTab(){
   });
 }
 function renderHubTab(){
-  rebuildPanel("hub", ["h", loaded, hubStatus && hubStatus.facts, hubStatus && hubStatus.jobs, cards.size, hubStatus && hubStatus.exarch && hubStatus.exarch.runs, readOnly, hubStatus && hubStatus.triage], host => {
+  rebuildPanel("hub", ["h", loaded, hubStatus && hubStatus.facts, hubStatus && hubStatus.jobs, hubStatus && hubStatus.usage && hubStatus.usage.jobs_paused, cards.size, hubStatus && hubStatus.exarch && hubStatus.exarch.runs, readOnly, hubStatus && hubStatus.triage], host => {
     const {facts, fact} = statusFacts();
     // the published App (this page) is behind the hub's own: the primary node publishes it by itself and says here
     // what stops it (T50)
@@ -7693,6 +7693,7 @@ function renderHubTab(){
     host.append(el("h2",{}, "Hub jobs"), el("p",{class:"note"}, "Jobs for a HUB card or for no card at all: the local LLM's summaries and a node's own settings changes (and syncs). Game jobs are on the Queues tab. "
       + (queued.length ? queued.length + " queued: " + queued.map(j => j.kind + (j.card ? " " + j.card : "")).join(", ") + " (the Queues tab orders them)."
       : "No hub job is queued.")));
+    jobsPausedLine(host);
     jobTables(host, hubJobs, {h: "h3", running: "Running hub jobs", finished: "Finished hub jobs"});
     host.append(el("h2",{}, "Exarch AI runs"), runsTable(exarchNow().runs));   // HUB332: the same table as the Sync popup's
     host.append(el("div",{class:"discon"}, el("button",{type:"button", class:"dangerbtn", id:"signout",
@@ -7960,19 +7961,36 @@ function cardCell(j){   // a job's card, with the card's title when the board ha
   const c = j.card && cards.get(j.card);
   return el("td",{}, j.card || "-", c && c.t ? el("small",{class:"jwhat"}, String(c.t).slice(0, 80)) : null);
 }
+// HUB1543: the jobs pause in words (the export's usage.jobs_paused {by, at, why}), "" while the jobs are not paused
+function jobsPausedText(u, when){
+  const p = u && u.jobs_paused;
+  if(!p || !p.at) return "";
+  return "Jobs are paused since " + when(p.at) + (p.by ? " by " + p.by : "") + (p.why ? ": " + p.why : "")
+    + ". No job starts; queued jobs keep their place and held jobs run again on resume.";
+}
+// the time a resumed job saved by keeping its checkpoint, "" for a job that saved none
+function jobSavedText(j){
+  const s = j && Number(j.time_saved_s);
+  return s > 0 ? "resumed, " + (s < 60 ? "under 1" : "about " + Math.round(s / 60)) + " min saved" : "";
+}
+function jobsPausedLine(host){   // the pause at the top of a jobs view, one small line
+  const t = jobsPausedText(hubStatus && hubStatus.usage, fmtTime);
+  if(t) host.append(el("p",{class:"note jobspaused"}, stateEl("held"), " " + t));
+}
 function jobTables(host, jobs, opts={}){   // Running and Finished lately, for the Queues tab and the Hub tab
-  const live = jobs.filter(j => j.state === "claimed" || j.state === "running");
+  const live = jobs.filter(j => ["claimed", "running", "held"].includes(j.state));
   host.append(el(opts.h || "h2",{}, opts.running || "Running"), live.length ? stTable(["State", "Machine", "Job", "Card", "Started", "Build", "Tests"], live.map(j => {
-    const t0 = Date.parse(j.claimed_at);
-    return el("tr",{}, el("td",{}, stateEl(j.state)), el("td",{}, j.machine || j.target || "-"),
+    const t0 = Date.parse(j.claimed_at), th = Date.parse(j.held_at);   // HUB1543: a held job shows its pause's age, not a running time
+    return el("tr",{}, el("td",{}, stateEl(j.state), j.pausing ? el("small",{class:"jid"}, "pausing after: " + j.pausing) : null), el("td",{}, j.machine || j.target || "-"),
       jobCell(j), cardCell(j),
-      el("td",{}, isNaN(t0) ? "-" : agoEl(t0, " ago")), el("td",{}, j.build || "-"), el("td",{}, j.tests || "-"));
+      j.state === "held" ? el("td",{}, isNaN(th) ? "held" : agoEl(th, " held"), j.held_step ? el("small",{class:"jid"}, "at step " + j.held_step) : null)
+        : el("td",{}, isNaN(t0) ? "-" : agoEl(t0, " ago")), el("td",{}, j.build || "-"), el("td",{}, j.tests || "-"));
   })) : el("p",{class:"note"}, "No job runs right now."));
-  const fin = jobs.filter(j => !["queued", "claimed", "running"].includes(j.state));
+  const fin = jobs.filter(j => !JOB_BUSY.includes(j.state));
   host.append(el(opts.h || "h2",{}, opts.finished || "Finished lately"), fin.length ? stTable(["State", "Machine", "Job", "Card", "Build", "Result"], fin.map(j =>
     el("tr",{}, el("td",{}, stateEl(j.state)), el("td",{}, j.machine || j.target || "-"),
       jobCell(j), cardCell(j),
-      el("td",{}, j.build || "-"), el("td",{}, j.result || "-")))) : el("p",{class:"note"}, "No finished jobs in the export."));
+      el("td",{}, j.build || "-"), el("td",{}, j.result || "-", jobSavedText(j) ? el("small",{class:"jid"}, jobSavedText(j)) : null)))) : el("p",{class:"note"}, "No finished jobs in the export."));
 }
 // drag and drop of the queued rows (the user, 2026-11-17, HUB94): press the grip and drag the row to its place; the
 // arrow buttons stay for the keyboard and a screen reader. The tab is not rebuilt while a row is held.
@@ -8004,7 +8022,7 @@ function qGripUp(ev, cancel){
 }
 function renderQueues(){
   if(qdrag) return;
-  rebuildPanel("queues", ["q", loaded, hubStatus && hubStatus.jobs, queuePending(), readOnly, connected(), cards.size], host => {
+  rebuildPanel("queues", ["q", loaded, hubStatus && hubStatus.jobs, hubStatus && hubStatus.usage && hubStatus.usage.jobs_paused, queuePending(), readOnly, connected(), cards.size], host => {
     const jobs = Array.isArray(hubStatus.jobs) ? hubStatus.jobs.filter(Boolean) : [];
     const {list, ranked} = queuedJobs();
     const can = connected() && !readOnly;
@@ -8019,6 +8037,7 @@ function renderQueues(){
       el("td",{}, j.target || "-"), cardCell(j),
       el("td",{}, (j.needs || []).join(", ") || "-"),
       el("td",{}, ranked.has(j.id) ? "placed" : "automatic")));
+    jobsPausedLine(host);
     host.append(el("h2",{}, "Queued"), el("p",{class:"note"},
       "Jobs start top first: the ones placed here go first, in this order, on whichever machine offers what each needs; "
       + "the rest follow in the automatic order (a release's jobs first, then the jobs of P0 and P1 cards, then the projects take turns). Drag a row by its grip, or use the arrows. "
