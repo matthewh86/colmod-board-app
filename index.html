@@ -6528,7 +6528,7 @@ function streamsPausePending(){
 }
 // HUB606: Hibernate: the hub pauses every project, its streams commit and hand back, handover notes are written and the
 // node stops itself. Card "hub", field "hibernate" (true only); the node's status carries usage.hibernate {requested,
-// state, detail} once it has the request. Starting the node by hand ends it (the project pauses stay as set).
+// state, detail} once it has the request. Starting the node by hand ends it (the pause stays until `hub.pausectl resume`).
 const HIBERNATE_STATES = {requested: "Hibernating: requested", draining: "Hibernating: waiting for builds and jobs to finish", handover: "Hibernating: writing handover notes",
   settling: "Hibernating: settling the board", stopping: "Hibernating: the node is stopping"};
 function hibernateNow(){
@@ -6545,9 +6545,9 @@ function hibernateButton(){
 }
 function hibernateNote(){
   const hb = hibernateNow();
-  if(!hb.on) return el("p",{class:"note hibnote"}, "Hibernate prepares everything for a shutdown: it pauses every project, asks running streams to commit and hand back, writes the handover notes and stops the node. Start the node by hand to continue.");
+  if(!hb.on) return el("p",{class:"note hibnote"}, "Hibernate prepares everything for a shutdown: it pauses every project, turns Exarch AI off, holds the queued jobs, asks running streams to commit and hand back, writes the handover notes and stops the node. Start the node by hand to continue, then run python -m hub.pausectl resume to undo the pause.");
   const st = hb.h && HIBERNATE_STATES[hb.h.state] || "Hibernating: requested";
-  return el("p",{class:"note hibnote", role:"status"}, st + (hb.h && hb.h.detail ? " (" + hb.h.detail + ")" : "") + ". Start the node by hand to end it; the paused projects stay paused until resumed.");
+  return el("p",{class:"note hibnote", role:"status"}, st + (hb.h && hb.h.detail ? " (" + hb.h.detail + ")" : "") + ". Start the node by hand to end it, then run python -m hub.pausectl resume: the projects, Exarch AI and the jobs stay paused until then.");
 }
 function hibernateConfirm(){
   if(readOnly){ toast("This view is read-only."); return; }
@@ -6560,11 +6560,12 @@ function hibernateConfirm(){
       el("p",{}, "This will:"),
       el("ul",{},
         el("li",{}, "pause every project, so no build or Lead wake starts"),
-        el("li",{}, "ask running streams to commit and hand back"),
-        el("li",{}, "let running jobs finish (queued jobs stay queued)"),
+        el("li",{}, "turn Exarch AI off"),
+        el("li",{}, "ask running streams to commit and hand back (a build still going after 10 minutes is stopped)"),
+        el("li",{}, "let running jobs finish (queued jobs stay queued, held until resume)"),
         el("li",{}, "write handover notes for every Lead and session"),
         el("li",{}, "stop the node once the board is clean")),
-      el("p",{class:"note"}, "Nothing starts again by itself: start the node by hand to continue, then resume the projects."),
+      el("p",{class:"note"}, "Nothing starts again by itself: start the node by hand to continue, then run python -m hub.pausectl resume. It restores the projects and Exarch AI and lets the queued jobs start again."),
       el("div",{class:"hibacts"}, cancel, ok)));
   document.body.append(ov); cancel.focus();
 }
