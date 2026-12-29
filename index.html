@@ -2728,6 +2728,7 @@ function cardEl(c, full=false){
     el("span",{class:"id"}, c._new ? "NEW" : c.id),
     artTool(c) ? el("span",{class:"lab arttool", title:ART_TOOL[artTool(c)][1]}, ART_TOOL[artTool(c)][0]) : null,
     ...devMarks(c),   // HUB733
+    c.col === "next" && c.roundsDue ? el("span",{class:"lab", title:"Its pre-mortem rounds run when it nears its build; no build starts before (rule 84)"}, String(c.roundsDue)) : null,   // HUB1922
     isPinned(c) ? el("span",{class:"lab pinned", title:"Pinned: placed by hand (" + String(c.hand_placed) + "); the hub never moves it"}, "📌 Pinned") : null,   // HUB678
     ...(full ? flags : []),
     staleMin(c) ? el("span",{class:"lab stale", title:"No update for "+staleMin(c)+" min"}, "Stale "+PROGRESS_STALE_MIN+"m ("+staleMin(c)+" min)") : null,
