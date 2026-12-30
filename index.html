@@ -8392,6 +8392,21 @@ function ganttPlan(list, now){
   return {items: out, busy, limit};
 }
 function ganttCards(){ return [...cards.values()].filter(c => GANTT_COLS.includes(c.col)); }
+// >>> gantt-kept (tests/test_app.py runs this block)
+// HUB1998: the plan is most of what a redraw costs (about 600 of 700 ms on 758 cards) and a fold, the scale, the filter
+// and the Releases button cannot change it: the last plan is used again while nothing it reads has changed. The cards
+// must be the same objects (the plan's items point at them) with the same values; a new status export plans again.
+let gKept = null;
+function ganttPlanKept(list, now){
+  const key = JSON.stringify([Math.floor(now / (5 * G_MIN)), usageNow().pace, String(gStreamLimit()), String(gCoordLimit()), hubLimits(), gOnePool(), gTopDown(),
+    list.map(c => [c.col, c.pri, c.rank, c.started, c.colSince, c.eta, c.estimate, c.blk, c.type, c.cat, c.art_tool, c.merge_wait, c.released, c.assigned, cardProject(c)])]);
+  const k = gKept;
+  if(k && k.key === key && k.status === hubStatus && k.list.length === list.length && k.list.every((c, i) => c === list[i])) return k.plan;
+  const plan = ganttPlan(list, now);
+  gKept = {key, status: hubStatus, list, plan};
+  return plan;
+}
+// <<< gantt-kept
 const gFold = new Set(ls("kb.gfold") || []);   // Gantt theme / epic rows folded away (HUB122, HUB123)
 // HUB159 / HUB197: the Gantt's own filter, one dropdown holding one tree: each project, under it its themes, under
 // each its epics (the theme-less ones under "No theme"), and the project's "Ungrouped" cards. A ticked node lets
@@ -8622,7 +8637,7 @@ function drawGantt(host){
   const old = host.querySelector(".gwrap"), keepX = old && old.dataset.scale === scaleKey ? old.scrollLeft : null;
   host.replaceChildren();
   if(!loaded){ host.append(el("p",{class:"note"}, "Loading…")); return; }
-  const plan = ganttPlan(list, now);
+  const plan = ganttPlanKept(list, now);
   const shownAll = [...plan.items.values(), ...past].filter(it => inProject(it.c) && gPass(it.c) && (gRel || it.kind !== "milestone"));
   const shown = shownAll;
   const planEnd = shown.reduce((m, it) => Math.max(m, it.e), now);
@@ -8997,7 +9012,7 @@ function drawStreams(host){
   const old = host.querySelector(".gwrap"), keepX = old && old.dataset.scale === scaleKey ? old.scrollLeft : null;
   host.replaceChildren();
   if(!loaded){ host.append(el("p",{class:"note"}, "Loading…")); return; }
-  const plan = ganttPlan(list, now);
+  const plan = ganttPlanKept(list, now);
   const items = [...plan.items.values()].filter(it => it.kind !== "milestone" && inProject(it.c));
   const rows = streamsModel(items, live, now, c => inProject(c), {project: cardProject, cardOf: id => cards.get(id) || null});
   const setScale = k => { filt.gscale = k; ls("kb.filters", filt); renderStreams(); };
