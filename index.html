@@ -441,6 +441,7 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .shsw[aria-pressed="true"]::after{content:"\2713"; position:absolute; top:-8px; right:-8px; width:16px; height:16px; border-radius:50%; background:var(--accent); color:var(--on-accent); font-size:.7rem; line-height:16px; text-align:center}
 .shsw.used::before{content:""; position:absolute; left:50%; bottom:3px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:currentColor}   /* HUB480: Public Sans, no display font; HUB1123: smaller than the project's name */
 .theme .eb{height:5px; background:var(--surface)}
+.epic.theme.tnoth{border-left-color:var(--muted)}   /* HUB949: a project's No theme entry, in the neutral colour */
 .tnone{font-size:.75rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 30px 0 2px}
 .ttw{position:absolute; top:5px; right:5px; width:22px; height:22px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; line-height:22px; cursor:pointer}
 .ttw:hover{background:var(--surface); color:var(--accent)}
@@ -2133,7 +2134,9 @@ function matchesWith(c, filt){
   if(filt.e === NO_EPIC){ if(c.epic || cardProject(c) !== (filt.xp || "")) return false; }   // HUB1041: a project's "Ungrouped" row
   else if(filt.e && (c.epic||"")!==filt.e) return false;
   if(filt.y && cardKind(c)!==(filt.y==="-" ? "" : filt.y)) return false;   // the issue type ("-": none)
-  if(filt.t && cardTheme(c)!==filt.t) return false;
+  const ntp = noThemeOf(filt.t);   // HUB949: a project's No theme entry: the cards of its epics with no theme
+  if(ntp !== null){ if(!c.epic || !epicNoThemeIn(c.epic, ntp)) return false; }
+  else if(filt.t && cardTheme(c)!==filt.t) return false;
   if(filt.qo && !openQ(c)) return false;
   if(filt.qo && filt.qk && (cardKind(c) === "Artwork") !== (filt.qk === "art")) return false;   // HUB1166: art sign-offs only, or the other questions only
   if(filt.bl && !cardBlocked(c)) return false;         // HUB494: the blocker on its own
@@ -3990,7 +3993,7 @@ function statKids(st, done){
 const NO_EPIC = "__noepic";
 function cardTheme(c){ return c.epic ? epicTheme(c.epic) : ""; }
 function setNoEpic(p){ if(filt.e === NO_EPIC && (filt.xp || "") === p){ filt.e = ""; filt.xp = ""; } else { filt.e = NO_EPIC; filt.xp = p; filt.t = ""; } syncFilters(); }
-function setTheme(t){ filt.t = t; if(filt.e === NO_EPIC){ filt.e = ""; filt.xp = ""; } else if(filt.e && epicTheme(filt.e)!==t) filt.e = ""; syncFilters(); }   // an epic of another theme, or Ungrouped, is dropped
+function setTheme(t){ filt.t = t; const np = noThemeOf(t); if(filt.e === NO_EPIC){ filt.e = ""; filt.xp = ""; } else if(filt.e && (np !== null ? !epicNoThemeIn(filt.e, np) : epicTheme(filt.e)!==t)) filt.e = ""; syncFilters(); }   // an epic of another theme, or Ungrouped, is dropped (HUB949: No theme keeps an unthemed epic of its project)
 function setEpic(k){ filt.e = k; filt.xp = ""; if(k) filt.t = epicTheme(k); syncFilters(); }                        // an epic sets its theme
 function syncFilters(){ ls("kb.filters",filt); render(); }
 const FF_BOX = $("#ffpop");   // HUB409: kept here, put into the panel by renderEpics (HUB961: only Clear Filters; the other filters and the view settings are in the board toolbar)
@@ -4004,19 +4007,44 @@ function themeProject(k, eps){
   for(const [ek, e] of eps) if(epicTheme(ek) === k && projects.has(e.project)) return e.project;
   return "";
 }
-// the panel's groups: each project (the chosen one only) with its themes, also when empty; then `rest`: the themes with
-// no project and the epics with no theme; `plain`: the epics when there are no themes at all
+// HUB949: a project's "No theme" entry filters by filt.t = NO_THEME + the project key; a theme key holds only a-z, 0-9
+// and "-" (hub/pm/projects.py KEY_RX), so no theme can ever equal it. noThemeOf: the project of such a value, else null
+const NO_THEME = "~notheme:";
+function noThemeOf(t){ return typeof t === "string" && t.startsWith(NO_THEME) ? t.slice(NO_THEME.length) : null; }
+function noThemeGone(t){ const p = noThemeOf(t); return p !== null && projects.size > 0 && (!projects.has(p) || !!filt.j && filt.j !== p
+  || epics.size > 0 && (!themes.size || ![...epics.keys()].some(k => epicNoThemeIn(k, p)))); }   // load(): its project is gone, another is chosen, or its entry is no longer drawn
+function epicNoThemeIn(k, p){ const e = epics.get(k); return !!e && !epicTheme(k) && e.project === p; }   // an epic of project p with no theme
+// the panel's groups: each project (the chosen one only) with its themes, also when empty, and (HUB949) its No theme
+// entry (`none`) holding its epics with no theme, when it has any; then `rest`: the themes with no project and the
+// epics with no theme and no known project; `plain`: the epics when there are no themes at all
 function panelGroups(noep){
   const eps = sortedEpics();
   const all = sortedThemes().map(([k, v]) => ({k, v, p: themeProject(k, eps), eps: eps.filter(([ek]) => epicTheme(ek) === k)}));
+  const unthemed = eps.filter(([ek]) => !epicTheme(ek));
+  const noneOf = p => { const l = themes.size ? unthemed.filter(([, e]) => e.project === p) : []; return l.length ? {k: NO_THEME + p, v: null, p, none: true, eps: l} : null; };
   // HUB1041: `noep` (project -> its cards with no epic) gives each project its "Ungrouped" count, never a theme's
-  const groups = projList().filter(([p]) => !filt.j || p === filt.j).map(([p, v]) => ({p, name: v.name || p, themes: all.filter(g => g.p === p), noep: noep.get(p) || 0}));
+  const groups = projList().filter(([p]) => !filt.j || p === filt.j).map(([p, v]) => ({p, name: v.name || p, themes: all.filter(g => g.p === p), none: noneOf(p), noep: noep.get(p) || 0}));
   const rest = all.filter(g => !g.p && (!filt.j || g.eps.length));
-  const loose = eps.filter(([ek]) => !epicTheme(ek));
+  const loose = unthemed.filter(([, e]) => !e.project || !projects.has(e.project));
   if(loose.length && themes.size) rest.push({k:"", v:null, eps:loose});
-  return {groups, rest, plain: themes.size ? [] : loose, noep: filt.j ? 0 : noep.get("") || 0};
+  return {groups, rest, plain: themes.size ? [] : unthemed, noep: filt.j ? 0 : noep.get("") || 0};
 }
 // <<< panel-rules
+// >>> move-rules (tests/test_app.py runs this block)
+// HUB949: the panel's ordering of one list of siblings (all projects, the themes of one project, the epics of one theme
+// or No theme entry): `items` = [[key, order]] in the order drawn, `dir` -1 (up) or +1 (down). The siblings are
+// numbered 0 to n-1 in the moved sequence; returns only the [key, order] pairs whose stored order differs (missing or
+// equal orders included), [] when nothing moves. Orders stay whole numbers 0 to 9999 (metaEditProblem): a sibling past
+// place 10000 gets none. (The Gantt's drag has its own rule, gReorder, HUB163.)
+function panelReorder(items, key, dir){
+  const l = (items || []).map(x => [x[0], x[1]]), i = l.findIndex(x => x[0] === key), j = i + dir;
+  if(i < 0 || (dir !== -1 && dir !== 1) || j < 0 || j >= l.length) return [];
+  [l[i], l[j]] = [l[j], l[i]];
+  const out = [];
+  l.forEach(([k, o], n) => { if(n <= 9999 && o !== n) out.push([k, n]); });
+  return out;
+}
+// <<< move-rules
 function renderEpics(all){
   const tally = epicTallies(all);
   const box = $("#epics"); const x = box.scrollTop, xl = box.scrollLeft; box.textContent = "";
@@ -4046,7 +4074,7 @@ function renderEpics(all){
   const addBtn = (text, kind, preset, title, cls, aria) => readOnly ? null
     : el("button",{type:"button", class:"eadd" + (cls ? " " + cls : ""), title, "aria-label":aria, onclick:ev=>{ ev.stopPropagation(); openNew(kind, preset); }}, text);
   const themeGroup = g => {
-    const ck = g.k || "-", isC = !!g.eps.length && tcollapsed.has(ck), hue = g.v ? g.v.hue : 210, nm = g.v ? g.v.name : "(no theme)";   // no epics, no fold arrow: never folded
+    const ck = g.k || "-", isC = !!g.eps.length && tcollapsed.has(ck), hue = g.v ? g.v.hue : 210, nm = g.v ? g.v.name : g.none ? "No theme" : "(no theme)";   // no epics, no fold arrow: never folded
     const sh = g.v ? shadeOf(g.v) : 0, [tec, teb] = g.v ? statKids(tally.get(tally.th, g.k), {kind:"theme", k:g.k}) : [];   // HUB1029: its shade, beside its figures
     const tog = el("button",{type:"button", class:"ttw", "aria-expanded":String(!isC), "aria-label":(isC?"Show":"Hide")+" the epics of "+nm,
       title:isC?"Show its epics":"Hide its epics", onclick:()=>{ isC ? tcollapsed.delete(ck) : tcollapsed.add(ck); ls("kb.tcollapsed",[...tcollapsed]); render(); }}, isC?"▸":"▾");
@@ -4054,19 +4082,25 @@ function renderEpics(all){
       ? el("button",{type:"button", class:"epic theme", style:"--h:"+hue, "aria-pressed":String(filt.t===g.k), title:((g.v.blurb||"")+" Click to filter by this theme.").trim(),
           onclick:()=>setTheme(filt.t===g.k ? "" : g.k)},
           el("span",{class:"tn"}, g.v.name), sh ? el("span",{class:"trow"}, tec, shadeStrip(g.v)) : tec, teb)
+      : g.none ? el("button",{type:"button", class:"epic theme tnoth", style:"--h:"+hue, "aria-pressed":String(filt.t===g.k),
+          title:"The epics of this project with no theme. Click to filter by them.", onclick:()=>setTheme(filt.t===g.k ? "" : g.k)},
+          el("span",{class:"tn"}, nm), ...statKids(noThemeStat(g.p)))   // HUB949: a project's No theme entry: its figures summed over its epics; no edit icon, no Add Epic
       : el("div",{class:"tnone"}, nm);
     const tkids = g.eps.map(([k,v])=>epicBtn(k,v));
     const epicAdd = g.v && !isC ? addBtn("+", "epic", {nTheme: g.k}, "Add an epic to the theme " + nm, "tadd", "Add Epic to the theme " + nm) : null;   // HUB948/HUB1123: a "+" in the theme's tab, beside its Edit and fold arrow; none while its epics are hidden
-    return el("div",{class:"tgroup"+(isC?" collapsed":""), style:"--h:"+hue + (sh ? "; --shl:var(--sh" + sh + ")" : ""), role:"group", "aria-label":g.v ? "Theme "+nm : "Epics with no theme"},
+    return el("div",{class:"tgroup"+(isC?" collapsed":""), style:"--h:"+hue + (sh ? "; --shl:var(--sh" + sh + ")" : ""), role:"group", "aria-label":g.v ? "Theme "+nm : g.none ? "No theme of " + projName(g.p) : "Epics with no theme"},
       el("div",{class:"thead"}, head, g.v ? editBtn("theme", g.k, g.v) : null, g.eps.length ? tog : null, epicAdd),
       tkids.length ? el("div",{class:"tepics"}, ...tkids) : null);   // HUB382: no empty .tepics (an empty grid row still took the 6px gap)
   };
+  // HUB949: a No theme row's figures: every epic its filter shows (epicNoThemeIn), retired ones too
+  const noThemeStat = p => { const s = {n:0, done:0, open:0}; for(const k of epics.keys()){ if(!epicNoThemeIn(k, p)) continue; const t = tally.get(tally.ep, k); s.n += t.n; s.done += t.done; s.open += t.open; }
+    return Object.assign(s, {pct: s.n ? Math.round(100 * s.done / s.n) : 0}); };
   const panel = panelGroups(tally.noep);
   for(const pg of panel.groups)
     box.append(el("div",{class:"pgroup", role:"group", "aria-label":"Project " + pg.name},
       ...[el("div",{class:"phead"}, el("div",{class:"pname"}, pg.name),
           addBtn("Add Theme", "theme", {nProj: pg.p}, "Add a theme to the project " + pg.name)),   // HUB948: beside the project's name
-        ...pg.themes.map(themeGroup), noEpicBtn(pg.p, pg.noep)].filter(Boolean)));
+        ...pg.themes.map(themeGroup), pg.none ? themeGroup(pg.none) : null, noEpicBtn(pg.p, pg.noep)].filter(Boolean)));   // HUB949: its No theme entry after its themes
   for(const g of panel.rest) box.append(themeGroup(g));
   if(panel.noep) box.append(noEpicBtn("", panel.noep));   // cards whose project is not known
   for(const [k,v] of panel.plain) box.append(epicBtn(k,v));   // no themes: the plain list
@@ -4233,7 +4267,8 @@ $("#ffclr").addEventListener("click", ()=>{
 function setProject(j){   // the project switcher; an epic or a theme of another project is dropped
   filt.j = j;
   if(filt.e && !epicInProject(filt.e)) filt.e = "";
-  if(filt.t && j && !sortedEpics().some(([k])=>epicTheme(k)===filt.t) && themes.get(filt.t)?.project !== j) filt.t = "";
+  if(noThemeOf(filt.t) !== null){ if(j && noThemeOf(filt.t) !== j) filt.t = ""; }   // HUB949: another project's No theme entry is dropped
+  else if(filt.t && j && !sortedEpics().some(([k])=>epicTheme(k)===filt.t) && themes.get(filt.t)?.project !== j) filt.t = "";
   syncFilters();
 }
 let projSel = null, projEditBtn = null;   // the project switcher, at the top of the Projects panel (the user, 2026-11-17)
@@ -10016,7 +10051,7 @@ async function load(sha){
     ARCH.items = (Array.isArray(data.archive) ? data.archive : []).filter(r => Array.isArray(r) && !raw.has(r[0]))
       .map(r => ({id: String(r[0]), col: r[1], epic: r[2], tri: r[3], pri: r[4], arch: true}));
     ARCH.ids = new Set((Array.isArray(data.archive) ? data.archive : []).filter(Array.isArray).map(r => String(r[0])));   // HUB565: links to them open them
-    if (filt.t && themes.size && !themes.has(filt.t)){ filt.t = ""; ls("kb.filters", filt); }   // a remembered theme that is gone
+    if (noThemeOf(filt.t) !== null ? noThemeGone(filt.t) : filt.t && themes.size && !themes.has(filt.t)){ filt.t = ""; ls("kb.filters", filt); }   // a remembered theme that is gone (HUB949: a No theme entry's project)
     if (filt.e && filt.e !== NO_EPIC && epics.size && !epics.has(filt.e)){ filt.e = ""; ls("kb.filters", filt); }
     have.board = sh && sh.board;
   }
