@@ -522,6 +522,11 @@ ul.tasks li.done span:last-child{text-decoration:line-through; text-decoration-t
 .decs figure.qpic{margin:0; display:flex; flex-direction:column; align-items:center; gap:4px; max-width:100%}
 .decs figure.qpic img{display:block; max-width:min(100%,640px); height:auto; image-rendering:pixelated; border-radius:4px; background:#000; cursor:zoom-in}
 .decs figure.qpic figcaption{font-size:.9em; text-align:center; max-width:min(100%,640px)}
+/* HUB1985: on the Decisions tab each question's pictures are small thumbnails in a wrapping row, enlarged on a click */
+.dqpics .qpics, #decisions .decs .qpics{display:flex; flex-wrap:wrap; gap:6px; margin:4px 0}
+.dqpics figure.qpic, #decisions .decs figure.qpic{margin:0; display:flex; flex-direction:column; align-items:center; gap:2px; max-width:160px}
+.dqpics figure.qpic img, #decisions .decs figure.qpic img{display:block; max-width:160px; max-height:120px; height:auto; image-rendering:pixelated; border-radius:4px; background:#000; cursor:zoom-in}
+.dqpics figure.qpic figcaption, #decisions .decs figure.qpic figcaption{font-size:.8em; text-align:center; max-width:160px}
 .decs .ch .mch.pic{flex-direction:column; align-items:center; display:inline-flex; gap:4px; max-width:100%}
 .decs .ch .mch.pic img{display:block; max-width:100%; height:auto; image-rendering:pixelated; border-radius:4px; background:#000}
 .decs .snds{display:flex; flex-direction:column; gap:4px; margin:6px 0}
@@ -2699,8 +2704,9 @@ function cardTabsEl(c){
 function qPicsEl(o){
   const ps = (Array.isArray(o && o.pics) ? o.pics : []).map(p => [p && mediaImg(p.img), p && p.t]).filter(x => x[0]);
   if(!ps.length) return null;
+  const did = o && o.did ? o.did + ": " : "";   // HUB1985: each picture names the Decision it belongs to
   return el("div",{class:"qpics"}, ...ps.map(([src, t]) => el("figure",{class:"qpic"},
-    pic(src, {class:"zoom", alt:t || "picture", loading:"lazy", tabindex:"0", title:"Click to enlarge"}), t ? el("figcaption",{}, t) : null)));
+    pic(src, {class:"zoom", alt:did + (t || "picture"), loading:"lazy", tabindex:"0", title:did + "Click to enlarge"}), t ? el("figcaption",{}, t) : null)));
 }
 function zoomChoice(node, label){
   return el("div",{class:"chopt"}, node, el("button",{type:"button", class:"chzoom", title:"Enlarge picture", "aria-label":"Enlarge picture: " + label,
@@ -9599,6 +9605,15 @@ function openQuestions(c){
   if(!out.length && openQ(c) && c.q) out.push(c.q);
   return out;
 }
+// HUB1985: the same open questions as objects (each with its did and pics), for the rows that draw a question's
+// pictures beside it; openQuestions keeps the text strings for its other callers
+function openQuestionObjs(c){
+  const a = c.ans || {}, out = [];
+  for(const o of Array.isArray(c.opts) ? c.opts : []) if(o && o.id && !a[o.id]) out.push(o);
+  if(c.col !== "done") for(const x of qList(c)) if(!String(a[x.id]||"").trim()) out.push(x);
+  if(!out.length && openQ(c) && c.q) out.push({q: c.q});
+  return out;
+}
 // HUB777: every decision has an id (DEC-<n>, each exported question's `did`) to name it by in chat; an answer a
 // session recorded from chat, or a question it withdrew, says so (the question's `answered` / `withdrawn`)
 function didPre(o){ return o && o.did ? o.did + " · " : ""; }
@@ -9676,12 +9691,12 @@ function sessEl(doc){
     other.value = a[o.id+OTHER] || "";
     other.addEventListener("blur", ()=>{ const v = other.value.trim(); if(!v || v === String(a[o.id+OTHER]||"")) return;
       change(doc, "ans." + o.id + OTHER, v); sessAnswer(doc, o.id, "__other"); });
-    box.append(el("div",{class:"dq"}, el("div",{class:"qt"}, "❓ ", didTag(o), linkify(o.q)), soundsEl(o), row, other, o.hint ? el("div",{class:"hint"}, linkify(o.hint)) : null));
+    box.append(el("div",{class:"dq"}, el("div",{class:"qt"}, "❓ ", didTag(o), linkify(o.q)), qPicsEl(o), soundsEl(o), row, other, o.hint ? el("div",{class:"hint"}, linkify(o.hint)) : null));
   }
   for(const x of qs){
     const ta = el("textarea",{placeholder:"Your answer (saved when you leave the field)", "aria-label":"Answer: "+x.q});
     ta.addEventListener("blur", ()=>{ const v = ta.value.trim(); if(v) sessAnswer(doc, x.id, v); });
-    box.append(el("div",{class:"dq"}, el("div",{class:"qt"}, "❓ ", didTag(x), linkify(x.q)), ta));
+    box.append(el("div",{class:"dq"}, el("div",{class:"qt"}, "❓ ", didTag(x), linkify(x.q)), qPicsEl(x), ta));
   }
   return box;
 }
@@ -9725,7 +9740,7 @@ function drawDecisions(){
   // The page checks for changes in the background: the tab is only rebuilt when what it shows has changed, never
   // while an answer is being typed in it, and it keeps its place on the page (it used to jump on every refresh).
   const sig = JSON.stringify([filt.j, readOnly, nMan, finds.map(f => [f.id, f.text, f.since]), hubStatus && hubStatus.triage ? [hubStatus.triage.unpushed, hubStatus.triage.privacy, hubStatus.triage.results] : null, sess.map(d => [d.id, d.opts, d.qs, sessAns(d)]), [...sessDocs.values()].map(d => [d.id, sessAns(d)]),
-    all.map(c => [c.id, c.col, c.pri, c.t, openQuestions(c)]), [...cards.values()].filter(c => c.blk).map(c => [c.id, c.col, c.blk]), [...cards.values()].filter(c => cardSteps(c).length).map(c => [c.id, c.t, cardSteps(c), c.steps_done]),
+    all.map(c => [c.id, c.col, c.pri, c.t, openQuestions(c), openQuestionObjs(c).map(o => [o.did, o.pics])]), [...cards.values()].filter(c => c.blk).map(c => [c.id, c.col, c.blk]), [...cards.values()].filter(c => cardSteps(c).length).map(c => [c.id, c.t, cardSteps(c), c.steps_done]),
     [...cards.values()].filter(c => c.opts || c.qs).map(c => [c.id, c.ans, c.answer_rules]), [...changes.keys()].map(k => [k, sentAt.has(k)])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
   const ae = document.activeElement;
@@ -9844,7 +9859,8 @@ function cardDecisionsEl(list){
     el("tr",{}, el("th",{},"Card"), el("th",{},"Decision"), el("th",{},"Blocks"), el("th",{},"Column")),
     ...decisionOrder(list).map(c => el("tr",{},
       el("td",{}, el("button",{type:"button", title:"Open "+c.id+" to answer", onclick:()=>openCard(c.id, "decs")}, c.id+(c.pri?" · "+PRI[c.pri]:"")), el("br"), el("small",{}, c.t||"")),
-      el("td",{}, ...(openQuestions(c).length ? openQuestions(c) : ["(open the card)"]).map(q => el("div",{}, "❓ ", ...didLinks(q)))),
+      el("td",{class:"dqpics"}, ...(openQuestionObjs(c).length ? openQuestionObjs(c).map(o => el("div",{}, "❓ ", didTag(o), ...linkify(o.q || o.id), qPicsEl(o)))
+        : [el("div",{}, "❓ (open the card)")])),   // HUB1985: each question's own pictures under it, small, enlarged on a click
       el("td",{class:"blocks"}, decBlocks(c).text),
       el("td",{}, COL_NAME[c.col] || c.col || ""))))));
 }
