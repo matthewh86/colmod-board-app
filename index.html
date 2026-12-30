@@ -2144,8 +2144,10 @@ function matchesWith(c, filt){
   return true;
 }
 // the Board search's test (HUB563: the custom swimlanes' queries use it too): the text in the card's id, title, status, notes, area, epic, theme or questions
+function eidMatch(c, w){ const e = epics.get(c.epic)?.eid; return !!e && String(e).toLowerCase() === w; }   // HUB597: an epic's ID finds its cards, as a whole word (EPIC-01 never finds EPIC-010), compared as plain text
 function textMatch(c, q){
   const s = String(q || "").trim().toLowerCase(); if(!s) return true;
+  if(eidMatch(c, s)) return true;
   return [c.id,c.t,c.st,c.q,c.un,c.d,c.cat,areas.get(c.cat)?.name,c.blk,epics.get(c.epic)?.name,themes.get(epicTheme(c.epic))?.name,
     ...(Array.isArray(c.opts)?c.opts:[]).map(o=>o&&o.q), ...qList(c).map(x=>x.q)].some(x=>x&&String(x).toLowerCase().includes(s));
 }
@@ -2771,7 +2773,7 @@ function cardEl(c, full=false){
     const ownTh = moved ? "" : epicTheme(c.epic);   // HUB303: only epics of the card's theme (a card without a theme, or one changing its project, may take any)
     const eps = projEpics(projV).filter(([k,v]) => !ownTh || k === epV || epicTheme(k) === ownTh);   // HUB350: never another project's
     if(epP && !eps.some(([k]) => k === epV)) eps.unshift([epV, epP]);   // the card's own, also when retired
-    for(const [k,v] of eps) es.append(el("option",{value:k, selected:k===epV}, (moved && themes.get(epicTheme(k))?.name ? themes.get(epicTheme(k)).name + " · " : "") + v.name));
+    for(const [k,v] of eps) es.append(el("option",{value:k, selected:k===epV}, (moved && themes.get(epicTheme(k))?.name ? themes.get(epicTheme(k)).name + " · " : "") + epicLabel(k)));
     const ps = el("select",{id:"card-project", "aria-label":"Project of "+c.id, onclick:ev=>ev.stopPropagation(), onchange:ev=>pickProject(c, ev.target.value)});
     if(!projects.has(projV)) ps.append(el("option",{value:"", selected:true, disabled:true}, projName(projV)));
     for(const [k, p] of projList()) ps.append(el("option",{value:k, selected:k===projV}, p.name || k));
@@ -2785,12 +2787,12 @@ function cardEl(c, full=false){
       ? el("span",{class:"epedit", onclick:ev=>ev.stopPropagation()}, es, " ",
           el("button",{type:"button", class:"prim epsave", title:"Send this epic change to the board", onclick:ev=>{ ev.stopPropagation(); if(es.value){ edPut(c, "epic", es.value, c.epic); EPIC_EDIT = null; edSave(); renderModal(); } else { EPIC_EDIT = null; renderModal(); } }}, "Save"), " ",
           el("button",{type:"button", class:"epcancel", onclick:ev=>{ ev.stopPropagation(); EPIC_EDIT = null; if(EDIT.id === c.id) EDIT.v.delete("epic"); renderModal(); }}, "Cancel"))
-      : el("span",{class:"epshow"}, el("button",{type:"button", class:"chip epchip", style:"--h:"+epHue, title:(epP && epP.blurb ? epP.blurb + " " : "") + "(click to change the epic)", "aria-label":"Change the epic of "+c.id, onclick:ev=>{ ev.stopPropagation(); EPIC_EDIT = c.id; renderModal(); }}, epP ? epP.name : noEp));   // HUB947: the pill itself opens the select (the edit icon is gone)
+      : el("span",{class:"epshow"}, el("button",{type:"button", class:"chip epchip", style:"--h:"+epHue, title:(epP && epP.blurb ? epP.blurb + " " : "") + "(click to change the epic)", "aria-label":"Change the epic of "+c.id, onclick:ev=>{ ev.stopPropagation(); EPIC_EDIT = c.id; renderModal(); }}, epP ? epicLabel(epV) : noEp));   // HUB947: the pill itself opens the select (the edit icon is gone)
     e.append(el("div",{class:"eprow"}, pchip, pchip ? " " : null, tpath2, epPart,
       epP && !editing ? el("button",{type:"button", class:"eplink", title:"Open this epic and its cards", onclick:ev=>{ ev.stopPropagation(); showEpic(epV); }}, "Open epic ›") : null,
       notes.length ? el("div",{class:"projnote", role:"status"}, notes.join(" ")) : null));
-  } else if(ep) e.append(el("div",{}, tpath, full ? el("button",{type:"button", class:"chip eplink", style:"--h:"+ep.hue, title:(ep.blurb||"")+" (open this epic and its cards)", onclick:ev=>{ ev.stopPropagation(); showEpic(c.epic); }}, ep.name)
-    : el("span",{class:"chip", style:"--h:"+ep.hue, title:ep.blurb||""}, ep.name)));
+  } else if(ep) e.append(el("div",{}, tpath, full ? el("button",{type:"button", class:"chip eplink", style:"--h:"+ep.hue, title:(ep.blurb||"")+" (open this epic and its cards)", onclick:ev=>{ ev.stopPropagation(); showEpic(c.epic); }}, epicLabel(c.epic))
+    : el("span",{class:"chip", style:"--h:"+ep.hue, title:ep.blurb||""}, epicLabel(c.epic))));
   else if(c.adhoc === true) e.append(el("div",{}, el("span",{class:"chip", style:"--h:0", title:"Ad hoc: outside any epic (HUB170)"}, "Ad hoc")));
   if(c.st && full) e.append(el("div",{class:"st"}, linkify(c.st)));   // board cards stay short: details in the card window
   if(c.link && /^https:\/\/[\w.-]+\//.test(c.link))        // the change-log entry for this card
@@ -3179,7 +3181,7 @@ function edDiff(c){   // [{field, was, now}] for each unsaved change
   const opts = Array.isArray(c.opts) ? c.opts : [], qs = qList(c);
   const show = (key, v) => {
     if(v == null || v === "" || (Array.isArray(v) && !v.length)) return "(none)";
-    if(key === "epic") return epics.get(v)?.name || v;
+    if(key === "epic"){ const ev = epics.get(v); return ev ? (ev.eid ? ev.eid + " " : "") + (ev.name || v) : v; }   // HUB597
     if(key === "project") return projects.get(v)?.name || v;
     if(key === "type" || key === "tri") return v;
     if(key === "comment") return edShort(v);
@@ -3298,7 +3300,7 @@ function doneViewEl(d){
     el("h4",{}, "Completed cards (" + list.length + ")"));
   const ul = el("ul",{class:"ekids"});
   for(const c of list){
-    const meta = ["Done", c.arch ? "archived" : "", c.ended ? fmtTime(String(c.ended)) : "", d.kind === "theme" && epics.get(c.epic) ? epics.get(c.epic).name : ""].filter(Boolean).join(" · ");
+    const meta = ["Done", c.arch ? "archived" : "", c.ended ? fmtTime(String(c.ended)) : "", d.kind === "theme" && epics.get(c.epic) ? epicLabel(c.epic) : ""].filter(Boolean).join(" · ");
     ul.append(el("li",{}, el("button",{type:"button", class:"ekid", "data-id":c.id, onclick:()=>{ openDone = null; openEpic = null; openCard(String(c.id)); }},
       el("b",{}, c.id), el("span",{class:"kt"}, c.t || (archState === "loading" ? "…" : "")), el("span",{class:"km"}, meta))));
   }
@@ -3312,7 +3314,7 @@ function epicViewEl(k){
   const st = cardStats([...cards.values(), ...ARCH.items], c => c.epic === k && countsForEpic(c));   // HUB1041: the archive too, as the panel and its done list
   const view = el("div",{class:"epview", style:"--h:"+ep.hue},
     el("div",{}, el("span",{class:"chip", style:"--h:"+ep.hue}, "Epic")),
-    el("h3",{class:"t"}, ep.name),
+    el("h3",{class:"t"}, epicLabel(k)),
     el("div",{class:"st"}, el("b",{}, "Theme: "), th ? th.name : "(none)", "  ", el("b",{}, "Project: "), proj ? (proj.name || ep.project) : (ep.project || "(none)")),
     ep.blurb ? el("div",{class:"st"}, linkify(ep.blurb)) : null,
     el("div",{class:"estat"}, ...statKids(st, {kind:"epic", k})),
@@ -3413,7 +3415,7 @@ function renderModal(){
   openDone = null;
   if(!c && !openId && openEpic && epics.has(openEpic)){   // HUB950: an epic opened from the top search with no card open: its view alone, no Back button
     box.textContent = "";
-    box.append(el("div",{class:"mpanel epopen", role:"dialog", "aria-modal":"true", "aria-label":"Epic " + epics.get(openEpic).name, "data-id":"epic:" + openEpic},
+    box.append(el("div",{class:"mpanel epopen", role:"dialog", "aria-modal":"true", "aria-label":"Epic " + epicLabel(openEpic), "data-id":"epic:" + openEpic},
       el("div",{class:"mhead"}, el("button",{type:"button", class:"mclose", "aria-label":"Close", onclick:closeCard}, "Close")), epicViewEl(openEpic)));
     box.hidden = false; document.body.classList.add("modal-open"); return;
   }
@@ -3712,7 +3714,7 @@ function laneName(f, k){
   if(f === "stream") return k || "No stream";
   if(f === "status") return STATUS_LANE[k] || k;
   if(f === "custom"){ if(k === LANE_OTHER) return "Everything else"; const x = laneCfg.custom[Number(k.slice(1))]; return x ? (x.name.trim() || x.q.trim() || "Lane") : k; }
-  return k ? (epics.get(k)?.name || k) : "Ungrouped";
+  return k ? epicLabel(k) : "Ungrouped";
 }
 function laneColour(f, k){
   if(f === "pri") return ({"P0":"var(--p0)", "1":"var(--p1)", "2":"var(--p2)", "3":"var(--p3)", "4":"var(--p4)"})[k] || "var(--muted)";
@@ -3804,7 +3806,7 @@ function renderLaneOpts(){
 function cardSig(c){
   let j; try{ j = JSON.stringify(c); }catch(e){ return null; }   // null: never reused
   const ep = epics.get(c.epic), eta = etaText(c);
-  return [j, readOnly ? 1 : 0, picked.has(c.id) ? 1 : 0, cards.has(c.id) ? 1 : 0, ep ? [ep.name, ep.hue, ep.blurb || ""].join("") : "", cardKind(c), artTool(c),
+  return [j, readOnly ? 1 : 0, picked.has(c.id) ? 1 : 0, cards.has(c.id) ? 1 : 0, ep ? [ep.eid || "", ep.name, ep.hue, ep.blurb || ""].join("") : "", cardKind(c), artTool(c),
     syncIssue(c), refusedNote(c.id), idleMin(c), staleMin(c), eta ? eta.text + eta.late : "", c.col === "prog" ? colTip(c) : "", c.col === "built" ? JSON.stringify(BATCHES[cardProject(c)] || null) : ""].join("");   // HUB733: the batch's state
 }
 // puts `want` (nodes) into `parent` in that order with the fewest moves; anything else in `parent` is removed
@@ -3956,6 +3958,7 @@ function drawBoard(board, all, allA, sc, sl){
 function sortedEpics(){ return [...epics.entries()].filter(([k, v])=>epicInProject(k) && !v.retired).sort((a,b)=>(a[1].order??99)-(b[1].order??99) || a[1].name.localeCompare(b[1].name)); }
 function sortedThemes(){ return [...themes.entries()].sort((a,b)=>(a[1].order??99)-(b[1].order??99)); }
 function epicTheme(k){ const t = epics.get(k)?.theme; return t && themes.has(t) ? t : ""; }   // "" = no or an unknown theme
+function epicLabel(k){ const v = epics.get(k); return v ? (v.eid ? v.eid + " " : "") + (v.name || k) : String(k || ""); }   // HUB597: "EPIC-07 Name", the name alone without an ID
 const ARCH = {items:[], ids:new Set()};   // the archived Done / Rejected cards, for the counts: {id, col, epic, tri, pri}
 function cardStats(all, keep){   // done / all (Rejected left out); open = not Done or Parked
   const mine = all.filter(c=>keep(c) && c.col!=="rej"), open = mine.filter(c=>c.col!=="done" && c.col!=="park").length;
@@ -4031,7 +4034,7 @@ function renderEpics(all){
       "aria-label":"Edit the " + kind + " " + (v.name || k), onclick:ev=>{ ev.stopPropagation(); openMetaEdit(kind, k); }}, "✎");
   const epicBtn = (k,v) => el("div",{class:"ewrap"}, el("button",{type:"button", class:"epic", style:"--h:"+v.hue, "aria-pressed":String(filt.e===k), title:((v.blurb||"")+" Click to filter.").trim(),
       onclick:()=>setEpic(filt.e===k ? "" : k)},
-      el("span",{class:"en"}, v.name), ...statKids(tally.get(tally.ep, k), {kind:"epic", k})), editBtn("epic", k, v));
+      el("span",{class:"en"}, epicLabel(k)), ...statKids(tally.get(tally.ep, k), {kind:"epic", k})), editBtn("epic", k, v));
   const noEpicBtn = (p, n) => {   // HUB1041 (was HUB297, under a theme): the project's cards with no epic, after its themes; only when there are some
     if(!n) return null;
     return el("div",{class:"ewrap pnoep"}, el("button",{type:"button", class:"epic noepic", style:"--h:210", "aria-pressed":String(filt.e===NO_EPIC && (filt.xp || "")===p),
@@ -4142,8 +4145,8 @@ function topMatches(q){
   const lc = x => String(x || "").toLowerCase(), nm = ([k, v]) => lc(v && v.name || k);
   const order = (a, b) => (nm(a).startsWith(s) || lc(a[0]) === s ? 0 : 1) - (nm(b).startsWith(s) || lc(b[0]) === s ? 0 : 1) || nm(a).localeCompare(nm(b));
   let tally = null;
-  const group = (kind, m, extra) => [...m].filter(([k, v]) => [k, v && v.name, ...(extra ? extra(k, v) : [])].some(x => x && lc(x).includes(s))).sort(order)
-    .map(([k, v]) => ({kind, key: k, name: v && v.name || k, n: (tally || (tally = groupTally()))[kind].get(k) || 0}));
+  const group = (kind, m, extra) => [...m].filter(([k, v]) => [k, v && v.name, ...(extra ? extra(k, v) : [])].some(x => x && lc(x).includes(s)) || (kind === "epic" && v && v.eid && lc(v.eid) === s)).sort(order)   // HUB597: or the epic's whole ID
+    .map(([k, v]) => ({kind, key: k, name: kind === "epic" ? epicLabel(k) : v && v.name || k, n: (tally || (tally = groupTally()))[kind].get(k) || 0}));
   const pjs = group("project", projects), ths = group("theme", themes);
   const eps = group("epic", epics, (k, e) => [e && e.blurb, themes.get(e && e.theme)?.name]);
   const rank = c => { const id = String(c.id).toLowerCase(); return id === s ? 0 : id.startsWith(s) ? 1 : id.includes(s) ? 2 : String(c.t || "").toLowerCase().includes(s) ? 3 : 4; };
@@ -4303,7 +4306,7 @@ function rankOpt(id, side){
   const text = String(c.d || "").replace(/!\[\[[^\]]*\]\]/g, "").trim();
   const d = text.length > 260 ? text.slice(0, 257).replace(/\s+\S*$/, "") + "…" : text;
   return el("button",{type:"button", class:"opt"+priClass(c.pri), "data-side":side, onclick:()=>rankAnswer(side === "a")},
-    el("span",{class:"om"}, el("span",{}, c.id), c.pri ? el("span",{}, PRI[c.pri]) : null, ep ? el("span",{class:"chip", style:"--h:"+ep.hue}, ep.name) : null),
+    el("span",{class:"om"}, el("span",{}, c.id), c.pri ? el("span",{}, PRI[c.pri]) : null, ep ? el("span",{class:"chip", style:"--h:"+ep.hue}, epicLabel(c.epic)) : null),
     el("span",{class:"ot"}, c.t || ""),
     d ? el("span",{class:"od"}, d) : null,
     el("span",{class:"om"}, ...[c.imp && ("Impact: "+c.imp), c.dif && ("Effort: "+c.dif), c.tri && ("Triage: "+c.tri)].filter(Boolean).map(x=>el("span",{},x))));
@@ -4423,9 +4426,10 @@ const LIST_MAX = 200;
 function listKey(name, taken){   // the desktop's key for a name (pm.py _new_key_for), made here so a card can name its new epic
   let base = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28).replace(/-+$/g, "");
   if(!base || !/^[a-z]/.test(base)) base = ("n-" + base).replace(/-+$/g, "");
-  if(base.length < 2) base += "-x";
+  const idForm = k => /^epic-\d+$/.test(k);   // HUB597: never a key of an epic ID's form (the desktop refuses it), as _new_key_for
+  if(base.length < 2 || idForm(base)) base += "-x";
   let key = base, n = 2;
-  while(taken.has(key)) key = base + "-" + n++;
+  while(taken.has(key) || idForm(key)){ key = (idForm(base + "-" + n) ? base + "-x" : base) + "-" + n; n++; }
   return key;
 }
 function listPrefix(name, taken){   // id letters for a new project: the initials, else the first letters, else a free pair
@@ -4607,7 +4611,7 @@ function renderNew(){
     const li = el("textarea",{id:"nList", rows:"10", spellcheck:"false", placeholder:"One item per line. Nest the lines under another with \"* \", two spaces a level."});
     const pj = projSelect("nProj", defProj);
     const th = el("select",{id:"nTheme"}, ...byOrder(themes).map(([k, t]) => opt(k, (projects.get(t.project)?.name ? projects.get(t.project).name + " · " : "") + (t.name || k), k === filt.t)));
-    const ep = el("select",{id:"nEpic"}, opt(ADHOC_EPIC, "(ad hoc: no epic)"), ...byOrder(epics).filter(([, e]) => !e.retired && !e.closed).map(([k, e]) => opt(k, (projects.get(e.project)?.name ? projects.get(e.project).name + " · " : "") + (e.name || k))));
+    const ep = el("select",{id:"nEpic"}, opt(ADHOC_EPIC, "(ad hoc: no epic)"), ...byOrder(epics).filter(([, e]) => !e.retired && !e.closed).map(([k, e]) => opt(k, (projects.get(e.project)?.name ? projects.get(e.project).name + " · " : "") + epicLabel(k))));
     const ty = el("select",{id:"nType"}, ...KINDS.map(k => opt(k, k, k === "Feature")));
     const pr = el("select",{id:"nPri"}, ...PRI_CHOICES.map(([k, t]) => opt(k, t, k === 3)));
     const co = el("select",{id:"nCol"}, ...CREATE_COLS.map(k => opt(k, COL_NAME[k], k === "back")));
@@ -7793,9 +7797,10 @@ function relCardState(id){   // "done", "rejected", "planned" or "" (the board d
 }
 function relCardEl(id, title, tagged){
   const c = cards.get(String(id)), t = title || (c && c.t) || "", st = tagged ? relCardState(id) : "";
+  const ek = String((c || ARCH.items.find(x => x.id === String(id)) || {}).epic || ""), ep = ek && epics.get(ek) ? el("small",{class:"repic"}, " · " + epicLabel(ek)) : null;   // HUB597
   const col = c && c.col !== "done" ? ((COLS.find(x => x.k === c.col) || {}).name || c.col) : "";
   const tag = st === "done" ? el("span",{class:"rst done"}, "✓ Done") : st === "planned" ? el("span",{class:"rst planned"}, "Planned") : st === "rejected" ? el("span",{class:"rst"}, "Rejected") : null;
-  return el("li",{"data-state":st || null}, tag, tag ? " " : null, relIdEl(id, false), t ? " " + t : "", col ? el("small",{}, " · " + col) : null);
+  return el("li",{"data-state":st || null}, tag, tag ? " " : null, relIdEl(id, false), t ? " " + t : "", ep, col ? el("small",{}, " · " + col) : null);
 }
 // HUB231 (the user, 2026-11-19): a Release card and its planned and packaged cards are linked both ways in the card view,
 // from the releases the export already carries (RELEASES: cards = the inventory, planned, named)
@@ -7884,11 +7889,11 @@ function archMatch(c, relOf){
   const q = archF.q.trim().toLowerCase();
   if(!q) return true;
   const hay = [c.id, c.t, c.st, c.d, c.epic, epics.get(c.epic)?.name, c.cat, c.type, c.blk].filter(Boolean).join(" ").toLowerCase();
-  return q.split(/\s+/).every(w => hay.includes(w));
+  return q.split(/\s+/).every(w => hay.includes(w) || eidMatch(c, w));   // HUB597: or the epic's ID, whole
 }
 function archRowEl(c, relOf){
   const col = COLS.find(x => x.k === c.col), ep = epics.get(c.epic), rs = relOf.get(String(c.id)) || [];
-  const meta = [col ? col.name : c.col, c.ended ? fmtTime(String(c.ended)) : "", c.epic ? (ep ? ep.name : c.epic) : "", rs.length ? "in " + rs.join(", ") : ""].filter(Boolean).join(" · ");
+  const meta = [col ? col.name : c.col, c.ended ? fmtTime(String(c.ended)) : "", c.epic ? (ep ? epicLabel(c.epic) : c.epic) : "", rs.length ? "in " + rs.join(", ") : ""].filter(Boolean).join(" · ");
   return el("li",{}, el("button",{type:"button", class:"archrow", "data-id":c.id, title:"Open " + c.id + " (read-only)", onclick:() => openCard(String(c.id))},
     el("b",{}, c.id), el("span",{class:"kt"}, c.t || ""), el("small",{}, meta)));
 }
@@ -7938,7 +7943,7 @@ function drawArchive(host){
     el("div",{class:"archctl"},
       archSelect("Project filter", "p", [["", "All projects"], ...pKeys.map(k => [k, String((projects.get(k) || {}).name || k)])], () => { archF.e = ""; archF.r = ""; redraw(); }),
       archSelect("Release filter", "r", [["", "All releases"], [ARCH_NOREL, "In no release"], ...rels.map(r => [String(r.id), String(r.id) + " " + String(r.t || "")])], redraw),
-      archSelect("Epic filter", "e", [["", "All epics"], ...eKeys.map(k => [k, String((epics.get(k) || {}).name || k)])], redraw),
+      archSelect("Epic filter", "e", [["", "All epics"], ...eKeys.map(k => [k, epicLabel(k)])], redraw),
       q),
     list);
   archList(list);
@@ -8395,7 +8400,7 @@ function gTree(all){   // [{key, name, hue, kids}] of the projects (all: also th
   for(const [e, v] of epics) if(!v.retired && v.project && byP.has(String(v.project))) byP.get(String(v.project)).add(e);
   for(const c of cards.values()){ const p = cardProject(c); if(!byP.has(p)) continue; if(c.epic) byP.get(p).add(c.epic); else noEpic.add(p); }
   const eOrd = e => epics.get(e)?.order ?? 99, tOrd = t => t ? (themes.get(t)?.order ?? 99) : 1e9;
-  const eName = e => String(epics.get(e)?.name || e);
+  const eName = e => { const ev = epics.get(e); return ev ? (ev.eid ? ev.eid + " " : "") + String(ev.name || e) : String(e); };   // HUB597
   return pjs.map(([p, pv]) => {
     const th = new Map();
     for(const e of byP.get(p)){ const t = epicTheme(e); if(!th.has(t)) th.set(t, []); th.get(t).push(e); }
@@ -8574,7 +8579,7 @@ function drawGantt(host){
   const now = Date.now(), scaleKey = GANTT_SCALES[filt.gscale] ? filt.gscale : "day", sc = GANTT_SCALES[scaleKey];
   const list = ganttCards(), past = ganttPast(now);
   const sig = JSON.stringify([loaded, filt.j, [...gSel], !!gSelOld, gRel, [...gFold], readOnly, scaleKey, hubStatus && hubStatus.usage, streamsNow(), Math.floor(now / (5 * G_MIN)), [...projects.keys()],   // HUB482: a stream starting or ending redraws the Streams count
-    [...epics].map(([k, v]) => [k, v.name, v.order, v.theme, v.hue]), [...themes].map(([k, v]) => [k, v.name, v.order, v.hue]),
+    [...epics].map(([k, v]) => [k, v.name, v.order, v.theme, v.hue, v.eid]), [...themes].map(([k, v]) => [k, v.name, v.order, v.hue]),
     list.map(c => [c.id, c.t, c.col, c.pri, c.rank, c.epic, c.started, c.colSince, c.eta, c.estimate, c.blk, c.type, c.cat, cardProject(c)]),
     past.map(it => [it.c.id, it.c.t, it.c.epic, it.s, it.e, it.done])]);
   if(host.dataset.sig === sig && host.childElementCount) return;
@@ -8735,7 +8740,7 @@ function drawGantt(host){
       const ep = th.get(t), tits = [...ep.values()].flat();
       if(!groupRow("gtheme", "t:" + p + ":" + t, themes.get(t)?.name || "No theme", tits, themes.get(t)?.hue, {"data-p":p, "data-t":t}, shadeGo(shadeOf(themes.get(t))))) continue;
       for(const e of [...ep.keys()].sort((a, b) => eOrder(a) - eOrder(b) || a.localeCompare(b))){
-        if(!groupRow("gepic", "e:" + p + ":" + e, epics.get(e)?.name || e || noEpicGroup(ep.get(e)), ep.get(e), hueOf(e), {"data-p":p, "data-t":t, "data-e":e}, goOf(e))) continue;
+        if(!groupRow("gepic", "e:" + p + ":" + e, (epics.get(e) ? epicLabel(e) : e) || noEpicGroup(ep.get(e)), ep.get(e), hueOf(e), {"data-p":p, "data-t":t, "data-e":e}, goOf(e))) continue;
         for(const it of ep.get(e)) cardRow(it, {"data-p":p, "data-t":t, "data-e":e});
       }
     }
@@ -9060,7 +9065,7 @@ function gApply(src, tgt, rows){
   }
   if(tgt.epic !== (c.epic || "")){
     write(c.id, rank !== undefined ? {epic: tgt.epic, rank} : {epic: tgt.epic});
-    return c.id + " moved to the epic " + (epics.get(tgt.epic)?.name || tgt.epic) + ".";
+    return c.id + " moved to the epic " + epicLabel(tgt.epic) + ".";
   }
   // the same epic: nothing to do when the card keeps its place among its column's cards there
   const same = list.filter(x => x.col === c.col).map(x => x.id), was = same.indexOf(c.id), rest = same.filter(x => x !== c.id);
