@@ -592,6 +592,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .mhead{display:flex; align-items:center; gap:8px}
 .mcol{font-size:.75rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); border-left:3px solid var(--cc); padding-left:6px}
 .mclose{margin-left:auto}
+.refopen{margin-left:auto; font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer} .refopen:hover{border-color:var(--accent); color:var(--accent)} .refopen + .mclose{margin-left:0}   /* HUB1574: Open in Refinement, beside Close */
+#refinement .refplan{border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:8px 0; overflow-wrap:anywhere} #refinement .refplan.await{border-color:var(--accent)} #refinement td button{margin-left:6px}   /* HUB1574: full width; narrow screens stack */
+#refinement textarea{font:inherit; font-size:.9rem; color:var(--ink); background:var(--sunk); border:1px solid var(--line); border-radius:6px; padding:6px 8px; width:100%; min-height:3em; resize:vertical; margin-top:8px}   /* HUB1575: the revise note */
 .card.full{cursor:auto; border:0; border-left:4px solid var(--pc,var(--line)); padding:2px 0 2px 12px; font-size:15px}
 .card.full .t{margin:0; font-size:1.1rem; text-wrap:balance}
 .card.full .st,.card.full .d,.card.full .meta{font-size:.9rem}
@@ -1378,6 +1381,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
     <button class="tab" role="tab" id="tab-streams" data-tab="streams" aria-controls="streams" type="button">Streams</button>
     <button class="tab" role="tab" id="tab-pipeline" data-tab="pipeline" aria-controls="pipeline" type="button">Pipeline health</button>
     <button class="tab" role="tab" id="tab-decisions" data-tab="decisions" aria-controls="decisions" type="button">Decisions</button>
+    <button class="tab" role="tab" id="tab-refinement" data-tab="refinement" aria-controls="refinement" type="button">Refinement</button>   <!-- HUB1574 -->
     <button class="tab" role="tab" id="tab-pace" data-tab="pace" aria-controls="pace" type="button">Pace</button>
     <button class="tab" role="tab" id="tab-status" data-tab="status" aria-controls="status" type="button">Machines</button>
     <button class="tab" role="tab" id="tab-hub" data-tab="hub" aria-controls="hub" type="button">Exarch</button>
@@ -1392,6 +1396,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
   <section class="status" id="streams" role="tabpanel" aria-labelledby="tab-streams" hidden></section>
   <section class="status" id="pipeline" role="tabpanel" aria-labelledby="tab-pipeline" hidden></section>   <!-- HUB998: Pipeline health -->
   <section class="status" id="decisions" role="tabpanel" aria-labelledby="tab-decisions" hidden></section>
+  <section class="status" id="refinement" role="tabpanel" aria-labelledby="tab-refinement" hidden></section>   <!-- HUB1574: the Refinement tab -->
   <div id="view-board" role="tabpanel" aria-labelledby="tab-board">
     <div class="bar" id="bar" hidden>   <!-- HUB409: holds the panel's Clear Filters box while the panel is folded (HUB961: the view settings and the priority and type filters are in the board toolbar) -->
         <div id="ffpop" class="ffbox" role="group" aria-label="Clear the filters">
@@ -2006,6 +2011,7 @@ function settleChanges(data){
     changes.delete(k); sentAt.delete(k);
     if(why === "expired" && draftBack(v, doc)) refusedAdd(v.card, v.field, "the board did not take it");   // HUB346
     if(why === "expired") aiRefused(k, "the board did not take it");   // HUB322: an Exarch AI item's tap: its buttons again
+    if(why === "expired") refRefused(k, "the board did not take it");   // HUB1575: the same for the Refinement tab
     if(why === "expired") toast(`The board did not take your change to ${v.card} (${v.field}). It shows what the board has.`);
   }
 }
@@ -3447,6 +3453,7 @@ function renderModal(){
   const panel = el("div",{class:"mpanel" + (arch ? " arch" : ""), role:"dialog", "aria-modal":"true", "aria-label":c.id+" "+(c.t||""), "data-id":c.id},
     el("div",{class:"mhead"}, el("span",{class:"mcol", style:"--cc:var("+(col?col.cc:"--muted")+")"}, col?col.name:""),
       openEpic ? el("button",{type:"button", class:"epback", onclick:backFromEpic}, "‹ Back to " + c.id) : null,
+      !arch && !openEpic && c.col === "refining" ? el("button",{type:"button", class:"refopen", title:"Show " + c.id + " in the Refinement tab", onclick:() => openRefinement(c.id)}, "Open in Refinement") : null,   // HUB1574
       el("button",{type:"button", class:"mclose", "aria-label":"Close", onclick:closeCard}, "Close")),
     openEpic ? epicViewEl(openEpic) : null,
     openEpic ? null : arch ? el("p",{class:"march"}, "Archived: the board keeps this card in its archive; it is shown here read-only.") : null,
@@ -3891,7 +3898,7 @@ function render(){
   if(focusTa){ render.later = true; return; }   // don't rebuild while a note is being typed (redrawn when it loses the focus)
   if(drag && drag.active){ drag.renderLater = true; return; }   // nor while a card is being dragged (redrawn on drop)
   render.later = false;
-  renderSync(); saveState(); renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); ffcount(); renderStreams(); renderPipelineHealth();
+  renderSync(); saveState(); renderStatus(); renderDecisions(); renderRefinement(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); ffcount(); renderStreams(); renderPipelineHealth();
   const board = $("#board");
   const px = window.scrollX, py = window.scrollY;
   const onBoard = filt.tab === "board";   // HUB460: another tab shown: the board and the filters panel wait (drawn when the Board tab is shown)
@@ -9397,7 +9404,7 @@ function pipeSection(k, v, title){
 }
 
 // ---------- tabs (the address's #board / #status picks one, so a bookmark opens there)
-const TABS = ["projects", "board", "gantt", "streams", "pipeline", "decisions", "pace", "status", "hub", "queues", "releases", "archive", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105; HUB1166: Projects first; HUB998: Pipeline health right of Streams)
+const TABS = ["projects", "board", "gantt", "streams", "pipeline", "decisions", "refinement", "pace", "status", "hub", "queues", "releases", "archive", "artifacts"];   // the tab order (the user, 2026-11-17, HUB90; Gantt beside Board, HUB105; HUB1166: Projects first; HUB998: Pipeline health right of Streams; HUB1574: Refinement right of Decisions)
 // ---------- published artifacts of this work (export/board.json `artifacts`: {id: {t, url, kind, card, session, pub,
 // del}}): pages a Claude session published. The user marks one for deletion here; the coordinator session deletes it.
 const artDocs = new Map();
@@ -9859,15 +9866,328 @@ function cardDecisionsEl(list){
     el("tr",{}, el("th",{},"Card"), el("th",{},"Decision"), el("th",{},"Blocks"), el("th",{},"Column")),
     ...decisionOrder(list).map(c => el("tr",{},
       el("td",{}, el("button",{type:"button", title:"Open "+c.id+" to answer", onclick:()=>openCard(c.id, "decs")}, c.id+(c.pri?" · "+PRI[c.pri]:"")), el("br"), el("small",{}, c.t||"")),
-      el("td",{class:"dqpics"}, ...(openQuestionObjs(c).length ? openQuestionObjs(c).map(o => el("div",{}, "❓ ", didTag(o), ...linkify(o.q || o.id), qPicsEl(o)))
+      el("td",{class:"dqpics"}, ...(openQuestionObjs(c).length ? openQuestionObjs(c).map(o => el("div",{}, "❓ ", didTag(o), ...refLinks(o.q || o.id), qPicsEl(o)))
         : [el("div",{}, "❓ (open the card)")])),   // HUB1985: each question's own pictures under it, small, enlarged on a click
       el("td",{class:"blocks"}, decBlocks(c).text),
       el("td",{}, COL_NAME[c.col] || c.col || ""))))));
 }
+// >>> refinement (tests/test_app.py reads this block; docs/APP.md "The Refinement tab")
+// HUB1574: the Refinement tab. It reads only the exported state: the plans of export/status.json exarch.plans that
+// belong to a card (source refine), the Refinement column's cards of the board export, and exarch.refinement (each
+// card's open question ids and its refine-round lines as {n, reader, findings}, hub/exarch/export.py). HUB1575: its
+// writes are the drawer's own two and no others: the exarch.plan change (Approve, Discard) and the plan chat's
+// message with `revise` (Revise, with the typed note). #refinement/PLANID opens a plan's page: showTab splits the hash at its first slash,
+// the part before it is the tab and the part after it is used only when it matches REF_ID (else the list); the id
+// is never put into a selector or into markup: every text goes through el() (plan and card text are untrusted).
+const REF_ID = /^[A-Za-z0-9_-]{1,40}$/;   // a plan id in the hash and in a Decision text (letters, digits, dash, underscore)
+const REF_ROWS = 50;                       // card rows drawn, then "N more"
+const REF_AWAIT = "ready";                 // hub/exarch/plan.py: the state of a plan awaiting Approve / Revise / Discard
+const REF_STATE = {queued: "queued", drafting: "being drafted", ready: "awaiting Approve / Revise / Discard", approved: "approved", discarded: "discarded", done: "done", failed: "failed"};
+const REF_WAIT = 15 * 60 * 1000;           // a tap with no new plan state after this gives the buttons back
+const refNotes = new Map();                // plan id -> the note typed on its page, kept across redraws (put back on each)
+const refTaps = new Map();                 // plan id.revision -> {act, at, sent?, conv?, n?, refused?}: what was tapped here or seen on its way
+let refPlan = "";                          // the plan page shown (a plan id), "" = the list
+function hashParts(h){   // "refinement/plan12" -> ["refinement", "plan12"]: split at the first slash only
+  const s = String(h == null ? "" : h).replace(/^#/, ""), i = s.indexOf("/");
+  return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i + 1)];
+}
+function refPlanId(v){ const s = String(v == null ? "" : v); return REF_ID.test(s) ? s : ""; }
+function refPlans(){   // the card plans of the export, newest first, each with a usable id
+  const x = exarchNow().x;
+  return (x && Array.isArray(x.plans) ? x.plans : []).filter(p => p && typeof p === "object" && p.source === "refine" && refPlanId(p.id));
+}
+function refRows(){   // exarch.refinement by card id, or null when the export has no such field
+  const x = exarchNow().x;
+  if(!x || !Array.isArray(x.refinement)) return null;
+  const m = new Map();
+  for(const r of x.refinement) if(r && typeof r === "object" && r.card) m.set(String(r.card), r);
+  return m;
+}
+function refRounds(r){   // only N, reader and findings K of each round line (never a log line's free text)
+  if(!r || !Array.isArray(r.rounds)) return null;
+  return r.rounds.filter(x => x && Number.isInteger(x.n) && Number.isInteger(x.findings))
+    .map(x => ({n: x.n, reader: String(x.reader == null ? "" : x.reader).slice(0, 40), findings: x.findings}));
+}
+function refCards(){ return [...cards.values()].filter(c => c.col === "refining" && inProject(c)).sort((a, b) => priKey(a.pri) - priKey(b.pri) || a.id.localeCompare(b.id)); }
+function refCount(){   // the badge: open awaiting plans plus the cards in Refinement with an open question, each card once
+  const ids = new Set();
+  for(const p of refPlans()) if(p.state === REF_AWAIT) ids.add(String(p.card || "plan:" + p.id));
+  for(const c of refCards()) if(openQ(c)) ids.add(c.id);
+  return ids.size;
+}
+function refShow(id){   // a plan link: the hash is set, so Back returns to where the user was (the hashchange listener draws)
+  if(edDirty()){ edPrompt(() => refShow(id)); return; }   // Save or Revert first, with the plan id kept; Cancel leaves the hash
+  const to = "refinement" + (refPlanId(id) ? "/" + id : "");
+  if(location.hash.slice(1) === to){ showTab(to, true); return; }
+  if(!location.hash.slice(1)) history.replaceState(null, "", "#" + filt.tab);   // the tab Back returns to has a hash
+  location.hash = to;
+}
+function refFromDrawer(id){   // at 820px or narrower the drawer covers the page: it closes first (as noteGo does)
+  if(!$("#aipanel").hidden) aiOpen(false);
+  refShow(id);
+}
+function openRefinement(cardId){   // the card modal's Open in Refinement: the card's newest plan page, else the list
+  const p = refPlans().find(x => String(x.card || "") === String(cardId));
+  edGuard(() => { edReset(); openId = null; openEpic = null; openGrp = null; openDone = null; PAST_SNAP = null; renderModal(); refShow(p ? p.id : ""); });   // one Save or Discard question, then the tab
+}
+function refAge(){   // the export's age, the stamp of the other tabs ("Board as of")
+  const t = Date.parse(meta && meta.exported_at || "");
+  return el("p",{class:"note"}, isNaN(t) ? "No board export yet: the desktop's node writes it." : ["Board as of " + fmtTime(meta.exported_at) + ", ", agoEl(t, " ago")]);
+}
+function refPlanState(p){ return REF_STATE[p.state] || String(p.state || "unknown"); }
+function refCardLine(c){   // one card of a plan in words (hub/exarch/plan.py card_line, word for word)
+  if(!c || typeof c !== "object") return String(c == null ? "" : c);
+  const t = String(c.title || "");
+  if(c.op === "create"){
+    const k = ["epic", "area", "theme", "decision", "manual", "request"].includes(c.kind) ? c.kind : "card";
+    if(k === "decision") return "new decision on " + c.card + " (" + c.qid + "): " + t;
+    if(k === "manual") return "new manual action on " + c.card + ": " + t + (c.refused ? " (cannot be made as written: " + c.refused + ")" : "");
+    if(k === "request") return "new request to " + c.role + ": " + t;
+    const bits = c.type && c.priority ? [c.type + ", P" + c.priority] : [];
+    for(const f of ["epic", "area", "project"]) if(c[f]) bits.push(f + " " + c[f]);
+    return "new " + k + ": " + t + (bits.length ? " (" + bits.join(", ") + ")" : "");
+  }
+  const bits = c.move ? ["to " + c.move] : [];
+  for(const [k, v] of Object.entries(c.set && typeof c.set === "object" ? c.set : {})) bits.push(k + "=" + v);
+  if(c.comment) bits.push("a comment");
+  return String(c.id || "") + ": " + bits.join(", ");
+}
+function refQuestion(plan, q, i){   // a question with its options, as the drawer's text has them
+  const ch = Array.isArray(plan.qchoices) && Array.isArray(plan.qchoices[i]) ? plan.qchoices[i] : [];
+  return String(q) + (ch.length ? " Options: " + ch.map(c => String(c).slice(String(c).indexOf("=") + 1)).join("; ") : "");
+}
+function refCapped(list, draw){   // the first REF_ROWS rows, then a line "N more"
+  const out = list.slice(0, REF_ROWS).map(draw);
+  if(list.length > REF_ROWS) out.push(el("li",{class:"note"}, (list.length - REF_ROWS) + " more"));
+  return out;
+}
+function refRef(p){ return p.id + "." + (p.revision || 0); }   // the revision shown: an older one is refused by the node
+function refPlanMsg(p){   // this revision's message in its drawer chat ({c, m}), or null
+  const c = ai.chats.find(x => x.conv === p.conv);
+  const m = c ? c.msgs.filter(x => x.plan && String(x.plan.id) === refRef(p)).pop() : null;
+  return m ? {c, m} : null;
+}
+function refOpenPlan(plan){   // the drawer's plan the tab shows whole (awaiting, of a card), or null: the drawer only points there
+  if(!plan || plan.done) return null;
+  return refPlans().find(p => p.state === REF_AWAIT && p.id === String(plan.id || "").split(".")[0]) || null;
+}
+function refState(p){   // the tap on this revision: null (none), {act, at, ...} on its way, {refused} or {late}: buttons back
+  const ref = refRef(p);
+  for(const [key, ch] of changes){   // also a tap made in the drawer, or before a reload
+    const v = ch && ch.card === "exarch" && ch.field === "exarch.plan" ? ch.value : null;
+    if(v && (v.id === ref || v.id === p.id) && (v.act === "approve" || v.act === "discard")) refTaps.set(ref, {act: v.act, sent: key, at: Date.parse(ch.ts) || Date.now()});
+  }
+  const t = refTaps.get(ref);
+  if(!t) return null;
+  if(t.refused) return t;
+  const c = t.n != null ? ai.chats.find(x => x.conv === t.conv) : null;
+  const a = c ? c.msgs.find(m => m.role === "assistant" && m.n === t.n && !m.wait && !m.plan) : null;
+  if(a && a.text) return {act: t.act, refused: String(a.text)};   // the node answered the note with words, no new plan (already acted on)
+  return Date.now() - t.at > REF_WAIT && !(t.sent && changes.has(t.sent)) ? {late: true} : t;   // a change still on its way is never late
+}
+function refRefused(id, why){   // the node refused the change `id` this tab sent: its buttons come back, with the reason
+  for(const [ref, t] of refTaps) if(t.sent === id) refTaps.set(ref, {act: t.act, at: t.at, refused: String(why || "no reason given")});
+}
+function refTaken(){   // a note the node took (a newer revision, or the plan acted on) leaves its box; a refused one stays
+  const plans = refPlans();
+  for(const t of refTaps.values()){
+    if(t.note == null) continue;
+    const p = plans.find(x => x.id === t.id);
+    if(!p || !(p.state === "ready" && (p.revision || 0) > t.rev || ["approved", "discarded", "done"].includes(p.state))) continue;
+    if(refNotes.get(t.id) === t.note) refNotes.delete(t.id);   // not one typed since
+    delete t.note;
+  }
+}
+function refBusy(t){ return !!t && !t.refused && !t.late; }
+function refSays(p, t){   // the line under the buttons
+  if(!t) return "";
+  if(t.refused) return "Refused: " + t.refused;
+  if(t.late) return "No new state for this plan: the node may have refused the tap (the plan's chat or the log says why). A new tap may go through.";
+  const done = {approve: "Approved", discard: "Discarded", revise: "Sent back with the note"}[t.act];
+  return done + (t.sent && changes.has(t.sent) ? ": on its way to the node" : ": waiting for the plan's new state");
+}
+function refReady(){   // a tap needs a connection that can write; else the drawer's own refusal
+  if(!conn || readOnly){ toast("Exarch AI needs a token that can write to the board data."); return false; }
+  return true;
+}
+function refBlur(){ const a = document.activeElement; if(a && a.tagName === "TEXTAREA" && a.dataset.plan) a.blur(); }   // the redraw after a tap may go on
+function refTap(p, act){   // Approve or Discard: the drawer's own exarch.plan change
+  if(!refReady() || !exarchNow().on || refBusy(refState(p))) return;
+  refBlur();
+  const at = Date.now(), msg = refPlanMsg(p);
+  let sent = "";
+  if(msg && !msg.m.plan.done && !msg.m.plan.pend){   // through the drawer's tap, so its chat shows it and gets the approved items
+    aiTap(msg.c, msg.m, "plan", msg.m.plan, act);
+    sent = msg.m.plan.pend || "";
+    aiSave();
+  } else {
+    const n = msg ? msg.m.n : Number.isInteger(p.n) ? p.n : null;
+    sent = change({id: "exarch", upd: null}, "exarch.plan", Object.assign({id: refRef(p), act}, p.conv && n != null ? {conv: p.conv, n} : {}));
+  }
+  if(sent) refTaps.set(refRef(p), {act, sent, at});
+  renderRefinement();
+}
+async function refRevise(p){   // Revise: the note goes to the plan's chat as the drawer sends it (a message with `revise`)
+  if(!refReady() || !exarchNow().on || refBusy(refState(p))) return;
+  const note = String(refNotes.get(p.id) || "").trim();
+  if(!note){ toast("Say what to change in the note box of the plan first."); return; }
+  if(!p.conv){ toast("This plan has no chat to send a note to."); return; }
+  const ref = refRef(p), msg = refPlanMsg(p);
+  refBlur();
+  refTaps.set(ref, {act: "revise", at: Date.now()});
+  renderRefinement();
+  let last = Number.isInteger(p.n) ? p.n : 0;   // the chat's highest message number: the note takes the next one
+  try{ await aiFetch({conv: p.conv}, r => { last = Math.max(last, Number(r.n) || 0); return false; }); }
+  catch(e){ if(e.status !== 404){ refTaps.delete(ref); toast("The note could not be sent (" + (e.status || "offline") + "); it is kept."); renderRefinement(); return; } }
+  let c = ai.chats.find(x => x.conv === p.conv);
+  if(!c){ c = {conv: p.conv, kind: "user", lead: "", project: "", title: "Plan · " + String(p.card || p.id), n: 0, msgs: [], hidden: false, ref: ""}; ai.chats.push(c); }
+  if(aiBusy(c)){ refTaps.delete(ref); toast("The plan's chat still waits for an answer; the note is kept."); renderRefinement(); return; }
+  c.n = Math.max(c.n, last);
+  aiSave();
+  const held = ai.revise;   // a Revise picked in the drawer for another chat stays picked
+  ai.revise = {conv: c.conv, n: msg ? msg.m.n : Number(p.n) || 0, id: ref};
+  const going = aiAsk(note, c.conv);   // takes ai.revise before its first wait
+  const n = (ai.chats.find(x => x.conv === c.conv) || c).n;   // the number it took
+  ai.revise = held && held.conv !== c.conv ? held : null;
+  const ok = await going;
+  if(ok) refTaps.set(ref, {act: "revise", at: Date.now(), conv: c.conv, n, id: p.id, rev: p.revision || 0, note: refNotes.get(p.id)});   // the note stays until it is taken
+  else {   // the drawer's mark of a note on its way comes off: the plan is still awaiting
+    const back = refPlanMsg(p); if(back && back.m.plan.done === "revise") delete back.m.plan.done;
+    refTaps.delete(ref); toast("The note could not be sent; it is kept.");
+  }
+  aiSave();
+  renderRefinement();
+}
+function refActions(p){   // the note box and the three buttons of an awaiting plan
+  const t = refState(p), busy = refBusy(t);
+  const note = el("textarea",{"data-plan":p.id, rows:"3", maxlength:"2000", "aria-label":"Note for plan " + p.id, placeholder:"Say what to change (for Revise)", oninput:ev => refNotes.set(p.id, ev.target.value)});
+  note.value = refNotes.get(p.id) || "";
+  const btn = (name, cls, go) => el("button",{type:"button", class:cls, disabled:busy, onclick:go}, name);
+  return el("div",{class:"refacts"}, note,
+    el("div",{class:"row"}, btn("Approve", "pbtn", () => refTap(p, "approve")), btn("Revise", "", () => refRevise(p)), btn("Discard", "", () => refTap(p, "discard"))),
+    t ? el("p",{class:"small " + (t.refused ? "err" : "mu")}, refSays(p, t)) : null);
+}
+function refPlanEl(p, page){   // a plan whole: its state, revision, text and cards, and its taps while it is awaiting
+  const plan = p.plan && typeof p.plan === "object" ? p.plan : null;
+  const box = el("div",{class:"refplan" + (p.state === REF_AWAIT ? " await" : "")},
+    el("div",{class:"row"}, el("b",{}, "Plan " + p.id), el("span",{class:"small mu"}, refPlanState(p) + (p.card ? " · " + p.card : "") + (p.revision ? " · revision " + p.revision : "") + (p.cost_total ? " · " + p.cost_total : "")),
+      page ? null : el("button",{type:"button", class:"small", title:"Open this plan's page", onclick:() => refShow(p.id)}, "Open plan")));
+  let words = true;   // what is approved must be on the screen
+  if(plan){
+    const steps = Array.isArray(plan.steps) ? plan.steps : [], pcards = Array.isArray(plan.cards) ? plan.cards : [], qs = Array.isArray(plan.questions) ? plan.questions : [];
+    if(plan.context) box.append(el("p",{}, ...linkify(String(plan.context))));
+    if(steps.length) box.append(el("h4",{}, "Steps"), el("ol",{}, ...refCapped(steps, s => el("li",{}, ...linkify(String(s))))));
+    if(pcards.length) box.append(el("h4",{}, "Cards (" + pcards.length + ")"), el("ul",{}, ...refCapped(pcards, c => el("li",{}, ...linkify(refCardLine(c))))));
+    if(qs.length) box.append(el("h4",{}, "Questions"), el("ul",{}, ...refCapped(qs, (q, i) => el("li",{}, ...linkify(refQuestion(plan, q, i))))));
+    if(plan.estimate) box.append(el("p",{class:"small mu"}, "Estimate: " + String(plan.estimate)));
+  } else {   // a paired device: the words are only in the sealed chat, which this browser opened for the drawer
+    const msg = refPlanMsg(p);
+    if(msg) box.append(aiCardText(el("div",{}), msg.m.plan.text || msg.m.text, msg.m.cards, true));
+    else {
+      words = false;
+      const gone = ai.arch.some(c => c.conv === p.conv) || ai.gone.some(g => g === p.conv || String(g).startsWith(p.conv + "."));
+      box.append(el("p",{class:"note"}, gone ? "The plan's words were in its chat, which is cleared or archived here. Its Decision on the Decisions tab still works."
+        : "The plan's words are only in its sealed chat in the Exarch AI drawer."));
+    }
+  }
+  if(p.state === REF_AWAIT && words && exarchNow().on) box.append(refActions(p));
+  return box;
+}
+function refCardRow(c, rows){   // one card in Refinement: its open questions and its refine rounds
+  const r = rows ? rows.get(c.id) : null, rounds = refRounds(r);
+  const qids = r && Array.isArray(r.questions) ? r.questions.map(String) : null;
+  const objs = openQuestionObjs(c), qtext = id => { const o = objs.find(x => x && x.id === id); return o ? [didTag(o), " ", ...linkify(o.q || id)] : [id]; };
+  const last = rounds && rounds.length ? rounds[rounds.length - 1] : null;
+  return el("tr",{"data-card":c.id},
+    el("td",{}, cardLink(c.id), el("button",{type:"button", class:"small", title:"Open " + c.id + " on the board", onclick:() => openCard(c.id)}, "Open on the board")),
+    el("td",{}, ...(qids == null ? [el("span",{class:"mu"}, "not in the export")] : qids.length ? qids.map(id => el("div",{}, "❓ ", ...qtext(id))) : [el("span",{class:"mu"}, "no open question")])),
+    el("td",{}, rounds == null ? el("span",{class:"mu"}, "not in the export")
+      : last ? el("span",{title:rounds.map(x => "round " + x.n + ": " + x.reader + ", " + x.findings + " findings").join("\n")}, "round " + last.n + " of at least 2 · " + last.reader + " · " + last.findings + (last.findings === 1 ? " finding" : " findings"))
+      : el("span",{class:"mu"}, "no round yet")));
+}
+function refListEl(host){
+  const plans = refPlans(), open = plans.filter(p => p.state === REF_AWAIT), list = refCards(), rows = refRows();
+  host.append(countHead("", "Open plans", open.length));
+  if(!exarchNow().on) host.append(el("p",{class:"note"}, "Exarch AI is off: the plans are shown read-only."));
+  host.append(...(open.length ? open.map(p => refPlanEl(p, false)) : [el("p",{class:"note"}, "No plan is waiting for you.")]));
+  host.append(el("hr",{class:"secrule"}), countHead("", "Cards in Refinement", list.length));
+  if(!list.length){ host.append(el("p",{class:"note"}, "No card is in Refinement.")); return; }
+  const trs = list.slice(0, REF_ROWS).map(c => refCardRow(c, rows));
+  host.append(el("div",{class:"tblwrap"}, el("table",{class:"st"}, el("tr",{}, el("th",{}, "Card"), el("th",{}, "Open questions"), el("th",{}, "Refine rounds")), ...trs)));
+  if(list.length > REF_ROWS) host.append(el("p",{class:"note"}, (list.length - REF_ROWS) + " more"));
+}
+function refPageEl(host, id){   // a plan's page: the plan whole, the card's other plans, Open on the board
+  const plans = refPlans(), p = plans.find(x => x.id === id);
+  host.append(el("button",{type:"button", class:"small", onclick:() => refShow("")}, "‹ All of Refinement"));
+  if(!p){ host.append(el("p",{class:"note"}, "Plan no longer open: it is not in the export any more."), el("button",{type:"button", onclick:() => refShow("")}, "Back to the list")); return; }
+  const card = String(p.card || "");
+  host.append(el("h2",{}, "Plan " + p.id + (card ? " · " + card : "")));
+  if(card) host.append(el("div",{class:"row"}, cardLink(card), el("button",{type:"button", title:"Open " + card + " on the board", onclick:() => openCard(card)}, "Open on the board")));
+  if(!exarchNow().on) host.append(el("p",{class:"note"}, "Exarch AI is off: the plan is shown read-only."));
+  host.append(refPlanEl(p, true));
+  const mine = card ? plans.filter(x => String(x.card || "") === card) : [];
+  if(mine.length > 1) host.append(el("h3",{}, "Plans of " + card), el("ul",{}, ...mine.map(x => el("li",{}, x === p ? el("b",{}, "Plan " + x.id) : el("a",{href:"#refinement/" + x.id, class:"tlink"}, "Plan " + x.id), " · " + refPlanState(x) + (x === p ? " (shown above)" : "")))));
+}
+function drawRefinement(){
+  const host = document.getElementById("refinement");
+  if(!host || host.hidden) return;
+  if(!host.dataset.held){ host.dataset.held = "1";   // a press on a button or link keeps the note box focused (no redraw swallows the click); the click then lets it go
+    const tapped = e => e.target.closest && e.target.closest("button, a");
+    host.addEventListener("mousedown", e => { if(tapped(e)) e.preventDefault(); });
+    host.addEventListener("click", e => { if(tapped(e)) refBlur(); }, true); }
+  // item 22: a note being typed in the panel is never lost: no redraw of the same view while a field there has focus,
+  // and its text is kept per plan id (refNotes) and put back. Another view (the hash changed) is drawn at once.
+  const ae = document.activeElement;
+  if(ae && host.contains(ae) && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT")){
+    if(ae.dataset.plan) refNotes.set(ae.dataset.plan, ae.value);
+    if(host.dataset.view === refPlan){
+      if(!ae.dataset.waiting){ ae.dataset.waiting = "1"; ae.addEventListener("blur", () => { delete ae.dataset.waiting; window.setTimeout(renderRefinement, 0); }, {once: true}); }
+      return;
+    }
+  }
+  refTaken();
+  const x = exarchNow().x;
+  const taps = refPlans().map(p => { const t = refState(p), m = p.plan ? null : refPlanMsg(p); return [p.id, t && [refBusy(t), refSays(p, t)], m && (m.m.plan.text || m.m.text), !p.plan && !m && [ai.arch.some(c => c.conv === p.conv), ai.gone.length]]; });
+  const sig = JSON.stringify([refPlan, filt.j, !!hubStatus, meta && meta.exported_at, exarchNow().on, x && x.plans, x && x.refinement, taps, refCards().map(c => [c.id, c.t, c.pri, openQuestionObjs(c).map(o => [o.id, o.q, o.did])])]);
+  if(host.dataset.sig === sig && host.childElementCount){ tickAgo(host); return; }
+  host.dataset.sig = sig;
+  host.dataset.view = refPlan;
+  host.replaceChildren(refAge());
+  if(!hubStatus) host.append(el("p",{class:"note"}, loaded ? "No status export yet: the desktop's node writes it." : "Loading…"));   // a reload on a plan's page: not "no longer open" before the export is read
+  else if(refPlan) refPageEl(host, refPlan);
+  else refListEl(host);
+}
+function renderRefinement(){   // a fault in this tab must never stop the board or another tab from drawing
+  try { tabBadge("tab-refinement", "Refinement", refCount()); }
+  catch(e){ /* the badge waits for the next export */ }
+  try { drawRefinement(); }
+  catch(e){ const h = document.getElementById("refinement"); if(h && !h.hidden) h.replaceChildren(el("p",{}, "The Refinement tab could not be shown: " + (e && e.message || e))); }
+}
+// HUB1574: a Decision's text naming refinement/PLANID (hub/exarch/plan.py's point and single Decision texts, with or
+// without the #) gets a tap that opens the plan's page; the rest of the text is linkified as before
+const REF_TOKEN = /(?<![\w/])#?refinement\/([A-Za-z0-9_-]{1,40})(?![\w-])/g;
+function refLinks(text){
+  const s = String(text == null ? "" : text), out = [];
+  let i = 0, m;
+  const rx = new RegExp(REF_TOKEN.source, "g");
+  while((m = rx.exec(s))){
+    const id = refPlanId(m[1]);
+    if(!id) continue;
+    if(m.index > i) out.push(...linkify(s.slice(i, m.index)));
+    out.push(el("a",{href:"#refinement/" + id, class:"tlink reflink", title:"Open plan " + id + " in the Refinement tab", onclick:ev => { ev.preventDefault(); ev.stopPropagation(); refShow(id); }}, m[0]));
+    i = m.index + m[0].length;
+  }
+  if(i < s.length) out.push(...linkify(s.slice(i)));
+  return out;
+}
+// <<< refinement
 function showTab(name, fromHash){
   if(edDirty()){ edPrompt(() => showTab(name, fromHash)); return; }   // HUB293: unsaved card changes: Save or Discard first
   if(name === "manual") name = "decisions";   // HUB220: the old Manual actions tab's link opens Decisions
-  const tab = TABS.includes(name) ? name : "board";
+  const [base, sub] = hashParts(name);   // HUB1574
+  const tab = TABS.includes(base) ? base : "board";
+  refPlan = tab === "refinement" ? refPlanId(sub) : "";
+  const route = tab + (refPlan ? "/" + refPlan : "");
   filt.tab = tab; ls("kb.filters", filt);
   document.getElementById("view-board").hidden = tab !== "board";
   for(const id of TABS) if(id !== "board") document.getElementById(id).hidden = tab !== id;
@@ -9878,11 +10198,11 @@ function showTab(name, fromHash){
     b.tabIndex = on ? 0 : -1;
     if(on) b.scrollIntoView({block:"nearest", inline:"nearest"});   // the chosen tab is in view on a narrow screen
   }
-  if(!fromHash && location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+  if(!fromHash && location.hash.slice(1) !== route) history.replaceState(null, "", "#" + route);
   if(tab === "status" || tab === "pipeline") usageSoon();   // HUB998: the Pipeline health tab reads the load files too
   if(tab === "releases") loadRelDocs();   // HUB462
   if(tab === "archive") loadArchDocs();   // HUB565
-  renderStatus(); renderDecisions(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); renderStreams(); renderPipelineHealth();
+  renderStatus(); renderDecisions(); renderRefinement(); renderArtifacts(); renderArchive(); renderManual(); renderGantt(); renderStreams(); renderPipelineHealth();
   if(tab === "board" && render.boardDirty) render();   // HUB460: the board was not drawn while another tab was shown
 }
 // HUB961: the Board tab pressed while the Board is shown turns the Open questions filter on when its red badge counts any
@@ -9901,7 +10221,7 @@ for(const b of document.querySelectorAll("nav.tabs .tab")){
   });
 }
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1), true));
-showTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : filt.tab, true);
+showTab(TABS.includes(hashParts(location.hash.slice(1))[0]) ? location.hash.slice(1) : filt.tab, true);   // HUB1574: #refinement/PLANID reopens that plan's page
 
 // ---------- data (GitHub's API from this browser; docs/APP.md)
 // The board data has a repository of its own (HUB65): owner, repository and branch are typed on the device (the
@@ -10099,6 +10419,7 @@ async function load(sha){
     const fresh = refused.filter(x => changes.has(x.change) || (seenRefused !== null && x.time > seenRefused));
     seenRefused = refused.length ? refused[refused.length - 1].time : (seenRefused || "");
     for (const x of refused) aiRefused(String(x.change), x.why);   // HUB322: a tap the node refused shows why, with its buttons again
+    for (const x of fresh) refRefused(String(x.change), x.why);   // HUB1575
     for (const x of fresh){
       const name = String(x.change).split("__");
       draftBack(changes.get(x.change));   // HUB346: a refused comment's text is in the box again
@@ -11161,7 +11482,11 @@ function aiMsg0(c, m){
   }
   if(m.wait) return el("div",{class:"aimsg assistant wait"}, m.late ? aiNoAnswer(m.queued) : "Thinking…");
   const box = el("div",{class:"aimsg assistant" + (m.plan ? " plan" : "")});
-  if(m.plan){
+  const shownInTab = m.plan ? refOpenPlan(m.plan) : null;   // HUB1575: an open card plan is read and answered in the Refinement tab
+  if(shownInTab){
+    box.append(el("div",{class:"row"}, el("b",{}, "Plan · " + String(m.plan.title || "")), aiMeta(m)),
+      el("div",{class:"row"}, el("span",{class:"small mu"}, "Shown in the Refinement tab."), el("button",{type:"button", class:"pbtn", onclick:() => refFromDrawer(shownInTab.id)}, "Open in Refinement")));
+  } else if(m.plan){
     const p = m.plan;
     box.append(el("div",{class:"row"}, el("b",{}, "Plan · " + String(p.title || "")), aiMeta(m)), aiCardText(el("div",{class:"mu"}), p.text || m.text, m.cards, true));
     const says = planSays(p); if(p.refused) box.append(el("span",{class:"small err"}, "Refused: " + String(p.refused)));
@@ -11419,9 +11744,10 @@ async function aiAsk(text, conv){   // conv: the chat it goes to (a queued messa
     await presQuiet();
     await gh(`contents/inbox/assistant/${c.conv}__${n}.json`, {method: "PUT",
       body: {message: `assistant: ${c.conv} ${n}\n\nHub-Source: user\nHub-Machine: phone`, content: b64(JSON.stringify(send) + "\n"), branch: branch()}});
-  }catch(e){ aiLand(c, n, {text: "The message could not be sent (" + (e.status || e.why || "offline") + ").", unsent: true}); return; }   // unsent: its queue waits for the next Send
+  }catch(e){ aiLand(c, n, {text: "The message could not be sent (" + (e.status || e.why || "offline") + ").", unsent: true}); return false; }   // unsent: its queue waits for the next Send
   finally{ pres.asks--; }
   aiPoll(c.conv);
+  return true;   // HUB1575: the note of a plan sent back is kept when it did not go
 }
 function aiLand(c, n, r){   // a reply into its own chat (shown or not); a moved message goes to the chat it belongs in
   const w = c.msgs.findIndex(m => m.wait && m.n === n);
@@ -11448,6 +11774,7 @@ function aiLand(c, n, r){   // a reply into its own chat (shown or not); a moved
   if(nk) notify(nk === "lead" ? where.lead + " replied" : "Plan ready to approve", (msg.plan && msg.plan.title ? msg.plan.title + ": " : "") + msg.text, where.conv);
   if(!r.unsent) aiQueueDrain(c);   // HUB839: answered: the chat's next queued message goes (into this chat, one at a time)
   aiDraw();
+  renderRefinement();   // HUB1575: the plan tab shows a plan chat's answer
 }
 async function aiPoll(conv){   // every 4 s while waiting (every 30 s once late); a late answer still lands for an hour
   if(ai.polling.has(conv)) return;
@@ -11546,6 +11873,7 @@ async function aiPlans(){   // HUB330: the plans Exarch AI drafted for cards in 
       c.ref = p.ref;
       aiDraw();
     }
+    renderRefinement();   // HUB1575: the sealed words of an open plan are in its chat
   } finally { ai.plansBusy = false; }
 }
 function aiDrawArch(){
