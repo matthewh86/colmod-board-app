@@ -8900,7 +8900,7 @@ function ganttStrips(o){
   // HUB217: each strip's label entry counts its pool in Development now against the limit (the header's pills, before)
   const poolHead = {
     stream: [isFinite(sAll) && sPace > sAll, "Streams: " + sNow + (sAll === Infinity ? " now, no limit" : " of " + sAll + " now"),   // HUB482: the Sync popup's figures; over: the Pace's own count, as there
-      "Streams now: live sessions and agents holding a card in Development, all projects (hub cards too), the same count as the Sync popup's Streams in use, against the development stream limit" + (sLim === Infinity ? ": none on Turbo (HUB174)" : hubStatus?.usage?.allowed_streams != null ? " the pace allows" : "")],
+      "Streams now: live sessions and agents holding a card in Development, all projects (hub cards too), the same count as the Sync popup's Streams in use, against the development stream limit" + (sLim === Infinity ? ": none on Turbo (HUB174)" : hubStatus?.usage?.allowed_streams != null ? " the pace allows" : "") + (hubStatus?.streams?.openai_text ? "; " + hubStatus.streams.openai_text : "")],   // HUB2116
     drawn: [dNow > dLim, "Art: " + dNow + " of " + dLim + " now",   // HUB399: the drawn art is simply Art; ComfyUI art is jobs, no stream, no strip
       "Art Claude draws (Artwork cards with art_tool drawn) Development now, apart from the development streams, against its own limit (Hub tab)"],
     coord: [cNow > cLim, "Exarch: " + cNow + (cLim === Infinity ? " now, no limit" : " of " + cLim + " now"),
