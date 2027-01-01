@@ -551,6 +551,9 @@ ul.tasks li.done span:last-child{text-decoration:line-through; text-decoration-t
 .acts .md pre{overflow:auto; background:rgba(127,127,127,.12); padding:6px; border-radius:4px}
 .acts .md pre code{background:none; padding:0}
 .acts .aimgs{display:flex; flex-wrap:wrap; gap:6px}
+.acts .vids{display:flex; flex-direction:column; gap:6px; margin-top:4px}   /* HUB2099: as wide as the card window, a narrow screen's whole width */
+.acts .vid{display:flex; flex-direction:column; gap:4px; width:100%}
+.acts .vid video{display:block; width:100%; max-width:100%; height:auto; background:#000; border:1px solid var(--line); border-radius:4px}
 .acts .aimgs img, .card .d img{display:block; max-width:min(100%,480px); height:auto; image-rendering:pixelated; border:1px solid var(--line); border-radius:4px; background:#000}
 #imgview{position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,.82); display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:12px 12px 8px}
 #imgview .ivscroll{flex:1; min-height:0; overflow:auto; display:flex; touch-action:pan-x pan-y pinch-zoom; -webkit-overflow-scrolling:touch}
@@ -1544,7 +1547,10 @@ const SND_RX = /^media\/[\w.\/-]+\.(wav|ogg|mp3)$/i;   // HUB1049: a question's 
 const SND_TYPE = {wav:"audio/wav", ogg:"audio/ogg", mp3:"audio/mpeg"};
 // HUB1087: a picture's blob carries its type too, so "Open in new tab" shows the image and not the raw bytes
 const IMG_TYPE = {png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp", svg:"image/svg+xml"};
-const MEDIA_TYPE = Object.assign({}, SND_TYPE, IMG_TYPE);
+// HUB2099: a card's walkthrough video (pm.py log --video), played on the card window only once Play is pressed
+const VID_RX = /^media\/[\w.\/-]+\.mp4$/i;
+const VID_TYPE = {mp4:"video/mp4"};
+const MEDIA_TYPE = Object.assign({}, SND_TYPE, IMG_TYPE, VID_TYPE);
 const $ = s => document.querySelector(s);
 const raw = new Map();          // id -> card doc as exported by the desktop (export/board.json)
 const cards = new Map();        // id -> the card as the user sees it: raw + this page's changes that are still on the way
@@ -1612,8 +1618,9 @@ const blobs = new Map(), blobUrl = new Map(), noPic = new Set();   // media path
 // Hub (the saved token). An <img> never runs them; a new tab gets the SVG as text/plain (its source), never image/svg+xml.
 const tabUrls = new Map();   // object URL shown in an <img> -> the URL "Open in new tab" opens
 const tabUrl = u => tabUrls.get(u) || u;
+const mediaPath = src => `contents/vault/${src.split("/").map(encodeURIComponent).join("/")}?ref=${branch()}`;
 function mediaUrl(src){
-  if(!blobs.has(src)) blobs.set(src, gh(`contents/vault/${src.split("/").map(encodeURIComponent).join("/")}?ref=${branch()}`, {raw:true})
+  if(!blobs.has(src)) blobs.set(src, gh(mediaPath(src), {raw:true})
     .then(r=>r.blob()).then(b=>{ const t = MEDIA_TYPE[(src.split(".").pop() || "").toLowerCase()];   // a sound plays, a picture opens, by its type
       const u = URL.createObjectURL(t ? new Blob([b], {type:t}) : b); blobUrl.set(src, u);
       if(t === "image/svg+xml") tabUrls.set(u, URL.createObjectURL(new Blob([b], {type:"text/plain"})));
@@ -1622,6 +1629,59 @@ function mediaUrl(src){
 }
 const mediaImg = s => (typeof s === "string" && MEDIA_RX.test(s)) ? s : null;
 const mediaSnd = s => (typeof s === "string" && SND_RX.test(s)) ? s : null;
+const mediaVid = s => (typeof s === "string" && VID_RX.test(s)) ? s : null;
+// HUB2099: the page holds one video blob at a time (at most 20 MB), fetched through mediaUrl's media path only in the
+// Play button's handler (preload none, no autoplay: nothing loads unpressed), and lets it go when the card window closes
+// or another card opens. A blob URL is seekable on every device. A fetch that fails or is shorter than an MP4's
+// header shows one plain line and keeps no blob.
+const VID_MIN = 16;   // bytes: an MP4's ftyp box header and brand
+let vidHeld = null;   // {src, url, card, t}: the one video blob the page holds (t: the position reached)
+let vidWant = null, vidSeq = 0;   // the press being fetched {src, card, seq}; only the newest press's answer counts
+const vidEls = new Map();   // media path -> {v, btn, line}: the player drawn last for it (a redraw makes a new one)
+function vidDrop(){   // the player that showed it is emptied and can be pressed again, never left blank
+  const w = vidWant && vidEls.get(vidWant.src);   // a press still loading: its button comes back too
+  if(w){ w.btn.disabled = false; }
+  vidWant = null;
+  if(!vidHeld) return;
+  const {src, url} = vidHeld, p = vidEls.get(src);
+  vidHeld = null;
+  if(p){ const {v, btn} = p; if(v.pause) v.pause(); if(v.removeAttribute) v.removeAttribute("src"); if(v.load) v.load(); btn.hidden = false; btn.disabled = false; }
+  URL.revokeObjectURL(url);
+}
+function vidShow(p, held){   // a player shows the held video, at the position it had reached
+  p.v.src = held.url; p.btn.hidden = true;
+  if(held.t && p.v.addEventListener) p.v.addEventListener("loadedmetadata", () => { p.v.currentTime = held.t; }, {once:true});
+  if(p.v.addEventListener) p.v.addEventListener("timeupdate", () => { if(vidHeld === held) held.t = p.v.currentTime; });
+}
+function vidEl(src, label){
+  const v = el("video",{controls:true, preload:"none", playsinline:true, "aria-label":label});
+  const line = el("span",{class:"nopic", role:"status", hidden:true}, "");
+  const btn = el("button",{type:"button", class:"pbtn", onclick:ev=>{ ev.stopPropagation(); vidPlay(src); }}, "\u25B6 Play video");
+  const p = {v, btn, line};
+  vidEls.set(src, p);
+  if(vidHeld && vidHeld.src === src) vidShow(p, vidHeld);   // a redraw keeps the video it holds, and its place
+  else if(vidWant && vidWant.src === src) btn.disabled = true;   // a redraw while it loads: the answer comes here
+  return el("div",{class:"vid", onclick:ev=>ev.stopPropagation()}, v, btn, line);
+}
+function vidPlay(src){
+  vidDrop();
+  const want = vidWant = {src, card: openId, seq: ++vidSeq}, p0 = vidEls.get(src);
+  if(p0){ p0.btn.disabled = true; p0.line.hidden = true; }
+  const live = () => vidWant === want && openId === want.card;   // a newer press, a close or another card: stale
+  gh(mediaPath(src), {raw:true}).then(r=>r.blob()).then(b=>{
+    if(!b || b.size < VID_MIN) throw new Error("short");
+    if(!live()) return;   // nothing is kept
+    vidWant = null;
+    const held = vidHeld = {src, url: URL.createObjectURL(new Blob([b], {type:VID_TYPE.mp4})), card: want.card, t: 0};
+    const p = vidEls.get(src);
+    if(p){ vidShow(p, held); const pl = p.v.play && p.v.play(); if(pl && pl.catch) pl.catch(()=>{}); }
+  }).catch(()=>{
+    if(!live()) return;
+    vidWant = null;
+    const p = vidEls.get(src);
+    if(p){ p.btn.disabled = false; p.line.textContent = "The video could not be loaded."; p.line.hidden = false; }
+  });
+}
 // HUB1049 (the user, 2026-12-19): a question's sounds are media players, play and seek, each labelled: the old sound
 // first, then each choice's take in the choices' order; a picture, when given, stays where it was
 function sndEl(src, label){
@@ -2927,15 +2987,20 @@ function cardEl(c, full=false){
       if(actN > acts.length && (!fl || fl.state === "loading")) box.append(el("p",{class:"note", role:"status"}, "Loading the full activity log…"));
       else if(actN > acts.length && fl && fl.state === "failed") box.append(el("p",{class:"note", role:"status"}, "The full activity log could not be loaded. ",
         el("button",{type:"button", class:"pbtn", onclick:ev=>{ ev.stopPropagation(); FULL.delete(c.id); wantFull(c.id); renderModal(); }}, "Try again")));
+      const vidSeen = new Set();   // HUB2099: one player per video, on its newest line; none once a newer line pruned it
       for(const a of acts.slice().reverse()){
         const sp = actSplit(a.t);   // HUB312: the source (before "Source: text") stands left of the date and time
         const imgs = (Array.isArray(a.img) ? a.img : a.img ? [a.img] : []).map(mediaImg).filter(Boolean);
+        const vids = (Array.isArray(a.img) ? a.img : a.img ? [a.img] : []).map(mediaVid).filter(s => s && !vidSeen.has(s.split("/").pop()));   // HUB2099
+        for(const s of vids) vidSeen.add(s.split("/").pop());
+        for(const m of (String(a.t || "").split("pruned (older rounds):")[1] || "").matchAll(/walkthrough-[A-Za-z0-9-]{1,40}\.mp4/g)) vidSeen.add(m[0]);
         box.append(el("div",{class:"ai"+(a.pend ? " pending" : "")},   // HUB308: a comment on its way carries the swoosh
           el("div",{class:"at"}, sp.src ? el("span",{class:"as"}, sp.src) : null, a.ts ? fmtTime(a.ts) : "", a.pend ? el("span",{class:"lab pend", title:"Your comment is kept here until the board shows it"}, "Syncing") : null),
           sp.text ? (COMMENT_PREFIX_RX.test(sp.text)   // HUB313: a comment renders as Markdown, other lines stay plain
             ? el("div",{class:"ax"}, sp.text.match(COMMENT_PREFIX_RX)[0], mdEl(sp.text.replace(COMMENT_PREFIX_RX, "")))
             : el("div",{class:"ax"}, linkify(sp.text))) : null,
-          imgs.length ? el("div",{class:"aimgs"}, ...imgs.map(src => pic(src, {alt:a.t||"screenshot", loading:"lazy", class:"zoom", tabindex:"0", title:"Click to enlarge"}))) : null));
+          imgs.length ? el("div",{class:"aimgs"}, ...imgs.map(src => pic(src, {alt:a.t||"screenshot", loading:"lazy", class:"zoom", tabindex:"0", title:"Click to enlarge"}))) : null,
+          vids.length ? el("div",{class:"vids"}, ...vids.map(src => vidEl(src, "Walkthrough video: " + src.split("/").pop()))) : null));
       }
       actBox = box;   // HUB401: the card window shows it at the very bottom, below Save and Discard
     }
@@ -3289,7 +3354,7 @@ function edPrompt(then){   // unsaved changes: summary, then Save, Revert (HUB94
 function edGuard(then){ if(edDirty()) edPrompt(then); else then(); }
 // <<< card-editor
 function openCard(id, tab){
-  const go = () => { EPIC_EDIT = null; if(EDIT.id !== id) edReset(); lastFocus = document.activeElement; openId = id; openEpic = null; openGrp = null; openTab = tab === "decs" ? "decs" : "card"; renderModal(); const m=$("#modal .mclose"); if(m) m.focus({preventScroll:true}); };
+  const go = () => { EPIC_EDIT = null; if(EDIT.id !== id) edReset(); if(openId !== id) vidDrop(); lastFocus = document.activeElement; openId = id; openEpic = null; openGrp = null; openTab = tab === "decs" ? "decs" : "card"; renderModal(); const m=$("#modal .mclose"); if(m) m.focus({preventScroll:true}); };
   if(openId && openId !== id) edGuard(go); else go();
 }
 function showEpic(k){ if(!epics.has(k)) return; if(!openId) lastFocus = document.activeElement; openEpic = k; openGrp = null; renderModal(); groupArch(); const b = $("#modal .epback") || $("#modal .mclose"); if(b) b.focus({preventScroll:true}); }   // HUB310
@@ -3414,8 +3479,9 @@ async function readFull(id){
     return d && Array.isArray(d.log) ? d.log : null;
   } catch(e){ if(e && e.status === 404) return null; throw e; }   // 404: the node has not written it (yet): the exported tail
 }
-function closeCard(){ edGuard(() => { edReset(); openId = null; openEpic = null; openGrp = null; openDone = null; PAST_SNAP = null; renderModal(); if(lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true}); }); }
+function closeCard(){ edGuard(() => { edReset(); vidDrop(); openId = null; openEpic = null; openGrp = null; openDone = null; PAST_SNAP = null; renderModal(); if(lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true}); }); }
 function renderModal(){
+  if((vidHeld || vidWant) && (vidHeld || vidWant).card !== openId) vidDrop();   // HUB2099: every way a card window closes
   const box = $("#modal");
   const c = openId && (cards.get(openId) || archDoc(openId));   // HUB199: an archived Release card opens too; HUB565: any archived card
   if(!c && openId && archKnown(openId) && conn){ archWaitPanel(box, openId); return; }   // HUB565: its card is read from export/archive.json first
@@ -3440,7 +3506,7 @@ function renderModal(){
       el("div",{class:"mhead"}, el("button",{type:"button", class:"mclose", "aria-label":"Close", onclick:closeCard}, "Close")), groupViewEl(g.kind, g.key)));
     box.hidden = false; document.body.classList.add("modal-open"); return;
   }
-  if(!c){ openId = null; openEpic = null; openGrp = null; edReset(); box.hidden = true; box.textContent = ""; if(!rank) document.body.classList.remove("modal-open"); return; }
+  if(!c){ vidDrop(); openId = null; openEpic = null; openGrp = null; edReset(); box.hidden = true; box.textContent = ""; if(!rank) document.body.classList.remove("modal-open"); return; }
   const arch = !cards.has(c.id);
   if(openEpic && !epics.has(openEpic)) openEpic = null;
   const old = box.querySelector(".mpanel");
@@ -9718,7 +9784,7 @@ function renderDecisions(){   // a fault in this tab must never stop the board f
 function bgRender(f){ soundHold.bg = true; try { f(); } finally { soundHold.bg = false; } }
 function soundHold(host, again){
   if(!soundHold.bg) return false;
-  const playing = [...host.querySelectorAll("audio")].filter(a => !a.paused && !a.ended);
+  const playing = [...host.querySelectorAll("audio"), ...host.querySelectorAll("video")].filter(a => !a.paused && !a.ended);   // HUB2099: a video too
   if(!playing.length) return false;
   if(!host._sndWait){
     host._sndWait = true;
@@ -10485,7 +10551,7 @@ function disconnect(){   // HUB245: the Hub tab's red Disconnect button, after a
   saveConn(null); conn = null; raw.clear(); cards.clear(); changes.clear(); sentAt.clear(); pendSave(); epics.clear(); themes.clear(); projects.clear(); ARCH.items = []; ARCH.ids = new Set(); REL_DOCS.clear(); relFile.clear(); have.rel = null; relState = ""; ARCH_DOCS.clear(); have.arch = null; archState = ""; FULL.clear(); PARTS.clear(); boardRaw = archIdx = null;
   ex.doc = null; ex.at = 0; ex.was = false; ex.asked = 0; ex.note = ""; ex.missing = 0;
   aiClear();   // HUB338: the chats and their content keys leave this browser with the connection
-  tip = refEtag = null; loaded = false; hubStatus = null; lastExport = null; have.board = have.status = have.refused = null; stEtag = stSha = null; stRef = false; expTree = expShas = null; usage.clear(); usageEls.clear(); usageAt = 0; openId = null; edReset(); rank = null; renderRank();
+  tip = refEtag = null; loaded = false; hubStatus = null; lastExport = null; have.board = have.status = have.refused = null; stEtag = stSha = null; stRef = false; expTree = expShas = null; usage.clear(); usageEls.clear(); usageAt = 0; vidDrop(); openId = null; edReset(); rank = null; renderRank();
   for (const p of blobs.values()) p.then(u => URL.revokeObjectURL(u), () => {});
   blobs.clear(); blobUrl.clear(); noPic.clear();
   setRO(true); if (selMode) setSelMode(false);
