@@ -4676,7 +4676,7 @@ function renderNew(){
     let pick = null;   // the choice before a refill
     const fillEps = () => {
       const p = pj.value; ep.textContent = ""; ar.textContent = "";
-      const inProj = byOrder(epics).filter(([, e]) => (!e.project || e.project === p) && !e.retired && !e.closed);   // HUB1002: no card is filed into a closed (long-lived or bucket) epic
+      const inProj = byOrder(epics).filter(([, e]) => (!e.project || e.project === p) && !e.retired && !e.closed);   // HUB1002: no card is filed into a closed (bucket) epic
       const keep = nth.value; nth.textContent = "";
       nth.append(opt("", "(all themes)"));
       for(const [k, t] of byOrder(themes).filter(([k]) => inProj.some(([, e]) => e.theme === k))) nth.append(opt(k, t.name || k, k === keep));
