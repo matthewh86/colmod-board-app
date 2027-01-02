@@ -432,6 +432,8 @@ a.tlink{color:var(--c-prog); text-decoration:underline; overflow-wrap:anywhere}
 .tshades{display:inline-flex; gap:2px; flex:none}
 .tshades i{width:9px; height:9px; border-radius:2px; background:hsl(var(--h) 55% var(--shl)); opacity:.55}
 .tshades i.on{opacity:1; outline:1.5px solid var(--ink); outline-offset:0}
+.theme .tnrow{display:flex; align-items:center; gap:6px; min-width:0}   /* HUB1115: the theme's name and its level tag */
+.tlev{flex:none; font:600 .68rem/1 var(--f-body); padding:2px 6px; border:1.5px solid var(--ink); border-radius:999px; background:var(--surface); color:var(--ink)}
 .shfield{display:grid; gap:4px; font-size:.85rem; color:var(--muted)}
 .shpick{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
 .shpick .shend{font-size:.75rem}
@@ -1845,7 +1847,10 @@ function changeText(ch){
   if(f === "comment") return "comment: " + String(v || "").slice(0, 80);
   if(f === "secure.comment") return "secure comment " + ({add: "added", edit: "edited", delete: "deleted"}[v && v.op] || "changed");   // HUB1165: sealed, never its text
   if(f === "create") return "new " + String((v && v.kind) || "thing") + ": " + String((v && (v.t || v.name)) || "").slice(0, 80);
-  if(f === "edit") return "details edited: " + Object.keys(v || {}).map(k => k === "level" ? "project level P" + v.level : k).join(", ");   // HUB188: an epic's or theme's
+  if(f === "edit"){   // HUB188: an epic's or theme's; HUB1115: a theme's level (none clears it)
+    const th = String(ch.card || "").startsWith("theme:");
+    return "details edited: " + Object.keys(v || {}).map(k => k !== "level" ? k : th ? (v.level == null ? "theme level cleared" : "theme level P" + v.level) : "project level P" + v.level).join(", ");
+  }
   if(f === "item") return "Exarch AI item dismissed";
   if(f === "lead") return "Lead " + String((v && v.state) || v || "").replace(/_/g, " ");   // HUB331
   if(f === "exarch.on") return "Exarch AI turned " + (v ? "on" : "off");
@@ -4160,7 +4165,7 @@ function renderEpics(all){
     const head = g.v
       ? el("button",{type:"button", class:"epic theme", style:"--h:"+hue, "aria-pressed":String(filt.t===g.k), title:((g.v.blurb||"")+" Click to filter by this theme.").trim(),
           onclick:()=>setTheme(filt.t===g.k ? "" : g.k)},
-          el("span",{class:"tn"}, g.v.name), sh ? el("span",{class:"trow"}, tec, shadeStrip(g.v)) : tec, teb)
+          themeNameRow(el("span",{class:"tn"}, g.v.name), themeLevelTag(g.v)), sh ? el("span",{class:"trow"}, tec, shadeStrip(g.v)) : tec, teb)   // HUB1115: the theme's own level beside its name
       : g.none ? el("button",{type:"button", class:"epic theme tnoth", style:"--h:"+hue, "aria-pressed":String(filt.t===g.k),
           title:"The epics of this project with no theme. Click to filter by them.", onclick:()=>setTheme(filt.t===g.k ? "" : g.k)},
           el("span",{class:"tn"}, nm), ...statKids(noThemeStat(g.p)))   // HUB949: a project's No theme entry: its figures summed over its epics; no edit icon, no Add Epic
@@ -4805,7 +4810,7 @@ document.addEventListener("keydown", ev=>{ if(ev.key === "Escape" && !$("#newm")
 // `pm.py epic add`; an epic's theme stays in its project). Until the board has it (only `applied` settles it, as for a
 // new thing), the page shows the edit over the exported details (overlayMeta).
 // >>> edit-rules (tests/test_app.py runs this block)
-const META_EDIT = {epic: ["name", "blurb", "hue", "order", "theme"], theme: ["name", "blurb", "hue", "order", "shade"],
+const META_EDIT = {epic: ["name", "blurb", "hue", "order", "theme"], theme: ["name", "blurb", "hue", "order", "shade", "level"],
   area: ["name", "blurb", "hue", "order"], project: ["name", "blurb", "hue", "order", "level"]};   // HUB306: the projects and areas editor; HUB676: level
 // why this edit would be refused, or "": kind "epic" | "theme", key, v = the fields sent; ctx = {themes, epics} (Maps)
 function metaEditProblem(kind, key, v, ctx){
@@ -4825,7 +4830,10 @@ function metaEditProblem(kind, key, v, ctx){
   if("hue" in v && !(Number.isInteger(v.hue) && v.hue >= 0 && v.hue <= 359)) return "The colour (hue) is a whole number from 0 to 359.";
   if("order" in v && !(Number.isInteger(v.order) && v.order >= 0 && v.order <= 9999)) return "The order is a whole number from 0 to 9999.";
   if("shade" in v && !(Number.isInteger(v.shade) && v.shade >= 1 && v.shade <= 5)) return "The shade is 1 (lightest) to 5 (darkest).";   // HUB1029
-  if("level" in v){   // HUB676: a project's level (never a card's priority): the hub (no folder) is always P0, the others P1 to P5
+  if("level" in v && kind === "theme"){   // HUB1115: a theme's own level P1 to P5, or null (none: its project's level applies)
+    if(!(v.level === null || (Number.isInteger(v.level) && v.level >= 1 && v.level <= 5))) return "A theme's level is P1 to P5, or none.";
+  }
+  else if("level" in v){   // HUB676: a project's level (never a card's priority): the hub (no folder) is always P0, the others P1 to P5
     if(!own.folder) return "The hub project is always P0.";
     if(!(Number.isInteger(v.level) && v.level >= 1 && v.level <= 5)) return "A project's level is P1 to P5.";
   }
@@ -4836,7 +4844,19 @@ function metaEditProblem(kind, key, v, ctx){
   }
   return "";
 }
+// HUB1115: a theme row's level tag: the export's `level` when it is a whole number 1 to 5 (never the cards' priority),
+// else none (absent, null or out of range: the project's level applies, and no "P0" or "P3" is shown)
+function themeLevelOf(t){
+  const n = t ? t.level : null;
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+}
+function themeLevelTag(t){
+  const n = themeLevelOf(t);
+  return n === null ? null : el("span",{class:"tlev", "aria-label":"Theme level P" + n, title:"Theme level: its cards are ordered by it, not by the project level"}, "P" + n);
+}
+function themeNameRow(tn, tag){ return tag ? el("span",{class:"tnrow"}, tn, tag) : tn; }
 // <<< edit-rules
+// >>> meta-overlay (tests/test_app.py runs this block)
 const metaBase = {ready: false, epics: new Map(), themes: new Map(), areas: new Map(), projects: new Map()};   // the exported details, before this page's edits
 function snapMeta(){   // load(): keep the export's epics and themes, so an edit that is refused falls back to them
   metaBase.epics = new Map([...epics].map(([k, v]) => [k, Object.assign({}, v)]));
@@ -4855,6 +4875,7 @@ function overlayMeta(){   // rebuild(): the exported details with the edits on t
   }
   applyThemeShades();   // HUB1029: a project's hue on its way recolours its themes at once
 }
+// <<< meta-overlay
 // HUB1029: a theme's colour is its project's hue in one of five shades, 1 (lightest) to 5 (darkest): the lightness of
 // each is --sh1 to --sh5, tuned for the light and dark App themes. The export gives each theme its shade (its stored
 // one, else the lowest its project's other themes leave free); the Gantt's card, epic and theme levels stay three
@@ -4917,6 +4938,11 @@ function openMetaEdit(kind, key){
   hn.addEventListener("input", () => { if(hn.value !== "" && Number(hn.value) >= 0 && Number(hn.value) <= 359){ hu.value = hn.value; sw.style.setProperty("--h", hn.value); } });
   const or = el("input",{id:"edOrder", type:"number", min:"0", max:"9999", step:"1", inputmode:"numeric", value: Number.isInteger(cur.order) ? String(cur.order) : "", placeholder:"(none)"});
   const sp = kind === "theme" ? shadePicker(key, cur) : null;   // HUB1029: a theme's colour is a shade of its project's hue
+  const lv0 = kind === "theme" ? themeLevelOf(cur) : null;   // HUB1115: the theme's own level, none or P1 to P5
+  const tl = kind === "theme" ? el("select",{id:"edThemeLevel", "aria-label":"Theme level"},
+    el("option",{value:"", selected: lv0 === null ? true : null}, "none"),
+    ...[1, 2, 3, 4, 5].map(n => el("option",{value:String(n), selected: n === lv0 ? true : null}, "P" + n))) : null;
+  const hubTheme = kind === "theme" && !!cur.project && projects.has(cur.project) && !projects.get(cur.project).folder;
   let th = null;
   if(kind === "epic"){
     const own = cur.project;
@@ -4933,6 +4959,8 @@ function openMetaEdit(kind, key){
     field("Blurb", bl),
     el("div",{class:"two"}, sp ? sp.box : field("Colour (hue)", el("span",{class:"hue"}, sw, hu, hn)), field("Order in the panel", or)),
     sp ? sp.note : null,
+    tl ? field("Theme level", tl) : null,
+    tl ? el("p",{class:"hint"}, "The theme's cards are ordered by its level in place of the project level; none: the project level applies." + (hubTheme ? " The hub project stays at P0." : "")) : null,
     el("p",{class:"hint"}, "Key " + key + (proj ? " · project " + proj : "") + ": these stay." + (cur._pending ? " An earlier edit is still on its way to the board." : "")),
     err,
     el("div",{class:"acts"}, el("button",{type:"button", onclick:closeEd}, "Cancel"), el("button",{type:"submit", class:"prim"}, "Save")));
@@ -4942,8 +4970,9 @@ function openMetaEdit(kind, key){
     if(sp) now.shade = sp.value(); else now.hue = Number(hn.value);
     if(or.value !== "") now.order = Number(or.value);
     if(th && th.value) now.theme = th.value;
+    if(tl) now.level = tl.value === "" ? null : Number(tl.value);   // HUB1115: null clears it
     const v = {};   // only what changed, so an edit made on the desktop meanwhile to another field stays
-    for(const [k, x] of Object.entries(now)) if(!sameValue(x, k === "hue" ? hue0 : k === "shade" ? sp.cur : cur[k])) v[k] = x;
+    for(const [k, x] of Object.entries(now)) if(!sameValue(x, k === "hue" ? hue0 : k === "shade" ? sp.cur : k === "level" ? lv0 : cur[k])) v[k] = x;
     if(!Object.keys(v).length){ closeEd(); toast("Nothing changed."); return; }
     const why = metaEditProblem(kind, key, v, {themes, epics, areas, projects});
     if(why){ err.textContent = why; return; }
