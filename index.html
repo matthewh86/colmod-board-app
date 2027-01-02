@@ -2224,7 +2224,7 @@ function matchesWith(c, filt){
   return true;
 }
 // the Board search's test (HUB563: the custom swimlanes' queries use it too): the text in the card's id, title, status, notes, area, epic, theme or questions
-function eidMatch(c, w){ const e = epics.get(c.epic)?.eid; return !!e && String(e).toLowerCase() === w; }   // HUB597: an epic's ID finds its cards, as a whole word (EPIC-01 never finds EPIC-010), compared as plain text
+function eidMatch(c, w){ const v = epics.get(c.epic); return !!v && [v.eid, ...(v.eids || [])].some(e => !!e && String(e).toLowerCase() === w); }   // HUB597: an epic's ID finds its cards, as a whole word (EPIC-01 never finds EPIC-010), compared as plain text
 function textMatch(c, q){
   const s = String(q || "").trim().toLowerCase(); if(!s) return true;
   if(eidMatch(c, s)) return true;
@@ -4264,7 +4264,7 @@ function topMatches(q){
   const lc = x => String(x || "").toLowerCase(), nm = ([k, v]) => lc(v && v.name || k);
   const order = (a, b) => (nm(a).startsWith(s) || lc(a[0]) === s ? 0 : 1) - (nm(b).startsWith(s) || lc(b[0]) === s ? 0 : 1) || nm(a).localeCompare(nm(b));
   let tally = null;
-  const group = (kind, m, extra) => [...m].filter(([k, v]) => [k, v && v.name, ...(extra ? extra(k, v) : [])].some(x => x && lc(x).includes(s)) || (kind === "epic" && v && v.eid && lc(v.eid) === s)).sort(order)   // HUB597: or the epic's whole ID
+  const group = (kind, m, extra) => [...m].filter(([k, v]) => [k, v && v.name, ...(extra ? extra(k, v) : [])].some(x => x && lc(x).includes(s)) || (kind === "epic" && v && [v.eid, ...(v.eids || [])].some(x => x && lc(x) === s))).sort(order)   // HUB597: or the epic's whole ID
     .map(([k, v]) => ({kind, key: k, name: kind === "epic" ? epicLabel(k) : v && v.name || k, n: (tally || (tally = groupTally()))[kind].get(k) || 0}));
   const pjs = group("project", projects), ths = group("theme", themes);
   const eps = group("epic", epics, (k, e) => [e && e.blurb, themes.get(e && e.theme)?.name]);
@@ -4546,7 +4546,7 @@ const LIST_MAX = 200;
 function listKey(name, taken){   // the desktop's key for a name (pm.py _new_key_for), made here so a card can name its new epic
   let base = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28).replace(/-+$/g, "");
   if(!base || !/^[a-z]/.test(base)) base = ("n-" + base).replace(/-+$/g, "");
-  const idForm = k => /^epic-\d+$/.test(k);   // HUB597: never a key of an epic ID's form (the desktop refuses it), as _new_key_for
+  const idForm = k => /^(?:epic-\d+|[a-z]{1,8}-e-\d+)$/.test(k);   // HUB597: never a key of an epic ID's form (the desktop refuses it), as _new_key_for
   if(base.length < 2 || idForm(base)) base += "-x";
   let key = base, n = 2;
   while(taken.has(key) || idForm(key)){ key = (idForm(base + "-" + n) ? base + "-x" : base) + "-" + n; n++; }
