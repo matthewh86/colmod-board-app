@@ -1397,6 +1397,7 @@ table.hubdet td:first-child{width:11em; white-space:nowrap}
   </nav>
   <div class="synconly" id="synconly" role="status" hidden></div>
   <div class="hwarn" id="hwarn" role="alert" hidden></div>   <!-- HUB794: memory or gate time warning, on every tab; no dismiss button -->
+  <div class="hwarn" id="keywarn" role="alert" hidden></div>   <!-- HUB2178: the Claude Console session key; goes when the key is renewed -->
   <section class="status" id="gantt" role="tabpanel" aria-labelledby="tab-gantt" hidden></section>
   <section class="status" id="streams" role="tabpanel" aria-labelledby="tab-streams" hidden></section>
   <section class="status" id="pipeline" role="tabpanel" aria-labelledby="tab-pipeline" hidden></section>   <!-- HUB998: Pipeline health -->
@@ -3988,7 +3989,7 @@ function render(){
     render.boardQs = qs;   // HUB961: read by a second press on the Board tab
     tabBadge("tab-board", "Board", qs);   // the cards with open questions: a red circle on the Board tab (the user, 2026-11-17)
   }
-  markSyncTabs(); renderSyncOnly(); renderHealthBanner();   // HUB68: the count itself is the sync pill beside the checked time
+  markSyncTabs(); renderSyncOnly(); renderHealthBanner(); renderKeyBanner();   // HUB68: the count itself is the sync pill beside the checked time
   if(onBoard && focusId && !openId && !openEpic && !openGrp){   // HUB950: nor while an epic opened from the top search is shown (openId is null then)
     const f = document.querySelector('.card[data-id="'+CSS.escape(focusId)+'"]'); if(f) f.focus({preventScroll:true}); }
   renderSelBar();
@@ -6268,6 +6269,30 @@ function healthGateRows(runs, type, n){
     took: hMin(r.seconds), tests: healthTests(r.tests), job: r.job || ""}))};
 }
 // <<< health-rules
+// >>> key-rules (hub/tests/test_hub2178_session_key.py runs this block)
+const KEY_SOON_H = 48;   // as hub/consolecredit.py KEY_SOON_H
+function keyWarning(k, now){   // HUB2178: {title, text} for the Console session key's state, or null; the time decides soon and expired
+  if(!k || typeof k !== "object") return null;
+  const renew = "Put a new session key and its Expires line in the key file. Until then the hub can't read how much promotional credit is left.";
+  const at = Date.parse(k.expires || "");
+  if(k.state === "missing") return {title: "Claude Console session key missing", text: renew};
+  if(k.state === "no_expiry" || isNaN(at)) return {title: "Claude Console session key has no expiry date",
+    text: "Add its Expires / Max-Age line to the key file, so the hub can warn before it runs out."};
+  const h = (at - now) / 3600000, when = new Date(at).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+  if(h <= 0) return {title: "Claude Console session key has expired", text: `It expired ${when}. ${renew}`};
+  if(h <= KEY_SOON_H) return {title: "Claude Console session key expires soon", text: `It expires ${when}. ${renew}`};
+  return null;
+}
+// <<< key-rules
+function renderKeyBanner(){
+  const box = document.getElementById("keywarn"); if(!box) return;
+  const w = keyWarning(hubStatus && hubStatus.usage && hubStatus.usage.console_key, Date.now()), sig = w ? w.title + w.text : "";
+  if(box.dataset.sig === sig && box.hidden === !w) return;   // unchanged: not re-announced
+  box.dataset.sig = sig;
+  box.hidden = !w;
+  if(!w){ box.replaceChildren(); return; }
+  box.replaceChildren(ico("alert-triangle", "wr", "Warning"), el("div",{}, el("b",{}, w.title), el("div",{}, w.text)));
+}
 function renderHealthBanner(){   // HUB794: on every tab, above the panels; nothing closes it: it goes when the warning goes
   const box = document.getElementById("hwarn"); if(!box) return;
   const lines = hubStatus ? healthBannerLines(hubStatus.machines, Date.now()) : [];
